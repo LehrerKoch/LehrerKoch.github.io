@@ -165,7 +165,7 @@ html.dark [style*="color:#555"] { color: #9aa5b1 !important; }
 
 <div class="form-block">
   <b data-de="Aufgabentyp" data-en="Task type">Aufgabentyp</b>
-  <span class="d" data-de="Welche Beziehungen dürfen vorkommen – und welche Größe darf jeweils gesucht sein?" data-en="Which relations may occur – and which quantity may be the unknown?">Welche Beziehungen dürfen vorkommen – und welche Größe darf jeweils gesucht sein?</span>
+  <span class="d" data-de="Welche Beziehungen dürfen vorkommen, und welche Größe darf jeweils gesucht sein?" data-en="Which relations may occur, and which quantity may be the unknown?">Welche Beziehungen dürfen vorkommen, und welche Größe darf jeweils gesucht sein?</span>
   <div class="type-block">
     <div class="type-block-header"><label><input type="checkbox" id="useSin" checked onchange="syncSubChecks()"> <span data-de="Sinus" data-en="Sine">Sinus</span></label></div>
     <div class="type-block-body" id="sinBody">
@@ -214,7 +214,7 @@ html.dark [style*="color:#555"] { color: #9aa5b1 !important; }
 <div class="form-block">
   <b data-de="Bezeichnungen" data-en="Labelling">Bezeichnungen</b>
   <span class="d" data-de="Diese Stufe setzt der Schwierigkeitsgrad über der Aufgabe." data-en="This level is set by the difficulty above the task.">Diese Stufe setzt der Schwierigkeitsgrad über der Aufgabe.</span>
-  <label class="opt"><input type="radio" name="labeling" value="abc" checked><span data-de="Klassisch – Dreieck ABC (a, b, c)" data-en="Classic – triangle ABC (a, b, c)">Klassisch – Dreieck ABC (a, b, c)</span></label>
+  <label class="opt"><input type="radio" name="labeling" value="abc" checked><span data-de="Klassisch, Dreieck ABC (a, b, c)" data-en="Classic, triangle ABC (a, b, c)">Klassisch, Dreieck ABC (a, b, c)</span></label>
   <label class="opt"><input type="radio" name="labeling" value="rand"><span data-de="Zufällige Eckenbezeichnung" data-en="Random vertex names">Zufällige Eckenbezeichnung</span></label>
   <div id="randNamingOptions" style="display:none;">
     <div class="row"><span class="sp" data-de="Seitenbezeichnung (bei zufälliger Eckenbezeichnung):" data-en="Side notation (when vertex names are random):">Seitenbezeichnung (bei zufälliger Eckenbezeichnung):</span></div>
@@ -277,7 +277,7 @@ html.dark [style*="color:#555"] { color: #9aa5b1 !important; }
   </div>
   <div class="tc-item">
     <span class="tc-label" data-de="Aufgabentyp" data-en="Task type">Aufgabentyp</span>
-    <span class="tc-sub" data-de="Tippen schaltet eine Art ein oder aus – langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen." data-en="Tap to switch a type on or off – a long press (or the arrow ▼) selects the unknowns.">Tippen schaltet eine Art ein oder aus – langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen.</span>
+    <span class="tc-sub" data-de="Tippen schaltet eine Art ein oder aus, langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen." data-en="Tap to switch a type on or off, a long press (or the arrow ▼) selects the unknowns.">Tippen schaltet eine Art ein oder aus, langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen.</span>
     <div class="tiles vier eng" id="segTypen"></div>
   </div>
   <div class="tc-item tc-diff">
@@ -988,11 +988,27 @@ function newTask(startwert) {
     document.getElementById('sketch-direct-wrap').style.display = 'none';
     document.getElementById('text-task-wrap').style.display = '';
     document.getElementById('sketch-collapsible').style.display = 'none';
+    /* data-de/data-en: nach einem Sprachwechsel steht der Hinweis in der
+       neuen Sprache - und die alte Aufgabe kommt dabei nicht zurück. */
     document.getElementById('task-formula').innerHTML =
-      '<p class="task-hinweis">' + T('Bitte oben mindestens eine Aufgabenart einschalten.',
-                                     'Please switch on at least one type of task above.') + '</p>';
+      '<p class="task-hinweis" data-de="Bitte oben mindestens eine Aufgabenart einschalten."'
+      + ' data-en="Please switch on at least one type of task above.">'
+      + T('Bitte oben mindestens eine Aufgabenart einschalten.',
+          'Please switch on at least one type of task above.') + '</p>';
+    _currentTask = null;
+    /* Quiz und Lösung gehörten zur alten Aufgabe - so lange ausblenden.
+       Nur ausblenden, nicht zuklappen: ob das Quiz offen ist, ist zugleich
+       eine Einstellung. */
+    ['quizDetails', 'solutionDetailsContainer'].forEach(id => {
+      const e = document.getElementById(id);
+      if (e) e.style.display = 'none';
+    });
     return;
   }
+  ['quizDetails', 'solutionDetailsContainer'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) e.style.display = '';
+  });
   const choice    = pool[randInt(0,pool.length-1)];
   const diff      = document.querySelector('input[name="difficulty"]:checked').value;
   const labeling  = document.querySelector('input[name="labeling"]:checked').value;
@@ -1353,7 +1369,7 @@ function renderSolution(task, tri, nm) {
     explanation = T('Da kein Winkel bekannt oder gesucht ist, verwenden wir den <b>Satz des Pythagoras</b>. ',
                     'Since no angle is known or wanted, we use the <b>Pythagorean theorem</b>. ')
       + T('Die Hypotenuse ist hier ', 'Here the hypotenuse is ') + '\\(' + HypL + '\\)'
-      + T(' \u2013 sie liegt dem rechten Winkel ', ' \u2013 it lies opposite the right angle ')
+      + T(', sie liegt dem rechten Winkel ', ', it lies opposite the right angle ')
       + '\\(' + raL + '\\)' + T(' gegen\u00FCber. ', '. ')
       + T('Es gilt daher: ', 'So: ') + '\\(' + HypL + '^2 = ' + GKL + '^2 + ' + AKL + '^2\\).';
   }

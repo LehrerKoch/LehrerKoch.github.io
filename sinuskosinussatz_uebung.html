@@ -190,7 +190,7 @@ html.dark [style*="color:#555"] { color:#9aa5b1 !important; }
 
 <div class="form-block">
   <b data-de="Aufgabentyp" data-en="Task type">Aufgabentyp</b>
-  <span class="d" data-de="Welche Sätze dürfen vorkommen – und welche Größe darf jeweils gesucht sein?" data-en="Which rules may occur – and which quantity may be the unknown?">Welche Sätze dürfen vorkommen – und welche Größe darf jeweils gesucht sein?</span>
+  <span class="d" data-de="Welche Sätze dürfen vorkommen, und welche Größe darf jeweils gesucht sein?" data-en="Which rules may occur, and which quantity may be the unknown?">Welche Sätze dürfen vorkommen, und welche Größe darf jeweils gesucht sein?</span>
   <div class="type-block">
     <div class="type-block-header">
       <label><input type="checkbox" id="useSin" checked onchange="syncSubChecks()"> <span data-de="Sinussatz" data-en="Law of sines">Sinussatz</span></label>
@@ -248,7 +248,7 @@ html.dark [style*="color:#555"] { color:#9aa5b1 !important; }
 <div class="form-block">
   <b data-de="Bezeichnungen" data-en="Labelling">Bezeichnungen</b>
   <span class="d" data-de="Diese Stufe setzt der Schwierigkeitsgrad über der Aufgabe." data-en="This level is set by the difficulty above the task.">Diese Stufe setzt der Schwierigkeitsgrad über der Aufgabe.</span>
-  <label class="opt"><input type="radio" name="labeling" value="abc" checked><span data-de="Klassisch – Dreieck ABC (a, b, c)" data-en="Classic – triangle ABC (a, b, c)">Klassisch – Dreieck ABC (a, b, c)</span></label>
+  <label class="opt"><input type="radio" name="labeling" value="abc" checked><span data-de="Klassisch, Dreieck ABC (a, b, c)" data-en="Classic, triangle ABC (a, b, c)">Klassisch, Dreieck ABC (a, b, c)</span></label>
   <label class="opt"><input type="radio" name="labeling" value="rand"><span data-de="Zufällige Eckenbezeichnung" data-en="Random vertex names">Zufällige Eckenbezeichnung</span></label>
   <div id="randNamingOptions" style="display:none;">
     <div class="row"><span class="sp" data-de="Seitenbezeichnung (bei zufälliger Eckenbezeichnung):" data-en="Side notation (when vertex names are random):">Seitenbezeichnung (bei zufälliger Eckenbezeichnung):</span></div>
@@ -302,7 +302,7 @@ html.dark [style*="color:#555"] { color:#9aa5b1 !important; }
   </div>
   <div class="tc-item">
     <span class="tc-label" data-de="Aufgabentyp" data-en="Task type">Aufgabentyp</span>
-    <span class="tc-sub" data-de="Tippen schaltet einen Satz ein oder aus – langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen." data-en="Tap to switch a rule on or off – a long press (or the arrow ▼) selects the unknowns.">Tippen schaltet einen Satz ein oder aus – langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen.</span>
+    <span class="tc-sub" data-de="Tippen schaltet einen Satz ein oder aus, langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen." data-en="Tap to switch a rule on or off, a long press (or the arrow ▼) selects the unknowns.">Tippen schaltet einen Satz ein oder aus, langes Drücken (oder der Pfeil ▼) wählt die gesuchten Größen.</span>
     <div class="tiles reihe" id="segTypen"></div>
   </div>
   <div class="tc-item tc-diff">
@@ -1206,11 +1206,27 @@ function newTask(startwert) {
     document.getElementById('sketch-direct-wrap').style.display = 'none';
     document.getElementById('text-task-wrap').style.display = '';
     document.getElementById('sketch-collapsible').style.display = 'none';
+    /* data-de/data-en: nach einem Sprachwechsel steht der Hinweis in der
+       neuen Sprache - und die alte Aufgabe kommt dabei nicht zurück. */
     document.getElementById('task-formula').innerHTML =
-      '<p class="task-hinweis">' + T('Bitte oben mindestens eine Aufgabenart einschalten.',
-                                     'Please switch on at least one type of task above.') + '</p>';
+      '<p class="task-hinweis" data-de="Bitte oben mindestens eine Aufgabenart einschalten."'
+      + ' data-en="Please switch on at least one type of task above.">'
+      + T('Bitte oben mindestens eine Aufgabenart einschalten.',
+          'Please switch on at least one type of task above.') + '</p>';
+    _currentTask = null;
+    /* Quiz und Lösung gehörten zur alten Aufgabe - so lange ausblenden.
+       Nur ausblenden, nicht zuklappen: ob das Quiz offen ist, ist zugleich
+       eine Einstellung. */
+    ['quizDetails', 'solutionDetailsContainer'].forEach(id => {
+      const e = document.getElementById(id);
+      if (e) e.style.display = 'none';
+    });
     return;
   }
+  ['quizDetails', 'solutionDetailsContainer'].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) e.style.display = '';
+  });
   const choice   = pool[randInt(0,pool.length-1)];
   const diff     = document.querySelector('input[name="difficulty"]:checked').value;
   const labeling = document.querySelector('input[name="labeling"]:checked').value;
@@ -1865,8 +1881,8 @@ function renderSolution(task, tri, nm) {
       const _reason = T('Der gegebene Winkel ', 'The given angle ') + ME(lbl(taskVars.givenAngleOpp))
         + T(' liegt der l\u00e4ngeren der beiden gegebenen Seiten (', ' lies opposite the longer of the two given sides (')
         + ME(lbl(_oppSideE) + ' = ' + fmtN(_oppValE))
-        + T(') gegen\u00fcber \u2013 <b>eindeutiger Fall (SsW)</b>, eine L\u00f6sung.',
-            ') \u2013 the <b>unambiguous case (SSA)</b>, one solution.');
+        + T(') gegen\u00fcber, <b>eindeutiger Fall (SsW)</b>, eine L\u00f6sung.',
+            '), the <b>unambiguous case (SSA)</b>, one solution.');
       explanation = T('Bekannt sind zwei Seiten und ein der einen Seite gegen\u00fcberliegender Winkel. ',
                       'Two sides and an angle opposite one of them are known. ') + _reason
                     + T(' Wir wenden den <b>Sinussatz</b> an.', ' We use the <b>law of sines</b>.');
@@ -1880,8 +1896,8 @@ function renderSolution(task, tri, nm) {
                     + MA(lbl(taskVars.givenAngleOpp))
                     + T(' liegt der k\u00fcrzeren der beiden gegebenen Seiten (', ' lies opposite the shorter of the two given sides (')
                     + MA(lbl(_oppSideA) + ' = ' + fmtN(_oppValA))
-                    + T(') gegen\u00fcber \u2013 <b>uneindeutiger Fall</b>, da Nebenwinkel denselben Sinuswert haben, gibt es zwei m\u00f6gliche L\u00f6sungen. Wir wenden den <b>Sinussatz</b> an.',
-                        ') \u2013 the <b>ambiguous case</b>: since supplementary angles have the same sine, there are two possible solutions. We use the <b>law of sines</b>.');
+                    + T(') gegen\u00fcber, <b>uneindeutiger Fall</b>, da Nebenwinkel denselben Sinuswert haben, gibt es zwei m\u00f6gliche L\u00f6sungen. Wir wenden den <b>Sinussatz</b> an.',
+                        '), the <b>ambiguous case</b>: since supplementary angles have the same sine, there are two possible solutions. We use the <b>law of sines</b>.');
     }
 
     if (sub === 'WSW') {

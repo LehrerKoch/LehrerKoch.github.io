@@ -18,6 +18,7 @@
   <script>try{var t=localStorage.getItem('matheToolsTheme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
   <title data-de="Vektoren – Grundlagen" data-en="Vectors – the basics">Vektoren – Grundlagen</title>
   <script src="theme-language.js" defer></script>
+  <script src="raumskizze.js" defer></script>
 <style>
 /* ===== gemeinsames Aussehen der Reihe – abgestimmt auf lgs.html ===== */
 html{ scrollbar-gutter:stable; }
@@ -73,9 +74,16 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 .btn-secondary{ background:#eef4ee; color:#2a5a2a; border:1.5px solid #b8d8b8; }
 
 /* ── obere Steuerung ── */
-/* Umschalter zufällig / eigene Aufgabe: mittig und nur so breit wie nötig */
+/* Umschalter Training / Erkundung: mittig und nur so breit wie nötig */
 #modeRow{ display:flex; justify-content:center; margin:10px 0 8px; }
 #modeRow .seg-switch{ flex:0 0 auto; }
+#modeRow[hidden], #erkBox[hidden]{ display:none; }
+/* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
+body.erk-an #topControls, body.erk-an #genRow, body.erk-an #manualBox, body.erk-an #task,
+body.erk-an #taskNach, body.erk-an #genRow2{ display:none !important; }
+.erk-kopf{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:2px 0 10px; }
+.erk-kopf .erk-hinweis{ flex:1 1 260px; font-size:.88em; color:var(--ab-leise); line-height:1.4; }
+.erk-kopf button{ margin:0; }
 
 #manualBox{ border:1.5px solid #b8d8b8; border-radius:8px; padding:8px 12px 4px; margin:0 0 10px; background:#f6fdf6; }
 #manualBox > .row:first-child{ align-items:center; gap:8px; margin:0 0 8px; padding-bottom:8px;
@@ -159,6 +167,11 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 /* Der zweite Knopf steht unter der Aufgabe - rechtsbündig, damit er nicht mit
    dem oberen in einer Flucht steht und als Dublette wirkt. */
 #genRow2{ margin:8px 0 10px; display:flex; justify-content:flex-end; }
+/* „Neue Aufgabe" ganz unten im Lösungsweg bzw. in einer langen Lösung - rechtsbündig */
+.gen-unten{ display:flex; justify-content:flex-end; margin:12px 0 2px; }
+.gen-unten[hidden]{ display:none; }
+.gen-unten button{ font-size:1em; padding:10px 20px; margin:0; font-family:inherit; line-height:1.4; }
+@media (max-width:600px){ .gen-unten button{ padding:9px 13px; font-size:.94em; } }
 /* „Neue Aufgabe generieren" sieht überall gleich aus. */
 #genBtn, #genBtn2{ font-size:1em; padding:10px 20px; }
 #genBtn{ display:inline-block; width:auto; }
@@ -594,8 +607,14 @@ html.dark .vek-gitter .vt-erg{ fill:#ef8e8e; }
   </div>
 </details>
 
-<div id="modeRow"><div class="seg-switch" id="segMode"></div></div>
-<div id="manualBox"></div>
+<div id="modeRow" hidden><div class="seg-switch" id="segAnsicht"></div></div>
+<div id="erkBox" hidden>
+  <div class="erk-kopf">
+    <span class="erk-hinweis" data-de="Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten." data-en="Type values or drag in the sketch. Your task in practice mode stays as it is.">Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten.</span>
+    <button type="button" class="btn-secondary" id="erkReset" title="Die Objekte der aktuellen Trainingsaufgabe in die Erkundung holen" data-de-title="Die Objekte der aktuellen Trainingsaufgabe in die Erkundung holen" data-en-title="Bring the objects of the current practice task into the exploration" data-de="&#x21E9;&nbsp;Aufgabe holen" data-en="&#x21E9;&nbsp;Get the task">&#x21E9;&nbsp;Aufgabe holen</button>
+  </div>
+  <div id="erkSkizze"></div>
+</div>
 
 <div id="topControls">
   <div class="tc-item">
@@ -613,13 +632,14 @@ html.dark .vek-gitter .vt-erg{ fill:#ef8e8e; }
   </div>
 </div>
 
-<div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button><button id="manualBtn" class="btn-secondary" type="button" title="Eigene Aufgabe" data-de-title="Eigene Aufgabe" data-en-title="Your own task" aria-expanded="false" data-de='&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span>' data-en='&#9998;<span class="mb-text">&nbsp;Your own task</span>'>&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span></button></div>
+<div id="manualBox"></div>
 
 <div class="task" id="task"></div>
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
 <div id="taskNach"></div>
 
-<div id="genRow2"><button id="genBtn2" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<!-- Der zweite „Neue Aufgabe"-Knopf steht ganz unten im Lösungsweg (bzw. in einer langen Lösung), siehe genUnten(). -->
 
 <footer class="site-footer">
   <div class="footer-content">
@@ -653,6 +673,7 @@ function ORD(n){ return ['first', 'second', 'third'][n - 1] || (n + 'th'); }
     beim Anzeigen die englische Fassung. Einträge ergänzt jede Seite. */
 const WB = {
   'Zufällige Aufgabe': 'Random task', 'Eigene Aufgabe': 'Your own task',
+  'Training': 'Practice', 'Erkundung': 'Exploration',
   'Einführung': 'Introduction', 'Leicht': 'Easy', 'Mittel': 'Medium',
   'Herausfordernd': 'Challenging', 'Individuell': 'Custom', 'öffnet die Einstellungen': 'opens the settings'
 };
@@ -2740,6 +2761,14 @@ function render(z){
 /** gewählter Lösungsweg, Umschalter darin und eigene Werte – gilt für die aktuelle Aufgabe */
 let WEGWAHL = { v: 0, klick: false, sub: {}, live: {} };
 function wegwahlNeu(){ WEGWAHL = { v: 0, klick: false, sub: {}, live: {} }; }
+/** „Neue Aufgabe" ganz unten im Lösungsbereich - rechtsbündig */
+function genUnten(){
+  const r = el('div', { class: 'gen-unten' });
+  const b = el('button', { type: 'button', class: 'gen-btn-unten' }, '&#x27F3;&nbsp;' + esc(T('Neue Aufgabe generieren', 'Generate a new task')));
+  b.addEventListener('click', () => nextTask());
+  r.appendChild(b);
+  return r;
+}
 function solutionArea(z){
   const d = el('details', { class: 'loesung' });
   /* Der Knopf sagt, was ein Druck bewirkt - wie auf den Gleichungsseiten. */
@@ -2785,6 +2814,7 @@ function solutionArea(z){
     mj(sw);
   }
   w.appendChild(box);
+  w.appendChild(genUnten());
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
      zeigt die Zeichenseite genau diesen Weg. */
@@ -2820,6 +2850,18 @@ function solutionArea(z){
     if (S.lockOnSolve && S.answer){ LOCKED = true; lockQuiz(); }
   });
   w.addEventListener('toggle', () => { if (w.open && d.open) paintWeg(box, TASK.variants[varIdx]); });
+  /* Ist der Lösungsweg zu, die Lösung selbst aber schon lang, steht der
+     Knopf am Ende der Lösung. */
+  const untenL = genUnten();
+  untenL.hidden = true;
+  d.appendChild(untenL);
+  const untenPruefen = () => {
+    if (!d.open || w.open){ untenL.hidden = true; return; }
+    const h = d.getBoundingClientRect().height - (untenL.hidden ? 0 : untenL.offsetHeight);
+    untenL.hidden = h < Math.max(420, window.innerHeight * 0.6);
+  };
+  d.addEventListener('toggle', () => { untenPruefen(); setTimeout(untenPruefen, 450); });
+  w.addEventListener('toggle', untenPruefen);
   if (z && z.open) d.open = true;            /* das toggle-Ereignis baut den Inhalt auf */
   return d;
 }
@@ -2942,14 +2984,108 @@ function termLesen(txt, vsym){
   return P.length ? P : [0];
 }
 function manualEntry(id){ return (typeof MANUAL === 'undefined') ? null : MANUAL.find(x => x.id === id); }
-const MODES = [{ v: 'auto', t: 'Zufällige Aufgabe' }, { v: 'manuell', t: 'Eigene Aufgabe' }];
+/* Oben: Training (Aufgaben) oder Erkundung (Objekte frei eingeben und in
+   der Skizze ziehen - raumskizze.js). Die eigene Aufgabe klappt der Knopf
+   „✎ Eigene Aufgabe" neben „Neue Aufgabe generieren" auf. */
+const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }];
+/* link: die Angaben des Links beim Laden - die erste Aufgabe schreibt die URL neu */
+const ERK = { an: false, ui: null, schluessel: null, begonnen: false, link: new URLSearchParams(location.search) };
+const ERK_OPT = {
+  typen: ['punkt', 'vektor'], rechnen: true, zweiD: true,
+  /* zu Beginn (und falls die Aufgabe keine Objekte hat): ein Vektor - im Raum bzw. in der Ebene */
+  start: ['a = Vektor(0|0|0; 1|3|2)'],
+  start2: ['a = Vektor(0|0|0; 3|2|0)'],
+  /* Rechenaufgaben: dieselbe Rechnung gleich in der Skizze */
+  rechnung(t){
+    if (!t || !t.hdat) return null;
+    if (t.id === 'rech.add') return { op: (t.hdat.zeichen === '-') ? 'differenz' : 'summe' };
+    if (t.id === 'rech.skal') return { op: 'vielfaches', k: t.hdat.k };
+    return null;
+  }
+};
 function paintMode(){
   const eigen = (S.mode === 'manuell');
   const box = $('#manualBox');
   if (box) box.style.display = eigen ? '' : 'none';
-  /* Aufgabentypen und Schwierigkeit ergeben nur bei zufälligen Aufgaben Sinn */
-  const top = $('#topControls');
-  if (top) top.style.display = eigen ? 'none' : '';
+  const mb = $('#manualBtn');
+  if (mb){ mb.classList.toggle('on', eigen); mb.setAttribute('aria-expanded', eigen ? 'true' : 'false'); }
+  /* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
+  document.body.classList.toggle('erk-an', ERK.an);
+  const eb = $('#erkBox');
+  if (eb) eb.hidden = !ERK.an;
+}
+/* ---------- Erkundung ---------- */
+function erkDa(){ return !!(window.Raumskizze && window.Raumskizze.baue && $('#erkSkizze')); }
+/** die Schreibweisen dieser Seite (Einstellungen) auch in der Erkundung */
+function erkNotation(){
+  return { par: par(), par2: par2(), x: xsym(), sp: SP(), axTeX: [0, 1, 2].map(axName), ax: [0, 1, 2].map(axPlain),
+           norSide: S.norSide, sep: S.sep };
+}
+function erkUI(){
+  if (ERK.ui || !erkDa()) return ERK.ui;
+  try {
+    ERK.ui = Raumskizze.baue($('#erkSkizze'), { typen: ERK_OPT.typen, rechnen: ERK_OPT.rechnen,
+      zweiD: !!ERK_OPT.zweiD, start: ERK_OPT.start, start2: ERK_OPT.start2,
+      notation: erkNotation, mathe: mj, beiAenderung: () => safe(save) });
+  } catch (e){ if (window.console) console.error(e); ERK.ui = null; }
+  return ERK.ui;
+}
+/** Welche Aufgabe gerade steht - ändert sich nicht beim Sprach- oder Farbwechsel */
+function erkSchluessel(){ return TASK ? (TASK.id + '|' + (MANCUR ? JSON.stringify(MANCUR) : TASKSEED)) : ''; }
+/** die Objekte der laufenden Aufgabe (oder ein Beispiel, wenn sie keine hat) */
+function erkAusAufgabe(){
+  const ui = erkUI();
+  if (!ui) return;
+  let l = [];
+  if (TASK){
+    const vis = TASK.vis || (TASK.variants && TASK.variants[0] && TASK.variants[0].vis) || [];
+    /* Punktprobe: der zu prüfende Punkt ist rot, gehört aber zur Aufgabe */
+    l = safe(() => Raumskizze.ausZeilen(vis, { ergebnisPunkte: /prb/.test(String(TASK.id || '')) })) || [];
+  }
+  /* ohne Objekte: das Beispiel des gerade gewählten Modus (2D oder 3D) */
+  if (!l.length) l = Raumskizze.ausZeilen((ui.dim && ui.dim() === 2 && ERK_OPT.start2) ? ERK_OPT.start2 : ERK_OPT.start);
+  ui.setzeObjekte(l, { ansicht: 'auto' });
+  if (ERK_OPT.rechnen){
+    const r = ERK_OPT.rechnung ? safe(() => ERK_OPT.rechnung(TASK)) : null;
+    ui.setzeRechnung(r ? r.op : 'keine', (r && r.k != null) ? r.k : null);
+  }
+  ERK.schluessel = erkSchluessel();
+}
+/** Training ↔ Erkundung. Kommt man zurück, steht alles wieder da wie
+    vorher; die Erkundung beginnt mit den Objekten der laufenden Aufgabe
+    (und behält die eigenen Änderungen, solange es dieselbe Aufgabe ist). */
+function erkundungSchalten(an){
+  if (an && !erkUI()) an = false;
+  ERK.an = !!an;
+  /* beim ersten Öffnen nur das Beispielobjekt - die Aufgabe holt der Knopf */
+  if (ERK.an && !ERK.begonnen){ ERK.begonnen = true; safe(() => ERK.ui.startObjekte()); }
+  paintMode();
+  if (ERK.ui) ERK.ui.zeigen(ERK.an);
+  safe(() => paintSegSwitch($('#segAnsicht'), () => (ERK.an ? 'erk' : 'train')));
+  /* Was im Verborgenen neu gesetzt wurde (Sprachwechsel), sitzt jetzt richtig */
+  if (!ERK.an) $$('.seg-switch').forEach(h => safe(() => moveGlider(h)));
+  safe(save);
+}
+function erkVerdrahten(){
+  const row = $('#modeRow');
+  if (!row || !erkDa()) return;                 /* ohne raumskizze.js: kein Schalter */
+  row.hidden = false;
+  buildSegSwitch($('#segAnsicht'), 'ansicht', ANSICHTEN, () => (ERK.an ? 'erk' : 'train'), v => erkundungSchalten(v === 'erk'));
+  const r = $('#erkReset');
+  if (r) r.addEventListener('click', () => { erkAusAufgabe(); safe(save); });
+}
+/** Erkundung aus dem Link: em=1, eo = Objekte (Zeilen), ez = Rechnung/Schrittweite */
+function erkAusURL(){
+  const q = ERK.link;
+  if (q.get('em') !== '1' || !erkUI()) return;
+  if (q.has('eo')){
+    const z = String(q.get('eo') || '').split(String.fromCharCode(10)).filter(s => s.trim());
+    ERK.ui.setzeObjekte(safe(() => Raumskizze.ausZeilen(z)) || []);
+    ERK.schluessel = erkSchluessel();
+  } else ERK.ui.startObjekte();
+  ERK.begonnen = true;
+  if (q.get('ez')) safe(() => ERK.ui.setzeZustand(q.get('ez')));
+  erkundungSchalten(true);
 }
 function buildManualPanel(){
   const host = $('#manualBox');
@@ -3275,6 +3411,7 @@ window.addEventListener('tl-theme', () => safe(aufgabeNeu));
 
 /* Fehler melden: Aufgabentyp, Seed bzw. eigene Werte und die Aufgabe als TeX */
 window.fehlerKontext = function(){
+  if (ERK.an && ERK.ui) return 'Erkundung | ' + ERK.ui.zeilen().join(' ; ');
   if (!TASK) return '';
   const q = $('#task .qbody');
   const txt = !q ? '' : ((typeof tlFormelText === 'function') ? tlFormelText(q) : q.textContent);
@@ -3319,7 +3456,7 @@ function applyPreset(name){
 }
 /** Etwas wurde von Hand eingestellt. Die Stufe bleibt stehen - sie sagt
     ja weiterhin, wie schwer die Zahlen sein sollen. */
-function touched(){ save(); }
+function touched(){ save(); if (ERK.an && ERK.ui) safe(() => ERK.ui.neuAufbauen()); }
 function save(){ shareURL(false); }
 /* Ein Blick auf alle Einstellungen - so wie auf den anderen Aufgabenseiten.
    Sie stehen alle in S; der Link gibt genau diese weiter. */
@@ -3332,6 +3469,12 @@ function shareURL(withSeed){
   if (MANCUR) extra.mt = JSON.stringify(MANCUR);
   else if (withSeed) extra.sd = TASKSEED;
   if (seedFestAn()) extra.seed = seedFestWert();   /* dieselbe Folge für alle */
+  if (ERK.an && ERK.ui){
+    extra.em = '1';
+    extra.eo = ERK.ui.zeilen().join(String.fromCharCode(10));
+    const ez = ERK.ui.zustand();
+    if (ez) extra.ez = ez;
+  } else if (erkDa()) extra.em = '0';      /* Training steht ebenfalls im Link */
   return URLSTATE.write(S, DEF, PMAP, extra);
 }
 /** enthält die Lösung der Aufgabe gebrochene Werte? */
@@ -3430,7 +3573,8 @@ function seedVerdrahten(){
 }
 function nextTask(seed){
   MANCUR = null;
-  if (S.mode === 'manuell'){ S.mode = 'auto'; safe(paintMode); safe(() => paintSegSwitch($('#segMode'), () => S.mode)); }
+  if (S.mode === 'manuell') S.mode = 'auto';
+  safe(paintMode);
   TASKSEED = (seed == null) ? (seedFestAn() ? seedFestNaechste() : newSeed()) : seed;
   setSeed(TASKSEED);
   merkeEinstellungen(); wegwahlNeu(); TASKFEHLER = null;
@@ -3518,12 +3662,15 @@ function initPage(hookExtra){
     typenVonHand = false;              /* ab jetzt bestimmt wieder die Stufe */
     resetControls(); buildSettings(); paintSegSwitch($('#segDiff'), () => S.diff); save(); nextTask();
   });
-  buildSegSwitch($('#segMode'), 'mode', MODES, () => S.mode, v => {
-    S.mode = v;
-    paintMode();
-    save();
-    if (v === 'auto') nextTask();
+  /* „✎ Eigene Aufgabe" klappt die Eingabe auf und wieder zu; eine schon
+     übernommene eigene Aufgabe bleibt dabei stehen. */
+  const offenAusLink = (S.mode === 'manuell');
+  const mb = $('#manualBtn');
+  if (mb) mb.addEventListener('click', () => {
+    S.mode = (S.mode === 'manuell') ? 'auto' : 'manuell';
+    paintMode(); save();
   });
+  safe(erkVerdrahten);
   buildManualPanel();
   seedVerdrahten(); seedAusURL();  /* vor der ersten Aufgabe, damit sie schon dazugehört */
   const q = new URLSearchParams(location.search);
@@ -3534,17 +3681,22 @@ function initPage(hookExtra){
       const s0 = _seed;
       const t = makeManual(o.id, o.v);
       if (t){
-        MANCUR = o; TASK = t; S.mode = 'manuell'; MANSEED = s0;
+        /* alte Links tragen dazu mo=manuell (Eingabe offen) - ohne bleibt sie zu */
+        MANCUR = o; TASK = t; S.mode = offenAusLink ? 'manuell' : 'auto'; MANSEED = s0;
         merkeEinstellungen(); wegwahlNeu();
-        buildManualPanel(); paintSegSwitch($('#segMode'), () => S.mode); render();
+        buildManualPanel(); render();
         GESTARTET = true;
+        safe(erkAusURL);
         return;
       }
     } catch (e) {}
   }
   const sd = q.get('sd');
   nextTask(sd != null ? (parseInt(sd, 10) >>> 0) : null);
+  /* die Eingabe der eigenen Aufgabe war offen: wieder öffnen */
+  if (offenAusLink){ S.mode = 'manuell'; safe(paintMode); safe(save); }
   GESTARTET = true;
+  safe(erkAusURL);
 }
 function boot(hookExtra){
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => initPage(hookExtra));
@@ -5675,7 +5827,15 @@ function settingsBlocks(){
   return numberBlocks({ vecName: T('Komponenten der Vektoren', 'Components of the vectors') })
     .concat([notationBlock({}), outputBlock()]);
 }
-function resetControls(){ buildTiles($('#tiles'), TYPES, S, () => { typenVonHand = true; refreshTiles(); }); }
+function resetControls(){ buildTiles($('#tiles'), TYPES, S, kachelGeaendert); }
+/* Eine Kachel umgeschaltet: die laufende Aufgabe bleibt stehen. Stand dort
+   aber nur der Hinweis, dass nichts ausgewählt ist, und ist jetzt wieder
+   etwas an, kommt gleich eine Aufgabe - sonst widerspräche der Hinweis der
+   Auswahl. */
+function kachelGeaendert(){
+  typenVonHand = true; refreshTiles();
+  if (!TASK && !TASKFEHLER && S.mode !== 'manuell' && TYPES.some(d => !!S.on[d.id])) nextTask();
+}
 function refreshTiles(){
   paintTiles($('#tiles'), TYPES, S);
   typKopfMalen();

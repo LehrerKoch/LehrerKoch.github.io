@@ -252,6 +252,21 @@ const cardsData = [
     "extra": false
   },
   {
+    "id": "polynomdivision",
+    "title": "Polynomdivision",
+    "title_en": "Polynomial Division",
+    "desc": "Polynome schriftlich dividieren, mit und ohne Rest",
+    "desc_en": "Long division of polynomials, with and without remainder",
+    "types": ["uebung"],
+    "mobilefriendly": true,
+    "link": "polynomdivision.html",
+    "fach": "Mathematik",
+    "stufe": [10, "Abi"],
+    "wichtig": false,
+    "added": "2026-11-24",
+    "extra": false
+  },
+  {
     "id": "lgs",
     "title": "Lineares Gleichungssystem",
     "title_en": "Systems of Linear Equations",

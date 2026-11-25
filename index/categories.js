@@ -60,7 +60,7 @@ const categoriesData = [
     "iconType": "svg",
     "tooltip": "Polynome, Potenzfunktionen und ihr Grenzverhalten",
     "tooltip_en": "Polynomials, power functions and their end behaviour",
-    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko"]
+    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko", "polynomdivision"]
   },
   {
     "id": "gleichungen",

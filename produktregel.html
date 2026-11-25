@@ -268,8 +268,8 @@ function makeFactor(){
   let allow=document.getElementById('allowChain').checked;
   let isPoly=base.f.includes('x^')||base.f.includes('x')&&base.f.match(/[0-9]/)&&types.includes('poly');
 
-  if(allow && Math.random()<0.5 && !isPoly){
-    let innerTypes=[...document.querySelectorAll('.inner:checked')].map(x=>x.value);
+  let innerTypes=[...document.querySelectorAll('.inner:checked')].map(x=>x.value);
+  if(allow && innerTypes.length && Math.random()<0.5 && !isPoly){
     let inner=baseFunc(pick(innerTypes));
     let innerF = needsParens(inner.f) ? `(${inner.f})` : inner.f;
 
@@ -303,9 +303,23 @@ function makeFactor(){
   return base;
 }
 
+/* Ist nichts angekreuzt, gibt es keine Aufgabe, sondern diesen Hinweis.
+   data-de/data-en: nach einem Sprachwechsel steht er in der neuen Sprache. */
+function keinHinweis(de, en){
+  return '<p class="task-hinweis" data-de="' + de + '" data-en="' + en + '">'
+    + ((typeof tlText === 'function') ? tlText(de, en) : de) + '</p>';
+}
 function newTask(){
   /* Nur Lösung und Lösungsweg klappen zu - der Einstellungsbereich bleibt offen. */
   document.querySelectorAll('details.loesung, details.weg').forEach(d => d.removeAttribute('open'));
+  if(!document.querySelectorAll('.func:checked').length){
+    document.getElementById('task').innerHTML=keinHinweis(
+      'Es ist keine Funktion für die Faktoren ausgewählt, wähle in den Einstellungen mindestens eine aus.',
+      'No function for the factors is selected, choose at least one in the settings.');
+    document.getElementById('solution').innerHTML='';
+    currentExpr='';
+    return;
+  }
 
   let f1=makeFactor();
   let f2=makeFactor();

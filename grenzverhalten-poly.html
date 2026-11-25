@@ -31,6 +31,12 @@ MathJax = {
 <script src="einwilligung.js" defer></script>
 <style>
 #task { font-size: 1.6em; }
+/* Fester Platz für die Funktionsgleichung: mit oder ohne Exponent steht sie
+   mittig im selben Platz, so rückt beim Wechsel der Aufgabe nichts darunter.
+   Sind Brüche erlaubt, ist der Platz gleich so hoch wie für einen Bruch. */
+#task.gl-platz:not(:empty){ display:inline-flex; flex-direction:column; justify-content:center;
+  align-items:center; vertical-align:top; min-height:4.2em; }
+#task.gl-platz.gl-bruch:not(:empty){ min-height:5.3em; }
 #task .MJX-TEX { font-size: 1.2em !important; }
 
 .answer-block {
@@ -1305,6 +1311,10 @@ document.addEventListener('DOMContentLoaded', function() {
 function zeichneAufgabenformel() {
   if (!currentTask) return;
   const m = currentTask.modus;
+  /* fester Platz nur für die Funktionsgleichung (siehe #task.gl-platz) */
+  const gl = !(m && (m.stil === 'verst' || m.stil === 'graph'));
+  document.getElementById('task').classList.toggle('gl-platz', gl);
+  document.getElementById('task').classList.toggle('gl-bruch', gl && document.getElementById('allowFractions').checked);
   if (m && m.stil === 'verst') { if (typeof verstZeigen === 'function') verstZeigen(); return; }
   /* Am Graphen: die Gleichung wäre die Lösung - sie bleibt verborgen. */
   if (m && m.stil === 'graph') { document.getElementById('task').innerHTML = ''; return; }
@@ -2006,6 +2016,7 @@ function verstAufgabe(modus, nrFest){
 function verstZeigen(){
   const t = currentTask;
   if (!t || !t.frage) return;
+  document.getElementById('task').classList.remove('gl-platz');
   document.getElementById('task').innerHTML = '<p class="gv-frage">' + U(t.frage.f()) + '</p>';
   /* nach einem Sprachwechsel: die Knöpfe neu beschriften, ihr Zustand bleibt */
   document.querySelectorAll('#wahlBereich [data-i]').forEach(function(b){

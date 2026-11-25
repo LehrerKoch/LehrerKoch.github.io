@@ -159,6 +159,11 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 /* Der zweite Knopf steht unter der Aufgabe - rechtsbündig, damit er nicht mit
    dem oberen in einer Flucht steht und als Dublette wirkt. */
 #genRow2{ margin:8px 0 10px; display:flex; justify-content:flex-end; }
+/* „Neue Aufgabe" ganz unten im Lösungsweg bzw. in einer langen Lösung - rechtsbündig */
+.gen-unten{ display:flex; justify-content:flex-end; margin:12px 0 2px; }
+.gen-unten[hidden]{ display:none; }
+.gen-unten button{ font-size:1em; padding:10px 20px; margin:0; font-family:inherit; line-height:1.4; }
+@media (max-width:600px){ .gen-unten button{ padding:9px 13px; font-size:.94em; } }
 /* „Neue Aufgabe generieren" sieht überall gleich aus. */
 #genBtn, #genBtn2{ font-size:1em; padding:10px 20px; }
 #genBtn{ display:inline-block; width:auto; }
@@ -550,7 +555,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
 <div id="taskNach"></div>
 
-<div id="genRow2"><button id="genBtn2" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<!-- Der zweite „Neue Aufgabe"-Knopf steht ganz unten im Lösungsweg (bzw. in einer langen Lösung), siehe genUnten(). -->
 
 <footer class="site-footer">
   <div class="footer-content">
@@ -2660,6 +2665,14 @@ function render(z){
 /** gewählter Lösungsweg, Umschalter darin und eigene Werte – gilt für die aktuelle Aufgabe */
 let WEGWAHL = { v: 0, klick: false, sub: {}, live: {} };
 function wegwahlNeu(){ WEGWAHL = { v: 0, klick: false, sub: {}, live: {} }; }
+/** „Neue Aufgabe" ganz unten im Lösungsbereich - rechtsbündig */
+function genUnten(){
+  const r = el('div', { class: 'gen-unten' });
+  const b = el('button', { type: 'button', class: 'gen-btn-unten' }, '&#x27F3;&nbsp;' + esc(T('Neue Aufgabe generieren', 'Generate a new task')));
+  b.addEventListener('click', () => nextTask());
+  r.appendChild(b);
+  return r;
+}
 function solutionArea(z){
   const d = el('details', { class: 'loesung' });
   /* Der Knopf sagt, was ein Druck bewirkt - wie auf den Gleichungsseiten. */
@@ -2705,6 +2718,7 @@ function solutionArea(z){
     mj(sw);
   }
   w.appendChild(box);
+  w.appendChild(genUnten());
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
      zeigt die Zeichenseite genau diesen Weg. */
@@ -2740,6 +2754,18 @@ function solutionArea(z){
     if (S.lockOnSolve && S.answer){ LOCKED = true; lockQuiz(); }
   });
   w.addEventListener('toggle', () => { if (w.open && d.open) paintWeg(box, TASK.variants[varIdx]); });
+  /* Ist der Lösungsweg zu, die Lösung selbst aber schon lang, steht der
+     Knopf am Ende der Lösung. */
+  const untenL = genUnten();
+  untenL.hidden = true;
+  d.appendChild(untenL);
+  const untenPruefen = () => {
+    if (!d.open || w.open){ untenL.hidden = true; return; }
+    const h = d.getBoundingClientRect().height - (untenL.hidden ? 0 : untenL.offsetHeight);
+    untenL.hidden = h < Math.max(420, window.innerHeight * 0.6);
+  };
+  d.addEventListener('toggle', () => { untenPruefen(); setTimeout(untenPruefen, 450); });
+  w.addEventListener('toggle', untenPruefen);
   if (z && z.open) d.open = true;            /* das toggle-Ereignis baut den Inhalt auf */
   return d;
 }
@@ -5105,6 +5131,46 @@ function genGeEE(m){
 /* --- Verständnisfrage --- */
 
 /* ---------- Eingabefeld für einen Vektor (wie auf den Schwesterseiten) ---------- */
+/** Eine Ebene in Koordinatenform eingeben: links die Koeffizienten (ein
+    Normalenvektor), rechts die Zahl. Jedes Vielfache der ganzen Gleichung
+    ist richtig. Bei einem Fehler sagt die Rückmeldung nur, welche Seite
+    noch nicht stimmt - die gesuchten Werte verrät sie nicht. */
+function stageEbeneKoo(title, n0, d0, name, opt){
+  opt = opt || {};
+  const nm = name || 'E';
+  return { kind: 'input', title: title, loesung: [n0[0], n0[1], n0[2], d0],
+    sub: opt.sub || T('Die ganze Gleichung darf mit einer beliebigen Zahl multipliziert sein.',
+                      'The whole equation may be multiplied by any number.'),
+    build(row){
+      row.appendChild(lblEl('\\(' + nm + ':\\;\\)'));
+      [0, 1, 2].forEach(i => {
+        const f = numField(); f.id = 'inK' + i;
+        row.appendChild(f);
+        row.appendChild(lblEl('\\(' + axName(i) + (i < 2 ? ' + ' : '') + '\\)'));
+      });
+      row.appendChild(lblEl(S.kooForm === 'null' ? '\\(-\\)' : '\\(=\\)'));
+      const fd = numField(); fd.id = 'inD';
+      row.appendChild(fd);
+      if (S.kooForm === 'null') row.appendChild(lblEl('\\(= 0\\)'));
+    },
+    verify(box){
+      const n = [0, 1, 2].map(i => parseNum($('#inK' + i, box).value)), d = parseNum($('#inD', box).value);
+      if (n.some(x => x === null) || d === null)
+        return { ok: false, cls: 'warn', msg: T('Bitte alle vier Felder ausfüllen (auch die Nullen).', 'Please fill in all four fields (including the zeros).') };
+      if (V.zero(n))
+        return { ok: false, msg: T('Die Koeffizienten links bilden den Normalenvektor, sie dürfen nicht alle \\(0\\) sein.',
+                                   'The coefficients on the left form the normal vector; they must not all be \\(0\\).') };
+      const k = V.parallel(n0, n) ? V.factor(n0, n) : null;
+      if (k === null)
+        return { ok: false, msg: opt.falschN || T('Die linke Seite stimmt noch nicht: Ihre Koeffizienten müssen einen Normalenvektor der Bildebene bilden.',
+                                                  'The left-hand side is not right yet: its coefficients have to form a normal vector of the image plane.') };
+      if (!passt(d, snap(d0 * k)))
+        return { ok: false, msg: opt.falschD || T('Die linke Seite stimmt, die rechte noch nicht. Setze einen Punkt ein, der in der Bildebene liegt.',
+                                                  'The left-hand side is right, the right-hand side is not yet. Substitute a point that lies in the image plane.') };
+      return { ok: true, answer: '\\(' + planeKooTeX(nm, n, d) + '\\)'
+        + (eqN(k, 1) ? '' : T(' (ein Vielfaches der Gleichung, dieselbe Ebene)', ' (a multiple of the equation, the same plane)')) };
+    } };
+}
 function stageVecA(title, name, soll, sub, hint){
   return { kind: 'input', title: title, sub: sub,
     loesung: soll.slice(),
@@ -5509,12 +5575,9 @@ function genSpiegEP(m){
     q: T('Gegeben sind die Ebene \\(', 'Consider the plane \\(') + planeKooTeX('E', n, d)
       + T('\\) und der Punkt \\(', '\\) and the point \\(') + ptTeX('Z', Z) + '\\).',
     ask: T('Spiegle \\(E\\) am Punkt \\(Z\\).', 'Reflect \\(E\\) in the point \\(Z\\).'),
-    stages: [
-      stageNums(T('Wie lautet die rechte Seite der Bildebene?', 'What is the right-hand side of the image plane?'),
-        ['d\''], [d2],
-        T('Der Normalenvektor bleibt. Spiegle einen Punkt von \\(E\\) und setze ihn ein.',
-          'The normal vector stays. Reflect a point of \\(E\\) and substitute it.'))
-    ],
+    /* Gefragt ist nur die Bildebene - dass der Normalenvektor bleibt, gehört
+       zum Weg dorthin und steht im Quiz als Hilfestellung. */
+    stages: [stageEbeneKoo(T('Wie lautet die Bildebene?', 'What is the image plane?'), n, d2, 'E\'')],
     sol: '\\[' + planeKooTeX('E\'', n, d2) + '\\]',
     variants: [{
       label: T('über den Normalenvektor', 'Via the normal vector'),
@@ -5610,15 +5673,9 @@ function genSpiegEG(m){
     q: T('Gegeben sind die Ebene \\(', 'Consider the plane \\(') + planeKooTeX('E', n, d)
       + T('\\) und die Gerade \\(', '\\) and the line \\(') + lineTeX('g', p, u) + '\\).',
     ask: T('Spiegle \\(E\\) an der Geraden \\(g\\).', 'Reflect \\(E\\) in the line \\(g\\).'),
-    stages: [
-      stageVecA(T('Wie lautet der gespiegelte Normalenvektor?', 'What is the reflected normal vector?'),
-        '\\vec{n}\\,\'', n2,
-        T('\\(\\vec{n}\\,\' = 2\\cdot\\frac{\\vec{n}\\circ\\vec{u}}{\\vec{u}\\circ\\vec{u}}\\cdot\\vec{u} - \\vec{n}\\)',
-          '\\(\\vec{n}\\,\' = 2\\cdot\\frac{\\vec{n}\\circ\\vec{u}}{\\vec{u}\\circ\\vec{u}}\\cdot\\vec{u} - \\vec{n}\\)')),
-      stageNums(T('Und wie lautet die rechte Seite?', 'And what is the right-hand side?'), ['d\''], [d2],
-        T('Spiegle einen Punkt von \\(E\\) und setze ihn in die Bildebene ein.',
-          'Reflect a point of \\(E\\) and substitute it into the image plane.'))
-    ],
+    /* Gefragt ist nur die Bildebene. Normalenvektor und rechte Seite einzeln
+       (samt Formel) sind der Weg dorthin - sie stehen im Quiz als Hilfe. */
+    stages: [stageEbeneKoo(T('Wie lautet die Bildebene?', 'What is the image plane?'), n2, d2, 'E\'')],
     sol: '\\[' + planeKooTeX('E\'', n2, d2) + '\\]',
     variants: [{
       label: T('Normalenvektor und Punkt spiegeln', 'Reflect the normal vector and a point'),
@@ -5733,7 +5790,15 @@ function markiereAktuell(host){
       && POPOWNER && POPOWNER.dataset.t === teil[0]));
   });
 }
-function resetControls(){ buildTiles($('#tiles'), TYPES, S, () => { typenVonHand = true; refreshTiles(); }); }
+function resetControls(){ buildTiles($('#tiles'), TYPES, S, kachelGeaendert); }
+/* Eine Kachel umgeschaltet: die laufende Aufgabe bleibt stehen. Stand dort
+   aber nur der Hinweis, dass nichts ausgewählt ist, und ist jetzt wieder
+   etwas an, kommt gleich eine Aufgabe - sonst widerspräche der Hinweis der
+   Auswahl. */
+function kachelGeaendert(){
+  typenVonHand = true; refreshTiles();
+  if (!TASK && !TASKFEHLER && S.mode !== 'manuell' && TYPES.some(d => !!S.on[d.id])) nextTask();
+}
 function refreshTiles(){
   paintTiles($('#tiles'), TYPES, S);
   typKopfMalen();

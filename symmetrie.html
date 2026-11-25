@@ -26,6 +26,12 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
 /* Nur, was diese Seite zusätzlich braucht - alles Übrige kommt aus
    aufgaben.css, damit die Seite genauso aussieht wie die anderen. */
 #task { font-size: 1.5em; }
+/* Fester Platz für die Funktionsgleichung: mit oder ohne Exponent steht sie
+   mittig im selben Platz, so rückt beim Wechsel der Aufgabe nichts darunter.
+   Sind Brüche eingestellt, ist der Platz gleich so hoch wie für einen Bruch. */
+#task.gl-platz:not(:empty){ display:inline-flex; flex-direction:column; justify-content:center;
+  align-items:center; vertical-align:top; min-height:3.85em; }
+#task.gl-platz.gl-bruch:not(:empty){ min-height:4.85em; }
 #loesung { font-size: 1.25em; }
 #weg { font-size: 1.05em; line-height: 1.55; }
 #antwortBereich .pg-jn { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
@@ -41,9 +47,10 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
 #graphBox { max-width: 540px; margin: 0 auto; }
 #graphBox svg { width: 100%; height: auto; }
 .sym-frage { font-size: .78em; line-height: 1.5; }
-/* Die Zahl rechts neben dem Grad-Regler soll mitlaufen, ohne dass die
-   Zeile dabei springt - deshalb eine feste Breite. */
-.slider-row .gradwert{ min-width:1.6em; text-align:right; font-weight:bold;
+/* Der eingestellte Grad steht in der Beschriftung („höchstens Grad 5"), die
+   Enden des Reglers zeigen nur, wie weit er reicht (2 bis 9). Die Zahl hat
+   eine feste Breite, damit beim Schieben nichts springt. */
+.slider-row .gradwert{ display:inline-block; min-width:.8em; font-weight:bold;
   color:var(--ab-gr-dunkel); font-variant-numeric:tabular-nums; }
 html.dark .slider-row .gradwert{ color:#a5d6a7; }
 /* Die drei Aufgabenarten sollen auch auf dem Handy nebeneinander passen. */
@@ -83,11 +90,11 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
 
   <div class="form-block">
     <b data-de="Grad der Funktion" data-en="Degree of the function">Grad der Funktion</b>
-    <span class="d" data-de="Bis zu welchem Grad darf die Funktion gehen?" data-en="Up to which degree may the function go?">Bis zu welchem Grad darf die Funktion gehen?</span>
-    <div class="slider-row"><span class="sl-name" data-de="höchstens" data-en="at most">höchstens</span>
+    <span class="d" data-de="Bis zu welchem Grad darf die Funktion gehen? Höhere Grade kommen häufiger dran als niedrige, eine Gerade nur selten." data-en="Up to which degree may the function go? Higher degrees come up more often than low ones, a straight line only rarely.">Bis zu welchem Grad darf die Funktion gehen? Höhere Grade kommen häufiger dran als niedrige, eine Gerade nur selten.</span>
+    <div class="slider-row"><span class="sl-name"><span data-de="höchstens Grad" data-en="at most degree">höchstens Grad</span> <b class="gradwert" id="gradWert">5</b></span>
       <span class="sl-end">2</span>
       <input type="range" class="sl" id="gradBis" min="2" max="9" step="1" value="5">
-      <span class="sl-end gradwert" id="gradWert">5</span></div>
+      <span class="sl-end">9</span></div>
   </div>
 
   <div class="form-block">
@@ -100,17 +107,16 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
 
   <div class="form-block">
     <b data-de="Zahlen" data-en="Numbers">Zahlen</b>
-    <span class="d" data-de="Wie schwer sollen die Vorfaktoren sein?" data-en="How hard should the coefficients be?">Wie schwer sollen die Vorfaktoren sein?</span>
-    <label class="opt"><input type="radio" name="zahlArt" value="ganz" checked><span><span data-de="ganze Zahlen" data-en="whole numbers">ganze Zahlen</span></span></label>
-    <label class="opt"><input type="radio" name="zahlArt" value="bruch"><span><span data-de="auch Brüche" data-en="fractions too">auch Brüche</span><span class="d">½x⁴ − 3x²</span></span></label>
-    <label class="opt"><input type="radio" name="zahlArt" value="komma"><span><span data-de="auch Kommazahlen" data-en="decimals too">auch Kommazahlen</span><span class="d">1,5x⁴ − 3x²</span></span></label>
-    <label class="opt"><input type="checkbox" id="mitFaktor"><span><span data-de="Faktor vor der ganzen Funktion" data-en="factor in front of the whole function">Faktor vor der ganzen Funktion</span><span class="d" data-de="f(x) = 2·(x⁴ − 3x²)" data-en="f(x) = 2·(x⁴ − 3x²)">f(x) = 2·(x⁴ − 3x²)</span></span></label>
+    <span class="d" data-de="Wie schwer sollen die Vorfaktoren sein? Ganze Zahlen kommen immer vor, die Regler sagen, wie oft das Übrige dazukommt." data-en="How hard should the coefficients be? Whole numbers always occur, the sliders set how often the rest comes in.">Wie schwer sollen die Vorfaktoren sein? Ganze Zahlen kommen immer vor, die Regler sagen, wie oft das Übrige dazukommt.</span>
+    <div class="slider-row opt-regler" data-fuer="mitBruch"><label class="opt"><input type="checkbox" id="mitBruch"><span data-de="auch Brüche" data-en="fractions too">auch Brüche</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wmitBruch" min="1" max="10" value="5"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="½x⁴ − 3x²" data-en="½x⁴ − 3x²">½x⁴ − 3x²</span></div>
+    <div class="slider-row opt-regler" data-fuer="mitKomma"><label class="opt"><input type="checkbox" id="mitKomma"><span data-de="auch Kommazahlen" data-en="decimals too">auch Kommazahlen</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wmitKomma" min="1" max="10" value="5"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="1,5x⁴ − 3x²" data-en="1.5x⁴ − 3x²">1,5x⁴ − 3x²</span></div>
+    <div class="slider-row opt-regler" data-fuer="mitFaktor"><label class="opt"><input type="checkbox" id="mitFaktor"><span data-de="Faktor vor der ganzen Funktion" data-en="factor in front of the whole function">Faktor vor der ganzen Funktion</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wmitFaktor" min="1" max="10" value="5"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="f(x) = 2·(x⁴ − 3x²)" data-en="f(x) = 2·(x⁴ − 3x²)">f(x) = 2·(x⁴ − 3x²)</span></div>
   </div>
 
   <div class="form-block">
     <b data-de="Darstellung der Funktion" data-en="How the function is written">Darstellung der Funktion</b>
-    <label class="opt"><input type="checkbox" id="nurPotenz"><span><span data-de="nur Potenzfunktionen" data-en="only power functions">nur Potenzfunktionen</span><span class="d" data-de="f(x) = a·xⁿ – ein einziger Summand, höchstens mit Vorfaktor" data-en="f(x) = a·xⁿ – a single term, at most with a coefficient">f(x) = a·xⁿ – ein einziger Summand, höchstens mit Vorfaktor</span></span></label>
-    <label class="opt"><input type="checkbox" id="mitFaktorisiert"><span><span data-de="auch faktorisiert" data-en="also in factored form">auch faktorisiert</span><span class="d" data-de="f(x) = x²·(x − 2)·(x + 2) – mit Vielfachheiten und ggf. Restterm" data-en="f(x) = x²·(x − 2)·(x + 2) – with multiplicities and possibly a remaining term">f(x) = x²·(x − 2)·(x + 2) – mit Vielfachheiten und ggf. Restterm</span></span></label>
+    <label class="opt"><input type="checkbox" id="nurPotenz"><span><span data-de="nur Potenzfunktionen" data-en="only power functions">nur Potenzfunktionen</span><span class="d" data-de="f(x) = a·xⁿ, ein einziger Summand, höchstens mit Vorfaktor" data-en="f(x) = a·xⁿ, a single term, at most with a coefficient">f(x) = a·xⁿ, ein einziger Summand, höchstens mit Vorfaktor</span></span></label>
+    <div class="slider-row opt-regler" data-fuer="mitFaktorisiert"><label class="opt"><input type="checkbox" id="mitFaktorisiert"><span data-de="auch faktorisiert" data-en="also in factored form">auch faktorisiert</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wmitFaktorisiert" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="f(x) = x²·(x − 2)·(x + 2), mit Vielfachheiten und ggf. Restterm" data-en="f(x) = x²·(x − 2)·(x + 2), with multiplicities and possibly a remaining term">f(x) = x²·(x − 2)·(x + 2), mit Vielfachheiten und ggf. Restterm</span></div>
     <label class="opt"><input type="checkbox" id="mitSkizze" checked><span><span data-de="Skizze in der Lösung" data-en="sketch in the solution">Skizze in der Lösung</span></span></label>
   </div>
 
@@ -126,7 +132,7 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
     <label class="opt"><input type="checkbox" id="seedAn"><span data-de="fester Zufalls-Seed" data-en="fixed random seed">fester Zufalls-Seed</span></label>
     <input type="text" id="seedWert" autocomplete="off" inputmode="numeric" aria-label="Seed" data-de-aria-label="Seed" data-en-aria-label="Seed">
     <button type="button" class="btn-secondary" id="seedNeu" title="neuen Seed würfeln" data-de-title="neuen Seed würfeln" data-en-title="roll a new seed">⟳</button>
-    <span class="d" data-de="Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben – der Seed steht dann im geteilten Link." data-en="With the same seed everyone gets the same sequence of tasks – the seed is then part of the shared link.">Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben – der Seed steht dann im geteilten Link.</span>
+    <span class="d" data-de="Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben, der Seed steht dann im geteilten Link." data-en="With the same seed everyone gets the same sequence of tasks; the seed is then part of the shared link.">Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben, der Seed steht dann im geteilten Link.</span>
   </div>
 <div class="settings-foot">
   <button class="btn-secondary" id="btnShare" data-de="🔗 Link mit allen Einstellungen kopieren" data-en="🔗 Copy link with all settings">🔗 Link mit allen Einstellungen kopieren</button>
@@ -148,7 +154,7 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
     <div class="pills" id="segFaelle"></div>
   </div>
   <div class="tc-item tc-diff tc-mitte">
-    <span class="tc-kopf"><span class="tc-label" data-de="Schwierigkeit" data-en="Difficulty">Schwierigkeit</span><button type="button" class="tc-reset" id="diffReset" title="Von Hand gesetzte Einstellungen lösen – wieder der Schwierigkeit überlassen" data-de-title="Von Hand gesetzte Einstellungen lösen – wieder der Schwierigkeit überlassen" data-en-title="Release settings you fixed yourself – let the difficulty decide again" aria-label="Von Hand gesetzte Einstellungen lösen">&#x21BA;</button></span>
+    <span class="tc-kopf"><span class="tc-label" data-de="Schwierigkeit" data-en="Difficulty">Schwierigkeit</span><button type="button" class="tc-reset" id="diffReset" title="Von Hand gesetzte Einstellungen lösen, wieder der Schwierigkeit überlassen" data-de-title="Von Hand gesetzte Einstellungen lösen, wieder der Schwierigkeit überlassen" data-en-title="Release settings you fixed yourself, let the difficulty decide again" aria-label="Von Hand gesetzte Einstellungen lösen">&#x21BA;</button></span>
     <div class="seg-switch diff-switch" id="segDiff">
       <input type="radio" name="diff" id="diffEinf" value="einf"><label for="diffEinf" data-de="Einführung" data-en="Introduction">Einführung</label>
       <input type="radio" name="diff" id="diffLeicht" value="leicht"><label for="diffLeicht" data-de="Leicht" data-en="Easy">Leicht</label>
@@ -237,7 +243,8 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
 var STD = {
   stilGleichung: true, stilGraph: true, stilVerst: false,
   fallAchse: true, fallPunkt: true, fallKeine: true,
-  gradBis: '5', zahlArt: 'ganz', wegArt: 'exp',
+  gradBis: '5', wegArt: 'exp',
+  mitBruch: false, mitKomma: false,
   mitFaktor: false, mitFaktorisiert: false, mitSkizze: true,
   nurPotenz: false,
   diff: 'normal'
@@ -248,26 +255,33 @@ var STUFEN = {
   /* Die Einführung zeigt an der Gleichung nur Potenzfunktionen: dort sieht man
      die gerade oder ungerade Hochzahl unmittelbar. Ab "Leicht" sind es
      Polynome aus mehreren Summanden. */
-  einf:   { gradBis: '4', zahlArt: 'ganz',  mitFaktor: false, mitFaktorisiert: false,
+  /* Brüche, Kommazahlen, Faktor und faktorisierte Form: Schaltet eine Stufe
+     das Kästchen ein, gibt sie auch die Häufigkeit vor. Ist es aus, behält
+     sein Regler den Standardwert der Seite (abReglerSetzen in aufgaben.js) -
+     wer es von Hand einschaltet, bekommt also eine mittlere Häufigkeit und
+     nicht „so gut wie nie". */
+  einf:   { gradBis: '4', mitBruch: false, mitKomma: false, mitFaktor: false, mitFaktorisiert: false,
             nurPotenz: true,
             fallAchse: true, fallPunkt: true, fallKeine: false,
             regler: { fallAchse: 10, fallPunkt: 10, fallKeine: 1,
                       stilGleichung: 9, stilGraph: 9, stilVerst: 2 } },
-  leicht: { gradBis: '4', zahlArt: 'ganz',  mitFaktor: false, mitFaktorisiert: false,
+  leicht: { gradBis: '4', mitBruch: false, mitKomma: false, mitFaktor: false, mitFaktorisiert: false,
             nurPotenz: false,
             fallAchse: true, fallPunkt: true, fallKeine: true,
             regler: { fallAchse: 9, fallPunkt: 9, fallKeine: 4,
                       stilGleichung: 9, stilGraph: 8, stilVerst: 3 } },
-  normal: { gradBis: '5', zahlArt: 'ganz',  mitFaktor: true,  mitFaktorisiert: false,
+  normal: { gradBis: '5', mitBruch: false, mitKomma: false, mitFaktor: true,  mitFaktorisiert: false,
             nurPotenz: false,
             fallAchse: true, fallPunkt: true, fallKeine: true,
             regler: { fallAchse: 8, fallPunkt: 8, fallKeine: 6,
-                      stilGleichung: 9, stilGraph: 7, stilVerst: 4 } },
-  schwer: { gradBis: '7', zahlArt: 'bruch', mitFaktor: true,  mitFaktorisiert: true,
+                      stilGleichung: 9, stilGraph: 7, stilVerst: 4,
+                      mitFaktor: 5 } },
+  schwer: { gradBis: '7', mitBruch: true, mitKomma: false, mitFaktor: true,  mitFaktorisiert: true,
             nurPotenz: false,
             fallAchse: true, fallPunkt: true, fallKeine: true,
             regler: { fallAchse: 7, fallPunkt: 7, fallKeine: 7,
-                      stilGleichung: 9, stilGraph: 6, stilVerst: 6 } }
+                      stilGleichung: 9, stilGraph: 6, stilVerst: 6,
+                      mitBruch: 5, mitFaktor: 6, mitFaktorisiert: 5 } }
 };
 /* Der Standard ist genau die Standard-Schwierigkeit: so stimmen Kästchen,
    Kacheln, Regler und der Schwierigkeitsbalken von Anfang an überein. */
@@ -279,7 +293,7 @@ var STUFEN = {
 var KURZ = {
   stilGleichung: 'sg', stilGraph: 'sz', stilVerst: 'sv',
   fallAchse: 'fa', fallPunkt: 'fp', fallKeine: 'fk',
-  gradBis: 'gb', zahlArt: 'za', wegArt: 'wa',
+  gradBis: 'gb', wegArt: 'wa', mitBruch: 'mb', mitKomma: 'mk',
   mitFaktor: 'mf', mitFaktorisiert: 'mz', mitSkizze: 'sk', nurPotenz: 'np', diff: 'd'
 };
 var STILE  = ['stilGleichung', 'stilGraph', 'stilVerst'];
@@ -420,6 +434,10 @@ function urlLesen(){
     if (v === null) return;
     s[k] = (typeof STD[k] === 'boolean') ? (v === '1' || v === 'true') : v;
   });
+  /* Ältere Links sagten za=bruch bzw. za=komma (damals eine Auswahl aus drei). */
+  var za = p.get('za');
+  if (za === 'bruch' && p.get('mb') === null) s.mitBruch = true;
+  if (za === 'komma' && p.get('mk') === null) s.mitKomma = true;
   autoAn = p.get('auto') !== '0';
   return s;
 }
@@ -444,14 +462,43 @@ function rund(x){
 }
 
 function gradMax(){ var v = parseInt(zahlWert('gradBis'), 10); return (v >= 1 && v <= 9) ? v : 5; }
-function zahlArt(){ return radioWert('zahlArt') || STD.zahlArt; }
+/** Häufigkeit aus dem Regler neben einem Kästchen (1 bis 10). */
+function gewicht(id){
+  if (window.abGewicht) return abGewicht(id);
+  var e = document.getElementById('w' + id), v = e ? parseInt(e.value, 10) : 5;
+  return (v > 0) ? Math.min(10, v) : 5;
+}
+/** Greift eine Zusatzoption diesmal? Der Regler steht gegen den Normalfall,
+    der wie ein Regler auf 6 zählt: Stellung 5 heißt knapp die Hälfte, ganz
+    rechts knapp zwei Drittel, ganz links jedes siebte Mal. */
+function oft(id){
+  if (!haken(id)) return false;
+  var w = gewicht(id);
+  return Math.random() < w / (w + 6);
+}
+/** Höhere Grade kommen öfter dran als niedrige - eine Gerade oder eine
+    Parabel ist schnell durchschaut. Das Gewicht ist der Grad selbst, die
+    Gerade (Grad 1) kommt nur selten. Welche Grade überhaupt möglich sind,
+    bestimmen weiterhin der Fall und der Höchstgrad. */
+function gradZiehen(liste){
+  if (!liste.length) return null;
+  var w = liste.map(function(g){ return g <= 1 ? 0.4 : g; });
+  var x = Math.random() * w.reduce(function(a, b){ return a + b; }, 0);
+  for (var i = 0; i < liste.length; i++){ x -= w[i]; if (x < 0) return liste[i]; }
+  return liste[liste.length - 1];
+}
 function wegArt(){ return radioWert('wegArt') || STD.wegArt; }
 
-/** Ein Vorfaktor nach der eingestellten Zahlenschwierigkeit. */
+/** Ein Vorfaktor nach der eingestellten Zahlenschwierigkeit: eine ganze Zahl,
+    oder - so oft, wie die Regler sagen - ein Bruch bzw. eine Kommazahl. Die
+    ganzen Zahlen zählen dabei wie ein Regler auf 6 (siehe oft()). */
 function koeff(){
-  var k = ri(1, 6) * (coin() ? 1 : -1), art = zahlArt();
-  if (art === 'bruch' && coin(0.45)) return rund(k / pick([2, 3, 4]));
-  if (art === 'komma' && coin(0.45)) return rund(k + (k < 0 ? -0.5 : 0.5));
+  var k = ri(1, 6) * (coin() ? 1 : -1);
+  var wB = haken('mitBruch') ? gewicht('mitBruch') : 0;
+  var wK = haken('mitKomma') ? gewicht('mitKomma') : 0;
+  var x = Math.random() * (6 + wB + wK);
+  if (x < wB) return rund(k / pick([2, 3, 4]));
+  if (x < wB + wK) return rund(k + (k < 0 ? -0.5 : 0.5));
   return k;
 }
 /** Welche Symmetrie hat das Polynom? P[i] ist der Faktor vor x^i. */
@@ -486,7 +533,7 @@ function wuerfelPoly(fall){
   if (haken('nurPotenz') && fall !== 'keine'){
     var mgl = (fall === 'achse') ? gerade.filter(function(e){ return e >= 2; })
                                  : ungerade.filter(function(e){ return e >= 1; });
-    var g = mgl.length ? pick(mgl) : (fall === 'achse' ? 2 : 1);
+    var g = mgl.length ? gradZiehen(mgl) : (fall === 'achse' ? 2 : 1);
     var Pp = [];
     for (var q = 0; q <= g; q++) Pp[q] = 0;
     Pp[g] = koeff() || 1;
@@ -495,14 +542,16 @@ function wuerfelPoly(fall){
   var erlaubt, grad;
   if (fall === 'achse'){
     erlaubt = gerade.filter(function(e){ return e >= 2; });
-    grad = erlaubt.length ? pick(erlaubt) : 2;
+    grad = erlaubt.length ? gradZiehen(erlaubt) : 2;
     erlaubt = gerade.filter(function(e){ return e <= grad; });
   } else if (fall === 'punkt'){
     erlaubt = ungerade.filter(function(e){ return e >= 1; });
-    grad = erlaubt.length ? pick(erlaubt) : 1;
+    grad = erlaubt.length ? gradZiehen(erlaubt) : 1;
     erlaubt = ungerade.filter(function(e){ return e <= grad; });
   } else {
-    grad = Math.max(2, ri(2, gmax));
+    var grade = [];
+    for (var gg = 2; gg <= Math.max(2, gmax); gg++) grade.push(gg);
+    grad = gradZiehen(grade);
     erlaubt = [];
     for (var k = 0; k <= grad; k++) erlaubt.push(k);
   }
@@ -526,14 +575,14 @@ function wuerfelPoly(fall){
   for (var j = 0; j <= grad; j++) P[j] = 0;
   dabei.forEach(function(e){ P[e] = koeff(); });
   if (Math.abs(P[grad]) < 1e-12) P[grad] = koeff() || 1;
-  if (haken('mitFaktor') && coin(0.5)) P = pSkal(P, pick([2, 3, -2, -1]));
+  if (oft('mitFaktor')) P = pSkal(P, pick([2, 3, -2, -1]));
   return P;
 }
 
 /** Eine faktorisierte Form mit der gewünschten Symmetrie. */
 function wuerfelFaktorisiert(fall){
   var gmax = gradMax();
-  var a = haken('mitFaktor') && coin(0.6) ? pick([2, 3, -1, -2]) : 1;
+  var a = oft('mitFaktor') ? pick([2, 3, -1, -2]) : 1;
   var P = [a], teile = [];
   if (a !== 1) teile.push({ art: 'zahl', k: a });
   /* Beim Fall "punkt" kommt spaeter noch mindestens ein x dazu, beim Fall
@@ -579,13 +628,42 @@ function faktorTeX(teile){
   }).join('').replace(/\\cdot $/, '');
 }
 
+/* Ist oben kein Aufgabenstil ausgewählt, gibt es keine Aufgabe - nur einen
+   Hinweis an der Stelle der Aufgabe. Eingabe, Quiz und Lösung verschwinden
+   so lange; die nächste Aufgabe holt sie zurück. */
+var NICHTS = false;
+var NICHTS_TEILE = ['antwortBereich', 'quizDetails', 'dLoesung'];
+function nichtsAusgewaehlt(){
+  NICHTS = true;
+  A = null;
+  document.getElementById('taskText').innerHTML =
+    T('Es ist kein Aufgabenstil ausgewählt, wähle oben mindestens einen aus.',
+      'No kind of task is selected, choose at least one above.');
+  document.getElementById('task').innerHTML = '';
+  document.getElementById('graphBox').innerHTML = '';
+  NICHTS_TEILE.forEach(function(id){
+    var e = document.getElementById(id);
+    if (!e) return;
+    if (e.open) e.open = false;
+    e.style.display = 'none';
+  });
+  if (window.abKachelAktuell) abKachelAktuell(document.getElementById('segStile'), null);
+}
+function nichtsAufheben(){
+  if (!NICHTS) return;
+  NICHTS = false;
+  NICHTS_TEILE.forEach(function(id){
+    var e = document.getElementById(id);
+    if (e) e.style.display = '';
+  });
+}
 function neueAufgabe(){
   /* Die Adresszeile hält die Einstellungen fest - ein Lesezeichen oder ein
      weitergegebener Link stellt dieselbe Auswahl wieder her (auch die Regler). */
   try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
   if (window.abSeedNeu) abSeedNeu();
   var stile = STILE.filter(haken);
-  if (!stile.length){ setzeHaken('stilGleichung', true); stile = ['stilGleichung']; kachelnMalen(); }
+  if (!stile.length){ nichtsAusgewaehlt(); return; }
   /* Welcher Stil kommt? Die Regler sagen, wie oft - wie bei den Fällen. */
   var gez = (window.abZiehe ? abZiehe(STILE) : null) || pick(stile);
   var stil = gez.replace('stil', '').toLowerCase();           /* gleichung | graph | verst */
@@ -594,7 +672,7 @@ function neueAufgabe(){
   if (!fall){ setzeHaken('fallAchse', true); fall = 'fallAchse'; }
   fall = fall.replace('fall', '').toLowerCase();              /* achse | punkt | keine */
   var P, fakt = null;
-  if (stil === 'gleichung' && haken('mitFaktorisiert') && coin(0.45)){
+  if (stil === 'gleichung' && oft('mitFaktorisiert')){
     var f = wuerfelFaktorisiert(fall);
     P = f.P; fakt = f.teile;
     if (symArt(P) !== fall) fakt = null;                      /* lieber ausmultipliziert */
@@ -698,6 +776,7 @@ function artLang(art){
 
 function zeichne(){
   if (!A) return;
+  nichtsAufheben();
   document.getElementById('taskText').innerHTML = aufgabenText();
   var task = document.getElementById('task'), gb = document.getElementById('graphBox');
   gb.innerHTML = '';
@@ -709,6 +788,9 @@ function zeichne(){
   } else {
     task.innerHTML = '\\[' + aufgabeTeX() + '\\]';
   }
+  /* fester Platz nur für die Funktionsgleichung (siehe #task.gl-platz) */
+  task.classList.toggle('gl-platz', A.stil !== 'verst' && A.stil !== 'graph');
+  task.classList.toggle('gl-bruch', haken('mitBruch'));
   loesungZeichnen();
   antwortZeichnen();
   quizBauen();
@@ -825,14 +907,14 @@ function wegExponenten(){
       + '</p>\\[f(x) = ' + polyTeX(P, { farbe: function(ex){ return farbF(ex); } }) + '\\]');
   z.push('<p class="weg-schritt">' + T('Vorkommende Exponenten: ', 'Exponents that occur: ')
     + exps.map(function(ex){ return '\\(' + farbe(String(ex), farbF(ex)) + '\\)'; }).join(', ')
-    + T(' (die Zahl ganz hinten ist \\(x^{0}\\) – auch sie zählt als gerade)',
-        ' (a constant counts as \\(x^{0}\\) – that is even, too)') + '</p>');
+    + T(' (die Zahl ganz hinten ist \\(x^{0}\\), auch sie zählt als gerade)',
+        ' (a constant counts as \\(x^{0}\\); that is even, too)') + '</p>');
   if (A.art === 'achse')
-    z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>gerade</b> – damit ist der Graph achsensymmetrisch zur \\(y\\)-Achse.',
-                                         'All exponents are <b>even</b> – so the graph is symmetric about the \\(y\\)-axis.') + '</p>');
+    z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>gerade</b>, damit ist der Graph achsensymmetrisch zur \\(y\\)-Achse.',
+                                         'All exponents are <b>even</b>; so the graph is symmetric about the \\(y\\)-axis.') + '</p>');
   else if (A.art === 'punkt')
-    z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>ungerade</b> – damit ist der Graph punktsymmetrisch zum Ursprung.',
-                                         'All exponents are <b>odd</b> – so the graph is symmetric about the origin.') + '</p>');
+    z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>ungerade</b>, damit ist der Graph punktsymmetrisch zum Ursprung.',
+                                         'All exponents are <b>odd</b>; so the graph is symmetric about the origin.') + '</p>');
   else {
     /* Störend ist die kleinere Gruppe; sind beide gleich groß, zählt die,
        die nicht zum höchsten Exponenten passt. */
@@ -841,8 +923,8 @@ function wegExponenten(){
     var stoerer = (g.length < u.length) ? g
                 : (u.length < g.length) ? u
                 : (exps[0] % 2 === 0 ? u : g);
-    z.push('<p class="weg-schritt">' + T('Es kommen <b>gerade und ungerade</b> Exponenten vor – damit liegt keine der beiden Symmetrien vor.',
-                                         'There are <b>even and odd</b> exponents – so neither symmetry holds.')
+    z.push('<p class="weg-schritt">' + T('Es kommen <b>gerade und ungerade</b> Exponenten vor, damit liegt keine der beiden Symmetrien vor.',
+                                         'There are <b>even and odd</b> exponents; so neither symmetry holds.')
       + (stoerer.length ? ' ' + T('Schon ', 'Already ')
           + stoerer.map(function(ex){ return '\\(' + farbe(termTeX(P[ex], ex), FARBEN.passtNicht()) + '\\)'; }).join(', ')
           + T(' passt nicht dazu.', ' does not fit.') : '') + '</p>');
@@ -856,18 +938,18 @@ function wegEinsetzen(){
   var z = [], P = A.P, S = spiegelP(P);
   var gleich = function(ex){ return Math.abs((P[ex] || 0) - (S[ex] || 0)) < 1e-12; };
   z.push(legendeHTML('einsetzen'));
-  z.push('<p class="weg-schritt">' + T('\\(-x\\) einsetzen – bei geraden Hochzahlen hebt sich das Minus weg, bei ungeraden bleibt es:',
-                                       'Substitute \\(-x\\) – for even exponents the minus cancels, for odd ones it stays:')
+  z.push('<p class="weg-schritt">' + T('\\(-x\\) einsetzen, bei geraden Hochzahlen hebt sich das Minus weg, bei ungeraden bleibt es:',
+                                       'Substitute \\(-x\\), for even exponents the minus cancels, for odd ones it stays:')
     + '</p>\\[f(-x) = ' + minusTeX(P, { farbe: function(ex){ return (ex % 2 === 0) ? FARBEN.passt() : FARBEN.passtNicht(); } }) + '\\]');
   z.push('\\[f(-x) = ' + polyTeX(S, { farbe: function(ex){ return gleich(ex) ? FARBEN.passt() : FARBEN.passtNicht(); } }) + '\\]');
   z.push('<p class="weg-schritt">' + T('Zum Vergleich:', 'For comparison:') + '</p>'
     + '\\[\\begin{aligned} f(x) &= ' + polyTeX(P) + ' \\\\ -f(x) &= ' + polyTeX(pSkal(P, -1)) + ' \\end{aligned}\\]');
   if (A.art === 'achse')
-    z.push('<p class="weg-schritt">' + T('Es gilt \\(f(-x) = f(x)\\): <b>kein</b> Vorzeichen hat sich geändert – der Graph ist achsensymmetrisch zur \\(y\\)-Achse.',
-                                         'We get \\(f(-x) = f(x)\\): <b>no</b> sign has changed – the graph is symmetric about the \\(y\\)-axis.') + '</p>');
+    z.push('<p class="weg-schritt">' + T('<b>Kein</b> Vorzeichen hat sich geändert, also gilt \\(f(-x) = f(x)\\). Der Graph ist achsensymmetrisch zur \\(y\\)-Achse.',
+                                         '<b>No</b> sign has changed, so \\(f(-x) = f(x)\\). The graph is symmetric about the \\(y\\)-axis.') + '</p>');
   else if (A.art === 'punkt')
-    z.push('<p class="weg-schritt">' + T('Es gilt \\(f(-x) = -f(x)\\): <b>alle</b> Vorzeichen haben sich gedreht – der Graph ist punktsymmetrisch zum Ursprung.',
-                                         'We get \\(f(-x) = -f(x)\\): <b>all</b> signs have flipped – the graph is symmetric about the origin.') + '</p>');
+    z.push('<p class="weg-schritt">' + T('<b>Alle</b> Vorzeichen haben sich gedreht, also gilt \\(f(-x) = -f(x)\\). Der Graph ist punktsymmetrisch zum Ursprung.',
+                                         '<b>All</b> signs have flipped, so \\(f(-x) = -f(x)\\). The graph is symmetric about the origin.') + '</p>');
   else {
     var hin = [], her = [];
     for (var e = 0; e < P.length; e++){
@@ -878,8 +960,8 @@ function wegEinsetzen(){
       + (hin.length ? '\\(' + farbe(hin.join(',\\;'), FARBEN.passt()) + '\\)' : '')
       + (hin.length && her.length ? T(' bleibt, ', ' stays, ') : '')
       + (her.length ? '\\(' + farbe(her.join(',\\;'), FARBEN.passtNicht()) + '\\)' : '')
-      + T(' kippt. Damit ist \\(f(-x)\\) weder \\(f(x)\\) noch \\(-f(x)\\) – es liegt keine der beiden Symmetrien vor.',
-          ' flips. So \\(f(-x)\\) is neither \\(f(x)\\) nor \\(-f(x)\\) – neither symmetry holds.') + '</p>');
+      + T(' kippt. Damit ist \\(f(-x)\\) weder \\(f(x)\\) noch \\(-f(x)\\), es liegt keine der beiden Symmetrien vor.',
+          ' flips. So \\(f(-x)\\) is neither \\(f(x)\\) nor \\(-f(x)\\), neither symmetry holds.') + '</p>');
   }
   z.push('<p class="weg-merke">' + T('Merke: \\(f(-x) = f(x)\\) heißt achsensymmetrisch, \\(f(-x) = -f(x)\\) punktsymmetrisch.',
                                      'Remember: \\(f(-x) = f(x)\\) means axis-symmetric, \\(f(-x) = -f(x)\\) point-symmetric.') + '</p>');
@@ -951,7 +1033,7 @@ function antwortZeichnen(){
       } else {
         b.classList.add('err');
         fb.className = 'pg-fb err';
-        fb.innerHTML = T('Das stimmt nicht – sieh dir die Lösung an.', 'That is not right – have a look at the solution.');
+        fb.innerHTML = T('Das stimmt nicht, sieh dir die Lösung an.', 'That is not right, have a look at the solution.');
         zaehle(false);
       }
       mj(fb);
@@ -1020,8 +1102,8 @@ function quizBauen(){
       kurz: exps.slice().reverse().join(', '),
       falschText: T('Denk an die Zahl ganz hinten: sie gehört zu \\(x^{0}\\) und ist damit gerade.',
                     'Remember the constant: it belongs to \\(x^{0}\\) and is therefore even.'),
-      hilfe: [T('Schreibe die Hochzahlen aller Summanden auf – auch die \\(0\\) einer einzelnen Zahl.',
-                'Write down the exponent of every term – including the \\(0\\) of a constant.')] });
+      hilfe: [T('Schreibe die Hochzahlen aller Summanden auf, auch die \\(0\\) einer einzelnen Zahl.',
+                'Write down the exponent of every term, including the \\(0\\) of a constant.')] });
   } else {
     var S = spiegelP(A.P);
     /* Die falschen Antworten sind typische Fehler: f(x) unverändert, alles
@@ -1079,7 +1161,7 @@ var VFRAGEN = [
   { f: 'Welche dieser Funktionen ist achsensymmetrisch zur \\(y\\)-Achse?', s: 1,
     o: ['\\(f(x) = x^{4} - 3x^{2}\\)', '\\(f(x) = x^{3} - 2x\\)',
         '\\(f(x) = x^{2} + x\\)', '\\(f(x) = x^{3} + 1\\)'], r: 0,
-    e: 'Nur gerade Hochzahlen – das ist genau die Bedingung für Achsensymmetrie zur \\(y\\)-Achse.' },
+    e: 'Nur gerade Hochzahlen, das ist genau die Bedingung für Achsensymmetrie zur \\(y\\)-Achse.' },
   { f: 'Wie weist man Achsensymmetrie zur \\(y\\)-Achse rechnerisch nach?', s: 2,
     o: ['Man zeigt \\(f(-x) = f(x)\\).', 'Man zeigt \\(f(-x) = -f(x)\\).',
         'Man zeigt \\(f(0) = 0\\).', 'Man zeigt \\(f\'(x) = 0\\).'], r: 0,
@@ -1087,7 +1169,7 @@ var VFRAGEN = [
   { f: 'Wie weist man Punktsymmetrie zum Ursprung rechnerisch nach?', s: 2,
     o: ['Man zeigt \\(f(-x) = -f(x)\\).', 'Man zeigt \\(f(-x) = f(x)\\).',
         'Man zeigt \\(f(1) = -f(1)\\).', 'Man zeigt, dass der Grad ungerade ist.'], r: 0,
-    e: 'Punktsymmetrie heißt: an der Stelle \\(-x\\) steht der entgegengesetzte Funktionswert. Ein ungerader Grad allein reicht nicht – \\(x^{3}+1\\) ist nicht punktsymmetrisch.' },
+    e: 'Punktsymmetrie heißt: an der Stelle \\(-x\\) steht der entgegengesetzte Funktionswert. Ein ungerader Grad allein reicht nicht, \\(x^{3}+1\\) ist nicht punktsymmetrisch.' },
   { f: 'Woran erkennt man die Symmetrie eines Polynoms an den Exponenten?', s: 2,
     o: ['nur gerade → achsensymmetrisch, nur ungerade → punktsymmetrisch',
         'nur gerade → punktsymmetrisch, nur ungerade → achsensymmetrisch',
@@ -1095,14 +1177,14 @@ var VFRAGEN = [
         'am Vorzeichen des höchsten Vorfaktors'], r: 0,
     e: 'Jeder Summand mit gerader Hochzahl ist für sich achsensymmetrisch, jeder mit ungerader punktsymmetrisch. Gemischt passt keines von beiden.' },
   { f: 'Ist \\(f(x) = x^{3} + 1\\) punktsymmetrisch zum Ursprung?', s: 2,
-    o: ['Nein – die \\(1\\) gehört zu \\(x^{0}\\) und ist damit ein gerader Summand.',
-        'Ja – der Grad ist ungerade.',
-        'Ja – jedes \\(x^{3}\\) ist punktsymmetrisch.',
+    o: ['Nein, die \\(1\\) gehört zu \\(x^{0}\\) und ist damit ein gerader Summand.',
+        'Ja, der Grad ist ungerade.',
+        'Ja, jedes \\(x^{3}\\) ist punktsymmetrisch.',
         'Nur für \\(x > 0\\).'], r: 0,
-    e: 'Die Zahl \\(1\\) ist der Summand \\(1\\cdot x^{0}\\). Damit kommen gerade und ungerade Hochzahlen vor – keine Symmetrie.' },
+    e: 'Die Zahl \\(1\\) ist der Summand \\(1\\cdot x^{0}\\). Damit kommen gerade und ungerade Hochzahlen vor, keine Symmetrie.' },
   { f: '\\(f\\) ist punktsymmetrisch zum Ursprung. Was folgt für \\(f(0)\\)?', s: 2,
     o: ['\\(f(0) = 0\\)', '\\(f(0) = 1\\)', '\\(f(0)\\) kann alles sein.', '\\(f(0)\\) ist nicht definiert.'], r: 0,
-    e: 'Aus \\(f(-0) = -f(0)\\) folgt \\(f(0) = -f(0)\\), also \\(f(0) = 0\\): der Graph geht durch den Ursprung.' },
+    e: 'Aus \\(f(-0) = -f(0)\\) folgt \\(f(0) = -f(0)\\), also \\(f(0) = 0\\). Der Graph geht durch den Ursprung.' },
   { f: '\\(f\\) ist punktsymmetrisch zum Ursprung und \\(f(2) = 5\\). Wie groß ist \\(f(-2)\\)?', s: 3,
     o: ['\\(-5\\)', '\\(5\\)', '\\(\\frac{1}{5}\\)', 'Das lässt sich nicht sagen.'], r: 0,
     e: 'Punktsymmetrie heißt \\(f(-x) = -f(x)\\), also \\(f(-2) = -f(2) = -5\\).' },
@@ -1120,43 +1202,43 @@ var VFRAGEN = [
         'Dort liegt ebenfalls ein Hochpunkt.',
         'Dort liegt eine Nullstelle.',
         'Darüber lässt sich nichts sagen.'], r: 0,
-    e: 'Die Drehung um 180° macht aus einem Hochpunkt einen Tiefpunkt – mit dem entgegengesetzten Funktionswert.' },
+    e: 'Die Drehung um 180° macht aus einem Hochpunkt einen Tiefpunkt, mit dem entgegengesetzten Funktionswert.' },
   { f: '\\(f\\) ist achsensymmetrisch zur \\(y\\)-Achse und hat bei \\(x = 1\\) eine Nullstelle. Wo liegt eine weitere?', s: 3,
     o: ['bei \\(x = -1\\)', 'bei \\(x = 0\\)', 'bei \\(x = 2\\)', 'Das lässt sich nicht sagen.'], r: 0,
-    e: 'Mit \\(f(1) = 0\\) ist auch \\(f(-1) = f(1) = 0\\): Nullstellen treten paarweise auf.' },
+    e: 'Mit \\(f(1) = 0\\) ist auch \\(f(-1) = f(1) = 0\\). Nullstellen treten paarweise auf.' },
   { f: '\\(f\\) ist ein Polynom und punktsymmetrisch zum Ursprung. Was gilt für das absolute Glied?', s: 3,
     o: ['Es ist \\(0\\).', 'Es ist positiv.', 'Es ist gleich dem höchsten Vorfaktor.', 'Es ist beliebig.'], r: 0,
-    e: 'Das absolute Glied gehört zu \\(x^{0}\\) – einer geraden Hochzahl. Bei Punktsymmetrie darf es nicht vorkommen.' },
+    e: 'Das absolute Glied gehört zu \\(x^{0}\\), einer geraden Hochzahl. Bei Punktsymmetrie darf es nicht vorkommen.' },
   { f: '\\(u\\) und \\(v\\) sind punktsymmetrisch zum Ursprung. Was gilt für \\(u\\cdot v\\)?', s: 4,
     o: ['\\(u\\cdot v\\) ist achsensymmetrisch zur \\(y\\)-Achse.',
         '\\(u\\cdot v\\) ist punktsymmetrisch zum Ursprung.',
         '\\(u\\cdot v\\) hat keine Symmetrie.',
         'Das hängt vom Grad ab.'], r: 0,
-    e: '\\(u(-x)\\cdot v(-x) = \\left(-u(x)\\right)\\cdot\\left(-v(x)\\right) = u(x)\\cdot v(x)\\) – die beiden Minus heben sich auf.' },
+    e: '\\(u(-x)\\cdot v(-x) = \\left(-u(x)\\right)\\cdot\\left(-v(x)\\right) = u(x)\\cdot v(x)\\), die beiden Minus heben sich auf.' },
   { f: '\\(u\\) ist achsensymmetrisch, \\(v\\) punktsymmetrisch. Was gilt für \\(u\\cdot v\\)?', s: 4,
     o: ['\\(u\\cdot v\\) ist punktsymmetrisch zum Ursprung.',
         '\\(u\\cdot v\\) ist achsensymmetrisch zur \\(y\\)-Achse.',
         '\\(u\\cdot v\\) ist beides.',
         '\\(u\\cdot v\\) hat keine Symmetrie.'], r: 0,
-    e: '\\(u(-x)\\cdot v(-x) = u(x)\\cdot\\left(-v(x)\\right) = -\\left(u(x)\\cdot v(x)\\right)\\) – genau die Bedingung für Punktsymmetrie.' },
+    e: '\\(u(-x)\\cdot v(-x) = u(x)\\cdot\\left(-v(x)\\right) = -\\left(u(x)\\cdot v(x)\\right)\\), genau die Bedingung für Punktsymmetrie.' },
   { f: '\\(u\\) und \\(v\\) sind beide achsensymmetrisch zur \\(y\\)-Achse. Was gilt für \\(u + v\\)?', s: 4,
     o: ['\\(u + v\\) ist achsensymmetrisch zur \\(y\\)-Achse.',
         '\\(u + v\\) ist punktsymmetrisch zum Ursprung.',
         '\\(u + v\\) hat keine Symmetrie.',
         'Das hängt von den Vorfaktoren ab.'], r: 0,
-    e: '\\(u(-x) + v(-x) = u(x) + v(x)\\): die Summe erbt die Symmetrie.' },
+    e: '\\(u(-x) + v(-x) = u(x) + v(x)\\). Die Summe erbt die Symmetrie.' },
   { f: '\\(f\\) ist ein Polynom und achsensymmetrisch zur \\(y\\)-Achse. Was gilt für die Ableitung \\(f\'\\)?', s: 4,
     o: ['\\(f\'\\) ist punktsymmetrisch zum Ursprung.',
         '\\(f\'\\) ist ebenfalls achsensymmetrisch.',
         '\\(f\'\\) hat keine Symmetrie.',
         '\\(f\'\\) ist konstant.'], r: 0,
-    e: 'Aus jeder geraden Hochzahl wird beim Ableiten eine ungerade – aus \\(x^{4}\\) wird \\(4x^{3}\\). Deshalb kippt die Symmetrie.' },
+    e: 'Aus jeder geraden Hochzahl wird beim Ableiten eine ungerade, aus \\(x^{4}\\) wird \\(4x^{3}\\). Deshalb kippt die Symmetrie.' },
   { f: 'Kann eine Funktion gleichzeitig achsensymmetrisch zur \\(y\\)-Achse und punktsymmetrisch zum Ursprung sein?', s: 4,
     o: ['Ja, aber nur die Funktion \\(f(x) = 0\\).',
         'Nein, nie.',
         'Ja, jede Funktion geraden Grades.',
         'Ja, jede Funktion, die durch den Ursprung geht.'], r: 0,
-    e: 'Aus \\(f(x) = f(-x) = -f(x)\\) folgt \\(f(x) = 0\\) für alle \\(x\\) – nur die Nullfunktion erfüllt beides.' }
+    e: 'Aus \\(f(x) = f(-x) = -f(x)\\) folgt \\(f(x) = 0\\) für alle \\(x\\), nur die Nullfunktion erfüllt beides.' }
 ];
 /** Fragen, die zur eingestellten Stufe passen: Stufe k heißt, dass die Frage
     ab dieser Stufe vorkommt. */
@@ -1316,8 +1398,8 @@ window.addEventListener('load', function(){
     var e = document.getElementById(id);
     if (e) e.addEventListener('change', function(){ kachelnMalen(); neueAufgabe(); });
   });
-  document.querySelectorAll('input[name="zahlArt"], #mitFaktor, #mitFaktorisiert')
-    .forEach(function(e){ e.addEventListener('change', function(){ aufIndividuell(); neueAufgabe(); }); });
+  document.querySelectorAll('#mitBruch, #mitKomma, #mitFaktor, #mitFaktorisiert')
+    .forEach(function(e){ e.addEventListener('change', function(){ obenAbgleichen(); aufIndividuell(); neueAufgabe(); }); });
   /* Der Grad-Regler: die Zahl daneben laeuft beim Schieben mit, die neue
      Aufgabe kommt erst beim Loslassen (das uebernimmt die allgemeine
      Regler-Zeile weiter oben). */
@@ -1351,7 +1433,6 @@ window.addEventListener('load', function(){
   if (alle) alle.addEventListener('click', function(){
     var an = STILE.filter(haken).length < STILE.length;
     STILE.forEach(function(id){ setzeHaken(id, an); });
-    if (!STILE.filter(haken).length) setzeHaken('stilGleichung', true);
     kachelnMalen(); neueAufgabe();
   });
   document.getElementById('genBtn').addEventListener('click', function(){ neueAufgabe(); });
@@ -1400,7 +1481,7 @@ window.addEventListener('load', function(){
 });
 
 /* Sprach- und Themewechsel: dieselbe Aufgabe neu beschriften. */
-function neuZeichnen(){ if (A) zeichne(); kachelnMalen(); }
+function neuZeichnen(){ if (A) zeichne(); else if (NICHTS) nichtsAusgewaehlt(); kachelnMalen(); }
 window.addEventListener('tl-sprache', neuZeichnen);
 window.addEventListener('tl-theme',   function(){ if (A) loesungZeichnen(); });
 

@@ -849,6 +849,15 @@
               b.classList.add('ok');
               merke(o);
               setTimeout(weiter, 420);
+            } else if (s.gelbe && s.gelbe.indexOf(i) >= 0){
+              /* nicht falsch, aber nicht der beste Weg: gelb, mit Hinweis -
+                 weiter geht es, wenn man ihn gelesen hat */
+              b.classList.add('warn');
+              [].forEach.call(btns.children, function(x){ x.disabled = true; });
+              melde(fb, 'warn', (s.gelbText || '') + ' <button type="button" class="btn-secondary pg-weiter">'
+                + T('Weiter →', 'Next →') + '</button>');
+              var bw2 = fb.querySelector('.pg-weiter');
+              if (bw2) bw2.addEventListener('click', function(){ merke(s.gelbKurz || o); weiter(); });
             } else {
               b.classList.add('err');
               melde(fb, 'err', s.falschText || T('Das passt noch nicht.', 'That does not fit yet.'));
@@ -1157,13 +1166,13 @@
     }
     S.push(zahlSchritt('p', T('Wie groß ist p? Gib das Vorzeichen mit an.', 'What is p? Include the sign.'), p,
       { vorFeld: 'p', kurz: 'p = ' + pgZahl(p),
-        fehler: [[-p, T('Fast – achte auf das Vorzeichen.', 'Almost – mind the sign.')],
+        fehler: [[-p, T('Fast, achte auf das Vorzeichen.', 'Almost, mind the sign.')],
                  [b, T('Das ist noch b. Teile zuerst durch die Zahl vor ' + v + '².',
                        'That is still b. First divide by the number in front of ' + v + '².')]],
         hilfe: [T('p ist der Faktor vor ' + v + ' in der Normalform.', 'p is the factor in front of ' + v + ' in the standard form.')] }));
     S.push(zahlSchritt('q', T('Wie groß ist q? Gib das Vorzeichen mit an.', 'What is q? Include the sign.'), q,
       { vorFeld: 'q', kurz: 'q = ' + pgZahl(q),
-        fehler: [[-q, T('Fast – achte auf das Vorzeichen.', 'Almost – mind the sign.')],
+        fehler: [[-q, T('Fast, achte auf das Vorzeichen.', 'Almost, mind the sign.')],
                  [c, T('Das ist noch c. Teile zuerst durch die Zahl vor ' + v + '².',
                        'That is still c. First divide by the number in front of ' + v + '².')]],
         hilfe: [T('q ist die Zahl ohne ' + v + ' in der Normalform.', 'q is the number without ' + v + ' in the standard form.')] }));
@@ -1204,9 +1213,9 @@
           var soll2 = loesListe.slice().sort(function(x, y){ return x - y; });
           if (eigen.length === soll2.length && eigen.every(function(z, i){ return pgGleich(z, soll2[i], schrittTol(soll2[i])); })) return true;
           if (eigen.length !== soll2.length)
-            return T('Die Anzahl passt noch nicht – schau auf das Vorzeichen unter der Wurzel.',
-                     'The number of values does not fit yet – look at the sign under the root.');
-          return T('Noch nicht ganz – prüfe die Vorzeichen.', 'Not quite yet – check the signs.');
+            return T('Die Anzahl passt noch nicht, schau auf das Vorzeichen unter der Wurzel.',
+                     'The number of values does not fit yet, look at the sign under the root.');
+          return T('Noch nicht ganz, prüfe die Vorzeichen.', 'Not quite yet, check the signs.');
         } });
       return fertig();
     }
@@ -1216,8 +1225,8 @@
                  '\\(' + v + '_{1,2} = \\frac{p}{2} \\pm \\sqrt{\\left(\\frac{p}{2}\\right)^{2} + q}\\)',
                  '\\(' + v + '_{1,2} = -\\frac{p}{2} \\pm \\sqrt{p^{2} - q}\\)'],
       richtig: 0, kurz: T('p-q-Formel', 'pq formula'),
-      falschText: T('Vor dem Bruch steht ein Minus, unter der Wurzel wird q abgezogen – und p wird zuerst halbiert.',
-                    'There is a minus in front of the fraction, q is subtracted under the root – and p is halved first.'),
+      falschText: T('Vor dem Bruch steht ein Minus, unter der Wurzel wird q abgezogen, und p wird zuerst halbiert.',
+                    'There is a minus in front of the fraction, q is subtracted under the root, and p is halved first.'),
       hilfe: [T('Merksatz: minus p halbe, plusminus Wurzel aus p halbe Quadrat minus q.',
                 'Mnemonic: minus p over two, plus-minus the root of (p over two) squared minus q.')] });
     S.push(zahlSchritt(T('p halbieren', 'Halve p'),
@@ -1225,7 +1234,7 @@
       { vorFeld: '\\frac{p}{2}', kurz: '\\frac{p}{2} = ' + pgZahl(m),
         fehler: [[-m, T('Achtung: das Vorzeichen von p bleibt beim Halbieren erhalten.',
                         'Careful: the sign of p stays the same when halving.')],
-                 [p, T('Das ist noch p selbst – es muss halbiert werden.', 'That is still p itself – it has to be halved.')]],
+                 [p, T('Das ist noch p selbst, es muss halbiert werden.', 'That is still p itself; it has to be halved.')]],
         hilfe: [T('p durch 2 teilen, Vorzeichen mitnehmen.', 'Divide p by 2, keeping the sign.')] }));
     S.push(zahlSchritt(T('quadrieren', 'Square it'),
       T('Berechne \\(\\left(\\frac{p}{2}\\right)^{2}\\).', 'Work out \\(\\left(\\frac{p}{2}\\right)^{2}\\).'), m2,
@@ -1233,18 +1242,18 @@
         fehler: [[-m2, T('Ein Quadrat ist nie negativ.', 'A square is never negative.')],
                  [2 * m, T('Quadrieren heißt mit sich selbst multiplizieren, nicht verdoppeln.',
                            'Squaring means multiplying by itself, not doubling.')]],
-        hilfe: [T('Die Zahl mit sich selbst multiplizieren – minus mal minus ergibt plus.',
-                  'Multiply the number by itself – minus times minus gives plus.')] }));
+        hilfe: [T('Die Zahl mit sich selbst multiplizieren, minus mal minus ergibt plus.',
+                  'Multiply the number by itself, minus times minus gives plus.')] }));
     S.push(zahlSchritt(T('unter der Wurzel', 'Under the root'),
       T('Jetzt \\(\\left(\\frac{p}{2}\\right)^{2} - q\\). Was steht unter der Wurzel?',
         'Now \\(\\left(\\frac{p}{2}\\right)^{2} - q\\). What is under the root?'), D,
       { vorFeld: '\\left(\\frac{p}{2}\\right)^{2}-q', kurz: '\\sqrt{' + pgZahl(D) + '}',
         fehler: [[m2 + q, (q < 0)
-            ? T('Vorsicht: q ist negativ – minus mal minus ergibt plus, es wird also addiert.',
-                'Careful: q is negative – minus times minus gives plus, so it is added.')
+            ? T('Vorsicht: q ist negativ, minus mal minus ergibt plus, es wird also addiert.',
+                'Careful: q is negative, minus times minus gives plus, so it is added.')
             : T('q wird abgezogen, nicht addiert.', 'q is subtracted, not added.')]],
-        hilfe: [T('Vom eben berechneten Quadrat wird q abgezogen – mit seinem Vorzeichen.',
-                  'q is subtracted from the square you just worked out – with its sign.')] }));
+        hilfe: [T('Vom eben berechneten Quadrat wird q abgezogen, mit seinem Vorzeichen.',
+                  'q is subtracted from the square you just worked out, with its sign.')] }));
     if (!opt.ohneAnzahl){
       S.push({ titel: T('Wie viele Lösungen?', 'How many solutions?'), art: 'wahl',
         frage: T('Was folgt aus dieser Zahl?', 'What follows from this number?'),
@@ -1267,8 +1276,8 @@
     if (W !== null && D <= 1e-9){
       /* Unter der Wurzel steht 0: plus und minus ergeben dasselbe. */
       S.push(zahlSchritt(T('Die Lösung', 'The solution'),
-        T('Unter der Wurzel steht 0 – plus und minus ergeben dasselbe. Wie lautet die (doppelte) Lösung \\(' + v + ' = -\\frac{p}{2}\\)?',
-          'There is 0 under the root – plus and minus give the same. What is the (double) solution \\(' + v + ' = -\\frac{p}{2}\\)?'), x1,
+        T('Unter der Wurzel steht 0, plus und minus ergeben dasselbe. Wie lautet die (doppelte) Lösung \\(' + v + ' = -\\frac{p}{2}\\)?',
+          'There is 0 under the root, plus and minus give the same. What is the (double) solution \\(' + v + ' = -\\frac{p}{2}\\)?'), x1,
         { vorFeld: v, kurz: v + '_{1,2} = ' + pgZahl(x1), tol: schrittTol(x1),
           fehler: [[-x1, T('Achte auf das Vorzeichen: es heißt minus p halbe.', 'Mind the sign: it is minus p over two.')]],
           hilfe: [T('Es bleibt nur der Wert vor dem ±.', 'Only the value in front of the ± is left.')] }));
@@ -1278,8 +1287,8 @@
         T('Jetzt der Fall mit <b>minus</b>: \\(' + v + '_1 = ' + (vornPQ ? vornPQ + ' - ' : '-') + pgWurzelRoh(D) + '\\). Wie viel ist das?',
           'Now the case with <b>minus</b>: \\(' + v + '_1 = ' + (vornPQ ? vornPQ + ' - ' : '-') + pgWurzelRoh(D) + '\\). What is that?'), x1,
         { vorFeld: v + '_1', kurz: v + '_1 = ' + loesGenauTeX(x1, -1, vornPQ, D), tol: schrittTol(x1),
-          fehler: [[x2, T('Das ist der Fall mit plus – hier ist der mit minus gefragt.',
-                          'That is the case with plus – here the one with minus is wanted.')],
+          fehler: [[x2, T('Das ist der Fall mit plus, hier ist der mit minus gefragt.',
+                          'That is the case with plus, here the one with minus is wanted.')],
                    [-x1, T('Achte auf die Vorzeichen.', 'Mind the signs.')]],
           hilfe: [T('Vom ersten Wert die Wurzel abziehen.', 'Subtract the root from the first value.')] }));
       S.push(zahlSchritt(v + '₂',
@@ -1342,11 +1351,11 @@
       { vorFeld: 'a', kurz: 'a = ' + pgZahl(a), hilfe: [T('Steht kein Faktor da, ist a = 1.', 'If there is no factor, a = 1.')] }));
     S.push(zahlSchritt('b', T('Wie groß ist b? Gib das Vorzeichen mit an.', 'What is b? Include the sign.'), b,
       { vorFeld: 'b', kurz: 'b = ' + pgZahl(b),
-        fehler: [[-b, T('Fast – achte auf das Vorzeichen.', 'Almost – mind the sign.')]],
+        fehler: [[-b, T('Fast, achte auf das Vorzeichen.', 'Almost, mind the sign.')]],
         hilfe: [T('b ist der Faktor vor ' + v + '.', 'b is the factor in front of ' + v + '.')] }));
     S.push(zahlSchritt('c', T('Wie groß ist c? Gib das Vorzeichen mit an.', 'What is c? Include the sign.'), c,
       { vorFeld: 'c', kurz: 'c = ' + pgZahl(c),
-        fehler: [[-c, T('Fast – achte auf das Vorzeichen.', 'Almost – mind the sign.')]],
+        fehler: [[-c, T('Fast, achte auf das Vorzeichen.', 'Almost, mind the sign.')]],
         hilfe: [T('c ist die Zahl ohne ' + v + '.', 'c is the number without ' + v + '.')] }));
     S.push(zahlSchritt('b²', T('Berechne \\(b^{2}\\).', 'Work out \\(b^{2}\\).'), b * b,
       { vorFeld: 'b^{2}', kurz: 'b^{2} = ' + pgZahl(b * b),
@@ -1358,8 +1367,8 @@
     S.push(zahlSchritt(T('Diskriminante', 'Discriminant'),
       T('Jetzt \\(b^{2} - 4ac\\). Was steht unter der Wurzel?', 'Now \\(b^{2} - 4ac\\). What is under the root?'), D,
       { vorFeld: 'D', kurz: 'D = ' + pgZahl(D),
-        fehler: [[b * b + 4 * a * c, T('4ac wird abgezogen – achte auf das Vorzeichen.',
-                                       '4ac is subtracted – mind the sign.')]] }));
+        fehler: [[b * b + 4 * a * c, T('4ac wird abgezogen, achte auf das Vorzeichen.',
+                                       '4ac is subtracted, mind the sign.')]] }));
     if (!opt.ohneAnzahl){
       S.push({ titel: T('Wie viele Lösungen?', 'How many solutions?'), art: 'wahl',
         frage: T('Was folgt aus dieser Zahl?', 'What follows from this number?'),
@@ -1381,8 +1390,8 @@
         { vorFeld: '2a', kurz: '2a = ' + pgZahl(2 * a) }));
       if (D <= 1e-9){
         S.push(zahlSchritt(T('Die Lösung', 'The solution'),
-          T('Unter der Wurzel steht 0 – plus und minus ergeben dasselbe: \\(' + v + ' = \\frac{-b}{2a}\\). Wie lautet die (doppelte) Lösung?',
-            'There is 0 under the root – plus and minus give the same: \\(' + v + ' = \\frac{-b}{2a}\\). What is the (double) solution?'), x1,
+          T('Unter der Wurzel steht 0, plus und minus ergeben dasselbe: \\(' + v + ' = \\frac{-b}{2a}\\). Wie lautet die (doppelte) Lösung?',
+            'There is 0 under the root, plus and minus give the same: \\(' + v + ' = \\frac{-b}{2a}\\). What is the (double) solution?'), x1,
           { vorFeld: v, kurz: v + '_{1,2} = ' + pgZahl(x1), tol: schrittTol(x1),
             fehler: [[-x1, T('Achte auf das Vorzeichen von b.', 'Mind the sign of b.')]] }));
       } else {
@@ -1456,13 +1465,13 @@
       falschText: gerade
         ? T('Eine gerade Potenz ist nie negativ: bei positiver Zahl zwei Lösungen, bei 0 eine, bei negativer keine.',
             'An even power is never negative: a positive number gives two solutions, 0 gives one, a negative none.')
-        : T('Eine ungerade Potenz nimmt jeden Wert an – es gibt immer genau eine Lösung.',
-            'An odd power takes every value – there is always exactly one solution.'),
+        : T('Eine ungerade Potenz nimmt jeden Wert an, es gibt immer genau eine Lösung.',
+            'An odd power takes every value; there is always exactly one solution.'),
       hilfe: [gerade
-        ? T('Denk an \\(' + v + '^{2}\\): das Ergebnis ist nie negativ.',
-            'Think of \\(' + v + '^{2}\\): the result is never negative.')
-        : T('Denk an \\(' + v + '^{3}\\): \\((-2)^{3} = -8\\) – das Vorzeichen bleibt erhalten.',
-            'Think of \\(' + v + '^{3}\\): \\((-2)^{3} = -8\\) – the sign is kept.')] });
+        ? T('Denk an \\(' + v + '^{2}\\). Das Ergebnis ist nie negativ.',
+            'Think of \\(' + v + '^{2}\\). The result is never negative.')
+        : T('Denk an \\(' + v + '^{3}\\), etwa \\((-2)^{3} = -8\\). Das Vorzeichen bleibt erhalten.',
+            'Think of \\(' + v + '^{3}\\), e.g. \\((-2)^{3} = -8\\). The sign is kept.')] });
     var loes = [];
     if (Math.abs(w) < 1e-12) loes = [0];
     else if (gerade) loes = (w > 0) ? [-Math.pow(w, 1 / n), Math.pow(w, 1 / n)] : [];
@@ -1493,8 +1502,8 @@
         T('Ziehe ' + welche + ': ' + (loes.length > 1 ? 'Wie lautet die positive Lösung?' : 'Wie lautet die Lösung?'),
           'Take ' + welche + ': ' + (loes.length > 1 ? 'what is the positive solution?' : 'what is the solution?')), gross,
         { gleichung: glPot, kurz: v + ' = ' + genau(gross), tol: schrittTol(gross),
-          fehler: [[w, T('Das ist noch \\(' + v + '^{' + n + '}\\) – jetzt fehlt die Wurzel.',
-                         'That is still \\(' + v + '^{' + n + '}\\) – the root is still missing.')],
+          fehler: [[w, T('Das ist noch \\(' + v + '^{' + n + '}\\), jetzt fehlt die Wurzel.',
+                         'That is still \\(' + v + '^{' + n + '}\\), the root is still missing.')],
                    [w / n, T('Wurzelziehen ist nicht Teilen.', 'Taking a root is not dividing.')]],
           hilfe: [T('Welche Zahl hoch ' + n + ' ergibt \\(' + pgZahl(w) + '\\)?',
                     'Which number raised to the power ' + n + ' gives \\(' + pgZahl(w) + '\\)?')] }));
@@ -1565,9 +1574,9 @@
     /* Bei „Nullstellen finden" wird nicht umgestellt, sondern f(x) = 0 gesetzt -
        „erst umstellen" wäre dort schlicht falsch. opt.art ist der Aufgabenstil. */
     var nst = (opt.art === 'nullstelle'), schn = (opt.art === 'schnitt');
-    var nein = opt.nein || (nst ? T('nein – erst f(x) = 0 setzen', 'no – first set f(x) = 0')
-                          : schn ? T('nein – erst gleichsetzen', 'no – first set them equal')
-                                 : T('nein – erst umstellen', 'no – rearrange first'));
+    var nein = opt.nein || (nst ? T('nein, erst f(x) = 0 setzen', 'no, first set f(x) = 0')
+                          : schn ? T('nein, erst gleichsetzen', 'no, first set them equal')
+                                 : T('nein, erst umstellen', 'no, rearrange first'));
     var neinKurz = opt.neinKurz || (nst ? T('f(x) = 0 setzen', 'set f(x) = 0')
                                   : schn ? T('gleichsetzen', 'set them equal')
                                          : T('umstellen', 'rearrange'));
@@ -1581,7 +1590,7 @@
       richtig: schonNull ? 0 : 1,
       kurz: schonNull ? T('steht schon = 0', 'already = 0') : neinKurz,
       falschText: schonNull
-        ? T('Doch – rechts steht schon die 0.', 'It does – the right-hand side is already 0.')
+        ? T('Doch, rechts steht schon die 0.', 'It does, the right-hand side is already 0.')
         : T('Schau genau hin: rechts steht noch nicht 0.', 'Look closely: the right-hand side is not 0 yet.'),
       hilfe: [T('Fast alle Verfahren setzen voraus, dass auf einer Seite 0 steht.',
                 'Nearly all methods need a 0 on one side.')]
@@ -1840,7 +1849,8 @@
 
     var mehr = document.createElement('button');
     mehr.type = 'button'; mehr.className = 'pg-mehr';
-    mehr.textContent = T('+ weitere Lösung', '+ another solution');
+    /* opt.mehrText / opt.keineText: bei Nullstellen heißt es anders */
+    mehr.textContent = opt.mehrText || T('+ weitere Lösung', '+ another solution');
     mehr.addEventListener('click', function(){
       if (fertig) return;
       if (keine) keineSetzen(false);
@@ -1851,7 +1861,7 @@
 
     var kein = document.createElement('button');
     kein.type = 'button'; kein.className = 'pg-keine';
-    kein.textContent = T('keine Lösung', 'no solution');
+    kein.textContent = opt.keineText || T('keine Lösung', 'no solution');
     kein.addEventListener('click', function(){ if (!fertig) keineSetzen(!keine); });
     steuer.appendChild(kein);
 
@@ -1884,8 +1894,8 @@
       var roh = keine ? [] : zeilen().map(function(z){ return z.querySelector('input').value; });
       var gefuellt = roh.filter(function(s){ return String(s).trim() !== ''; });
       if (!keine && !gefuellt.length){
-        melde('warn', T('Trage eine Lösung ein – oder wähle „keine Lösung“.',
-                        'Enter a solution – or choose “no solution”.'));
+        melde('warn', T('Trage eine Lösung ein, oder wähle „keine Lösung“.',
+                        'Enter a solution, or choose “no solution”.'));
         return;
       }
       var zahlen = gefuellt.map(pgLese);
@@ -1966,20 +1976,20 @@
               '\\(' + v + ' = ' + pgZahl(z0) + '\\) appears more than once, but here it occurs only once.');
       }
       else if (keine && loes.length)
-        text = T('Es gibt mindestens eine Lösung – suche sie.',
-                 'There is at least one solution – look for it.');
+        text = T('Es gibt mindestens eine Lösung, suche sie.',
+                 'There is at least one solution, look for it.');
       else if (falsch.length)
         text = (falsch.length === 1)
-          ? T('Ein Wert ist keine Lösung – er ist rot umrandet.',
-              'One value is not a solution – it has a red border.')
-          : T('Einige Werte sind keine Lösungen – sie sind rot umrandet.',
-              'Some values are not solutions – they have a red border.');
+          ? T('Ein Wert ist keine Lösung, er ist rot umrandet.',
+              'One value is not a solution; it has a red border.')
+          : T('Einige Werte sind keine Lösungen, sie sind rot umrandet.',
+              'Some values are not solutions; they have a red border.');
       else if (!loes.length)
         text = T('Diese Gleichung hat gar keine Lösung.',
                  'This equation has no solution at all.');
       else
-        text = T('Richtig so weit – es fehlt aber noch mindestens eine Lösung.',
-                 'Right so far – but at least one solution is still missing.');
+        text = T('Richtig so weit, es fehlt aber noch mindestens eine Lösung.',
+                 'Right so far, but at least one solution is still missing.');
       var eigenHin = opt.hinweis ? opt.hinweis(eigen.length, eigen) : null;
       melde('err', text + (eigenHin ? '<div class="pg-fb-sub">' + eigenHin + '</div>' : ''));
       if (opt.onFertig) opt.onFertig(false);
@@ -2022,8 +2032,8 @@
     if (!offen.length) return;
     var n = document.createElement('div');
     n.className = 'pg-sperr-hinweis';
-    n.innerHTML = T('Die Lösung ist eingeblendet – für diese Aufgabe ist die Eingabe gesperrt.',
-                    'The answer is shown – input is locked for this task.');
+    n.innerHTML = T('Die Lösung ist eingeblendet, für diese Aufgabe ist die Eingabe gesperrt.',
+                    'The answer is shown, input is locked for this task.');
     host.appendChild(n);
   }
   /** Platz für die Gleichung: was einmal gebraucht wurde, bleibt reserviert. */
@@ -2039,7 +2049,11 @@
         var cs = window.getComputedStyle(k);
         h += k.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
       });
-      if (h > hoechst + 0.5){ hoechst = h; t.style.minHeight = Math.ceil(h) + 'px'; }
+      /* Nur als Zusatz: der feste Grundplatz aus aufgaben.css bleibt die
+         Untergrenze. (Früher stand hier min-height direkt - das überschrieb
+         den Grundplatz mit der Höhe der ersten Aufgabe, und jede etwas
+         höhere Gleichung danach schob wieder alles ein Stück.) */
+      if (h > hoechst + 0.5){ hoechst = h; t.style.setProperty('--pg-platz', Math.ceil(h) + 'px'); }
     };
     if (typeof ResizeObserver === 'function') new ResizeObserver(messen).observe(t);
     if (typeof MutationObserver === 'function')
@@ -2058,6 +2072,76 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pgGleichungsseite);
   else pgGleichungsseite();
   window.pgEingabeSperren = pgEingabeSperren;
+
+  /**
+   * „Art erkennen": Sollte man diese Gleichung mit dem Weg dieser Seite
+   * lösen? Drei Urteile:
+   *   passt  - ja, genau dafür ist der Weg da
+   *   geht   - möglich, aber ein anderer Weg ist schneller: „ja" ist dann
+   *            nicht falsch, sondern gelb, mit dem Hinweis auf den
+   *            schnelleren Weg
+   *   nicht  - der Weg geht hier nicht: „ja" ist rot
+   * opt: frage, urteil, gehtText (Hinweis auf den schnelleren Weg; bei
+   *      „nein" gehtNeinText, falls angegeben), nichtText (warum der Weg
+   *      nicht geht), passtText (warum er passt), onZaehle(ok)
+   */
+  function pgErkennenAntwort(host, opt){
+    host.innerHTML = '';
+    host.className = 'pg-antwort';
+    var frage = document.createElement('div');
+    frage.className = 'pg-frage';
+    frage.innerHTML = opt.frage || '';
+    var knoepfe = document.createElement('div');
+    knoepfe.className = 'pg-jn';
+    var fb = document.createElement('div');
+    fb.className = 'pg-fb';
+    var u = opt.urteil || 'passt', gezaehlt = false;
+    var setze = function(node){
+      if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([node]).catch(function(){});
+    };
+    var zaehle = function(ok){ if (gezaehlt) return; gezaehlt = true; if (opt.onZaehle) opt.onZaehle(ok); };
+    var melde = function(art, text){ fb.className = 'pg-fb ' + art; fb.innerHTML = text; setze(fb); };
+    var fertig = function(){ [].forEach.call(knoepfe.children, function(x){ x.disabled = true; }); };
+    [[true, T('ja', 'yes')], [false, T('nein', 'no')]].forEach(function(pp){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pg-wahl-knopf'; b.textContent = pp[1];
+      b.setAttribute('data-antwort', pp[0] ? 'ja' : 'nein');
+      b.addEventListener('click', function(){
+        if (b.disabled) return;
+        if (pp[0]){
+          if (u === 'passt'){ b.classList.add('ok'); melde('ok', T('✓ Richtig!', '✓ Correct!') + (opt.passtText ? ' ' + opt.passtText : '')); zaehle(true); fertig(); }
+          else if (u === 'geht'){ b.classList.add('warn'); melde('warn', opt.gehtText || ''); zaehle(true); fertig(); }
+          else { b.classList.add('err'); melde('err', opt.nichtText || T('Das geht hier nicht.', 'That does not work here.')); zaehle(false); }
+        } else {
+          if (u === 'passt'){ b.classList.add('err'); melde('err', opt.passtFalschText || T('Doch, genau dafür ist dieser Weg da.', 'It is, this is exactly what this method is for.')); zaehle(false); }
+          else {
+            b.classList.add('ok');
+            melde('ok', T('✓ Richtig!', '✓ Correct!') + ' ' + (u === 'geht' ? (opt.gehtNeinText || opt.gehtText || '') : (opt.nichtText || '')));
+            zaehle(true); fertig();
+          }
+        }
+      });
+      knoepfe.appendChild(b);
+    });
+    host.appendChild(frage); host.appendChild(knoepfe); host.appendChild(fb);
+    setze(frage);
+  }
+  /**
+   * Der letzte Quizschritt dazu: dieselbe Frage, „ja" bei „geht" gelb.
+   * opt: frage, urteil, kurz {passt, geht, nicht}, gehtText, falschText, hilfe
+   */
+  function pgSchrittErkennen(opt){
+    var u = opt.urteil || 'passt';
+    return { titel: opt.titel || T('Entscheiden', 'Decide'), art: 'wahl',
+      frage: opt.frage, optionen: [T('ja', 'yes'), T('nein', 'no')],
+      richtig: (u === 'passt') ? 0 : 1,
+      gelbe: (u === 'geht') ? [0] : null,
+      gelbText: opt.gehtText, gelbKurz: opt.kurz && opt.kurz.geht,
+      kurz: opt.kurz ? opt.kurz[u] : undefined,
+      falschText: opt.falschText, hilfe: opt.hilfe };
+  }
+  window.pgErkennenAntwort = pgErkennenAntwort;
+  window.pgSchrittErkennen = pgSchrittErkennen;
 
   window.pgAntwort     = pgAntwort;
   window.pgAntwortListe = pgAntwortListe;

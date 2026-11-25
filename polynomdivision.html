@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="shortcut icon" type="image/x-icon" href="aleph_zero_logo.ico">
+<script>try{var t=localStorage.getItem('matheToolsTheme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
+<title data-de="Polynomdivision" data-en="Polynomial division">Polynomdivision</title>
+<script src="theme-language.js" defer></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="aufgaben.css">
+<link rel="stylesheet" href="scale.css">
+<script src="scale.js" defer></script>
+<script src="aufgaben.js" defer></script>
+<script src="polynome.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script>
+/* Faellt ohne theme-language.js auf Deutsch zurueck. */
+function T(de, en){ return (typeof tlText === 'function') ? tlText(de, en) : de; }
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilligung, siehe einwilligung.js */
+</script>
+<script src="einwilligung.js" defer></script>
+<style>
+/* Nur, was diese Seite zusätzlich braucht - alles Übrige kommt aus
+   aufgaben.css, damit die Seite genauso aussieht wie die anderen. */
+#task { font-size: 1.45em; }
+#loesung { font-size: 1.2em; }
+#weg { font-size: 1.05em; line-height: 1.55; }
+.weg-stufe { margin-top: 1.25em; }
+.weg-stufe:first-child { margin-top: 0; }
+.weg-stufe > p:first-child { margin-top: 0; }
+.weg-merke { color: var(--ab-leise); font-size: .9em; }
+/* Schritt für Schritt durch die Division: Regler, und darunter, was im
+   gezeigten Schritt gerechnet wird. Noch nicht gezeigte Teile behalten ihren
+   Platz (nichts springt), das zuletzt Hinzugekommene ist hervorgehoben. */
+.pd-schritte { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: .5em 0 .2em; }
+.pd-schritte input[type=range] { width: min(320px, 55vw); accent-color: var(--ab-gr); margin: 0; }
+.pd-schritte button { margin: 0; padding: 3px 11px; font-size: 1.05em; line-height: 1.3; }
+.pd-schritte button:disabled { opacity: .4; cursor: default; }
+.pd-schritte .pd-stand { font-size: .88em; color: var(--ab-leise); min-width: 8.5em; }
+.pd-verdeckt { visibility: hidden; }
+/* Lösung erst zeigen, wenn ihre Formeln gesetzt sind (siehe loesungZeichnen) */
+#dLoesung.mj-wartet .scale-wrapper, #dLoesung.mj-wartet #weg { visibility: hidden; }
+/* Zellen einer verdeckten Zeile einzeln verstecken: bei zusammengelegten
+   Tabellenrändern bliebe sonst der Strich unter der Zeile stehen. */
+.pd-schema tr.pd-verdeckt td { visibility: hidden; border-bottom-color: transparent !important; }
+.pd-schema .pd-neu, .pd-schema tr.pd-neu td { background: #fff1b8; border-radius: 4px; }
+html.dark .pd-schema .pd-neu, html.dark .pd-schema tr.pd-neu td { background: #4a4122; }
+.pd-beschr-box { display: grid; max-width: 44em; margin: .45em auto 0; padding: 7px 12px; border-left: 4px solid var(--ab-gr-rand);
+  background: var(--ab-gr-hell); border-radius: 6px; font-size: .95em; line-height: 1.5; }
+.pd-beschr { grid-area: 1 / 1; visibility: hidden; }
+.pd-beschr.akt { visibility: visible; }
+
+/* Das Schema der schriftlichen Division: eine Spalte je Potenz, alles
+   rechtsbündig - so stehen gleiche Potenzen genau untereinander wie im Heft.
+   Unter jeder abgezogenen Zeile ein Strich. */
+.pd-schema { border-collapse: collapse; margin: .4em auto; font-size: 1.05em; }
+.pd-schema td { padding: 1px 3px; text-align: right; white-space: nowrap; vertical-align: bottom; }
+.pd-schema td.pd-rechts { text-align: left; padding-left: .5em; }
+/* Die schließende Klammer ragt rechts über den Term hinaus (Breite 0): die
+   Terme selbst stehen rechtsbündig genau untereinander; Minus und öffnende
+   Klammer stehen links davor und stören die Ausrichtung ohnehin nicht. */
+.pd-schema .pd-zu { display: inline-block; width: 0; white-space: nowrap; }
+.pd-schema td { padding-right: 7px; }
+.pd-schema tr.pd-ab td.pd-strich { border-bottom: 1.5px solid currentColor; }
+.pd-schema tr.pd-rest td { padding-top: 2px; }
+.pd-schema .pd-q { color: var(--ab-gr-dunkel, #2e7d32); }
+html.dark .pd-schema .pd-q { color: #81c784; }
+.pd-schema .pd-r { color: #c62828; }
+html.dark .pd-schema .pd-r { color: #ef9a9a; }
+
+/* Eingabebereich: zwei Felder (Quotient und Rest) untereinander */
+#antwortBereich .pd-felder { display: inline-grid; grid-template-columns: auto auto; gap: 6px 8px; align-items: center; margin: 4px auto; }
+#antwortBereich .pd-felder .pd-lab { text-align: right; font-weight: bold; }
+#antwortBereich .pd-felder input { width: 15em; max-width: 60vw; font-size: 1em; padding: 7px 9px;
+  border: 1.5px solid var(--ab-neutral-r); border-radius: 6px; background: var(--ab-weiss);
+  color: var(--ab-text); font-family: inherit; text-align: left; box-sizing: border-box; }
+#antwortBereich .pd-felder input.ok { border-color: var(--ab-gr); background: var(--ab-gr-an); }
+#antwortBereich .pd-felder input.err { border-color: #c0392b; }
+#antwortBereich .pd-knoepfe { margin-top: 6px; }
+</style>
+</head>
+<body class="tk-seite" data-gleichungsseite>
+
+<header class="tool-kopf">
+  <div class="tk-text">
+    <h1 data-de="Polynomdivision" data-en="Polynomial division">Polynomdivision</h1>
+    <p class="tk-unter" data-de="Polynome schriftlich dividieren, mit und ohne Rest" data-en="Dividing polynomials by long division, with and without remainder">Polynome schriftlich dividieren, mit und ohne Rest</p>
+  </div>
+</header>
+
+<!-- ═══ Einstellungen ═══════════════════════════════════════════════════════
+     Hier stehen ALLE Einstellungen - auch die, die oben über der Aufgabe noch
+     einmal als Schalter erscheinen, und die, die der Schwierigkeitsgrad von
+     selbst setzt.                                                          -->
+<details class="einst" id="dSettings">
+<summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
+<div class="settings-grid">
+
+  <div class="form-block">
+    <b data-de="Nennerpolynom" data-en="Divisor">Nennerpolynom</b>
+    <span class="d" data-de="Durch welche Art von Polynom geteilt wird. Jede Art lässt sich einzeln schalten; die Regler sagen, wie oft sie drankommt." data-en="Which kind of polynomial you divide by. Each kind can be switched separately; the sliders say how often it comes up.">Durch welche Art von Polynom geteilt wird. Jede Art lässt sich einzeln schalten; die Regler sagen, wie oft sie drankommt.</span>
+    <div class="slider-row opt-regler" data-fuer="nenX0"><label class="opt"><input type="checkbox" id="nenX0" data-stufe="1" checked><span data-de="x − x₀" data-en="x − x₀">x − x₀</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wnenX0" min="1" max="10" value="8"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="z. B. x − 2 oder x + 3" data-en="e.g. x − 2 or x + 3">z. B. x − 2 oder x + 3</span></div>
+    <div class="slider-row opt-regler" data-fuer="nenLin"><label class="opt"><input type="checkbox" id="nenLin" data-stufe="2" checked><span data-de="linear" data-en="linear">linear</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wnenLin" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="mit Vorfaktor, z. B. 2x − 1" data-en="with a leading factor, e.g. 2x − 1">mit Vorfaktor, z. B. 2x − 1</span></div>
+    <div class="slider-row opt-regler" data-fuer="nenQuad"><label class="opt"><input type="checkbox" id="nenQuad" data-stufe="3"><span data-de="quadratisch" data-en="quadratic">quadratisch</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wnenQuad" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="z. B. x² + 2x − 1" data-en="e.g. x² + 2x − 1">z. B. x² + 2x − 1</span></div>
+    <div class="slider-row opt-regler" data-fuer="nenBel"><label class="opt"><input type="checkbox" id="nenBel" data-stufe="4"><span data-de="beliebig" data-en="any">beliebig</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wnenBel" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="auch Grad 3, Vorfaktoren und Lücken, z. B. 2x² − 3 oder x³ + x − 1" data-en="also degree 3, leading factors and gaps, e.g. 2x² − 3 or x³ + x − 1">auch Grad 3, Vorfaktoren und Lücken, z. B. 2x² − 3 oder x³ + x − 1</span></div>
+  </div>
+
+  <div class="form-block">
+    <b data-de="Rest" data-en="Remainder">Rest</b>
+    <span class="d" data-de="Geht die Division glatt auf, oder bleibt ein Rest? Sind beide gewählt, entscheidet der Zufall nach den Reglern." data-en="Does the division work out exactly, or is there a remainder? If both are chosen, chance decides according to the sliders.">Geht die Division glatt auf, oder bleibt ein Rest? Sind beide gewählt, entscheidet der Zufall nach den Reglern.</span>
+    <div class="slider-row opt-regler" data-fuer="restOhne"><label class="opt"><input type="checkbox" id="restOhne" data-stufe="1" checked><span data-de="ohne Rest" data-en="no remainder">ohne Rest</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wrestOhne" min="1" max="10" value="7"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="die Division geht glatt auf" data-en="the division works out exactly">die Division geht glatt auf</span></div>
+    <div class="slider-row opt-regler" data-fuer="restMit"><label class="opt"><input type="checkbox" id="restMit" data-stufe="3"><span data-de="mit Rest" data-en="with remainder">mit Rest</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wrestMit" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="am Ende bleibt ein Rest, er steht im Ergebnis als Bruch" data-en="a remainder is left at the end; it appears in the result as a fraction">am Ende bleibt ein Rest, er steht im Ergebnis als Bruch</span></div>
+  </div>
+
+  <div class="form-block">
+    <b data-de="Zählerpolynom" data-en="Dividend">Zählerpolynom</b>
+    <span class="d" data-de="Der Grad des Polynoms, das geteilt wird. Je höher er ist, desto mehr Schritte braucht die Division." data-en="The degree of the polynomial being divided. The higher it is, the more steps the division takes.">Der Grad des Polynoms, das geteilt wird. Je höher er ist, desto mehr Schritte braucht die Division.</span>
+    <div class="slider-row opt-regler" data-fuer="grad2"><label class="opt"><input type="checkbox" id="grad2" data-stufe="1"><span data-de="Grad 2" data-en="degree 2">Grad 2</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wgrad2" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="höchste Potenz x²" data-en="highest power x²">höchste Potenz x²</span></div>
+    <div class="slider-row opt-regler" data-fuer="grad3"><label class="opt"><input type="checkbox" id="grad3" data-stufe="2" checked><span data-de="Grad 3" data-en="degree 3">Grad 3</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wgrad3" min="1" max="10" value="9"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="höchste Potenz x³" data-en="highest power x³">höchste Potenz x³</span></div>
+    <div class="slider-row opt-regler" data-fuer="grad4"><label class="opt"><input type="checkbox" id="grad4" data-stufe="3"><span data-de="Grad 4" data-en="degree 4">Grad 4</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wgrad4" min="1" max="10" value="5"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="höchste Potenz x⁴" data-en="highest power x⁴">höchste Potenz x⁴</span></div>
+    <div class="slider-row opt-regler" data-fuer="grad5"><label class="opt"><input type="checkbox" id="grad5" data-stufe="4"><span data-de="Grad 5" data-en="degree 5">Grad 5</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wgrad5" min="1" max="10" value="3"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="höchste Potenz x⁵" data-en="highest power x⁵">höchste Potenz x⁵</span></div>
+    <div class="slider-row opt-regler" data-fuer="leitkoeff"><label class="opt"><input type="checkbox" id="leitkoeff" data-stufe="2"><span data-de="Leitkoeffizient nicht 1" data-en="leading coefficient not 1">Leitkoeffizient nicht 1</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wleitkoeff" min="1" max="10" value="3"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="vor der höchsten Potenz steht eine Zahl, z. B. 2x³ − x + 4" data-en="there is a number in front of the highest power, e.g. 2x³ − x + 4">vor der höchsten Potenz steht eine Zahl, z. B. 2x³ − x + 4</span></div>
+    <div class="slider-row opt-regler" data-fuer="luecken"><label class="opt"><input type="checkbox" id="luecken"><span data-de="mit fehlenden Potenzen" data-en="with missing powers">mit fehlenden Potenzen</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wluecken" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="z. B. x³ − 8, die Lücken füllt man mit 0x² und 0x auf" data-en="e.g. x³ − 8; the gaps are filled with 0x² and 0x">z. B. x³ − 8, die Lücken füllt man mit 0x² und 0x auf</span></div>
+    <div class="slider-row opt-regler" data-fuer="bruch"><label class="opt"><input type="checkbox" id="bruch"><span data-de="Brüche im Ergebnis" data-en="fractions in the result">Brüche im Ergebnis</span></label><span class="sl-end" data-de="seltener" data-en="less often">seltener</span><input type="range" class="sl" id="wbruch" min="1" max="10" value="4"><span class="sl-end" data-de="häufiger" data-en="more often">häufiger</span><span class="d" data-de="nur mit Rest und Vorfaktor im Nenner, z. B. geteilt durch 2x − 1" data-en="only with a remainder and a leading factor in the divisor, e.g. divided by 2x − 1">nur mit Rest und Vorfaktor im Nenner, z. B. geteilt durch 2x − 1</span></div>
+  </div>
+
+  <div class="form-block">
+    <b data-de="Darstellung" data-en="Presentation">Darstellung</b>
+    <span class="d" data-de="Wie das Ergebnis mit Rest dasteht" data-en="How a result with remainder is written">Wie das Ergebnis mit Rest dasteht</span>
+    <label class="opt"><input type="radio" name="restForm" value="bruch" checked><span><span data-de="Rest als Bruch" data-en="remainder as a fraction">Rest als Bruch</span><span class="d" data-de="(x³ + 1) : (x − 1) = x² + x + 1 + 2/(x − 1)" data-en="(x³ + 1) : (x − 1) = x² + x + 1 + 2/(x − 1)">(x³ + 1) : (x − 1) = x² + x + 1 + 2/(x − 1)</span></span></label>
+    <label class="opt"><input type="radio" name="restForm" value="rest"><span><span data-de="mit „Rest“" data-en="with “remainder”">mit „Rest“</span><span class="d" data-de="(x³ + 1) : (x − 1) = x² + x + 1 Rest 2" data-en="(x³ + 1) : (x − 1) = x² + x + 1 remainder 2">(x³ + 1) : (x − 1) = x² + x + 1 Rest 2</span></span></label>
+    <label class="opt"><input type="checkbox" id="probe" checked><span><span data-de="Probe in der Lösung" data-en="check in the solution">Probe in der Lösung</span><span class="d" data-de="Quotient mal Nenner plus Rest ergibt wieder das Zählerpolynom" data-en="quotient times divisor plus remainder gives the dividend again">Quotient mal Nenner plus Rest ergibt wieder das Zählerpolynom</span></span></label>
+  </div>
+
+  </div>
+  <div class="seed-zeile">
+    <label class="opt"><input type="checkbox" id="seedAn"><span data-de="fester Zufalls-Seed" data-en="fixed random seed">fester Zufalls-Seed</span></label>
+    <input type="text" id="seedWert" autocomplete="off" inputmode="numeric" aria-label="Seed" data-de-aria-label="Seed" data-en-aria-label="Seed">
+    <button type="button" class="btn-secondary" id="seedNeu" title="neuen Seed würfeln" data-de-title="neuen Seed würfeln" data-en-title="roll a new seed">⟳</button>
+    <span class="d" data-de="Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben, der Seed steht dann im geteilten Link." data-en="With the same seed everyone gets the same sequence of tasks; the seed is then part of the shared link.">Mit demselben Seed bekommen alle dieselbe Folge von Aufgaben, der Seed steht dann im geteilten Link.</span>
+  </div>
+<div class="settings-foot">
+  <button class="btn-secondary" id="btnShare" data-de="🔗 Link mit allen Einstellungen kopieren" data-en="🔗 Copy link with all settings">🔗 Link mit allen Einstellungen kopieren</button>
+  <button class="btn-secondary" id="btnReset" data-de="↺ Standard wiederherstellen" data-en="↺ Restore defaults">↺ Standard wiederherstellen</button>
+  </div>
+</details>
+
+<!-- ═══ Schalter über der Aufgabe ═══════════════════════════════════════ -->
+<div id="topControls">
+  <div class="tc-row">
+    <div class="tc-item tc-mitte">
+      <span class="tc-label"><span data-de="Zähler" data-en="Dividend">Zähler</span></span>
+      <div class="pills" id="segZaehler"></div>
+    </div>
+    <div class="tc-item tc-mitte">
+      <span class="tc-label"><span data-de="Nenner" data-en="Divisor">Nenner</span></span>
+      <div class="pills" id="segNenner"></div>
+    </div>
+    <div class="tc-item tc-mitte">
+      <span class="tc-label"><span data-de="Rest" data-en="Remainder">Rest</span></span>
+      <div class="pills" id="segRest"></div>
+    </div>
+  </div>
+  <div class="tc-item tc-diff tc-mitte">
+    <span class="tc-kopf"><span class="tc-label" data-de="Schwierigkeit" data-en="Difficulty">Schwierigkeit</span><button type="button" class="tc-reset" id="diffReset" title="Von Hand gesetzte Einstellungen lösen, wieder der Schwierigkeit überlassen" data-de-title="Von Hand gesetzte Einstellungen lösen, wieder der Schwierigkeit überlassen" data-en-title="Release settings you fixed yourself, let the difficulty decide again" aria-label="Von Hand gesetzte Einstellungen lösen">&#x21BA;</button></span>
+    <div class="seg-switch diff-switch" id="segDiff">
+      <input type="radio" name="diff" id="diffEinf" value="einf"><label for="diffEinf" data-de="Einführung" data-en="Introduction">Einführung</label>
+      <input type="radio" name="diff" id="diffLeicht" value="leicht" checked><label for="diffLeicht" data-de="Leicht" data-en="Easy">Leicht</label>
+      <input type="radio" name="diff" id="diffNormal" value="normal"><label for="diffNormal" data-de="Normal" data-en="Normal">Normal</label>
+      <input type="radio" name="diff" id="diffSchwer" value="schwer"><label for="diffSchwer" data-de="Herausfordernd" data-en="Challenging">Herausfordernd</label>
+      <input type="radio" name="diff" id="diffIndiv" value="indiv"><label for="diffIndiv" data-de="Individuell" data-en="Custom" data-de-title="öffnet die Einstellungen" data-en-title="opens the settings" title="öffnet die Einstellungen">Individuell</label>
+      <span class="seg-glider"></span>
+    </div>
+  </div>
+  </div>
+
+<div id="genRow">
+  <button id="genBtn" data-de='<span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren' data-en='<span class="auto-kreis">&#x27F3;</span>&nbsp;Generate a new task'><span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren</button>
+  <button id="manualBtn" class="btn-secondary" type="button" title="Eigene Aufgabe" data-de-title="Eigene Aufgabe" data-en-title="Your own task" data-de='&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span>' data-en='&#9998;<span class="mb-text">&nbsp;Your own task</span>'>&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span></button>
+  <span class="punkte rechts"><button id="btnPunkteReset" type="button" title="Punktzahl zurücksetzen" data-de-title="Punktzahl zurücksetzen" data-en-title="Reset the score">↺</button><span id="counter">Richtig: 0 / 0</span></span>
+  </div>
+
+<div id="manualPanel" hidden>
+  <div class="mp-kopf" data-de="Eigene Division eingeben" data-en="Enter your own division">Eigene Division eingeben</div>
+  <div class="mp-hinweis" data-de="Hier kannst du eine Division eintippen, z. B. (x^3-2x^2-5x+6):(x-1). Sie wird als Aufgabe übernommen." data-en="Type a division here, e.g. (x^3-2x^2-5x+6):(x-1). It is then used as the task.">Hier kannst du eine Division eintippen, z. B. (x^3-2x^2-5x+6):(x-1). Sie wird als Aufgabe übernommen.</div>
+  <div class="mp-zeile">
+    <input type="text" id="eigeneEingabe" autocomplete="off" placeholder="(x^3-2x^2-5x+6):(x-1)" data-de-placeholder="(x^3-2x^2-5x+6):(x-1)" data-en-placeholder="(x^3-2x^2-5x+6):(x-1)">
+    <button type="button" id="eigeneBtn" data-de="übernehmen" data-en="use it">übernehmen</button>
+    <button type="button" class="btn-secondary" id="eigeneAbbruch" data-de="Abbrechen" data-en="Cancel">Abbrechen</button>
+  </div>
+  <div class="meld" id="eigeneMeldung"></div>
+</div>
+
+
+<div class="task" id="taskBox">
+  <div class="task-head">
+    <h2 data-de="Aufgabe" data-en="Task">Aufgabe</h2>
+    <button class="share-btn" id="btnTeilen" title="Diese Aufgabe teilen (Link kopieren)" data-de-title="Diese Aufgabe teilen (Link kopieren)" data-en-title="Share this task (copy link)" data-de='🔗<span class="sh-text">&nbsp;Teilen</span>' data-en='🔗<span class="sh-text">&nbsp;Share</span>'>🔗<span class="sh-text">&nbsp;Teilen</span></button>
+  </div>
+
+  <p id="taskText" class="task-hinweis"></p>
+  <div class="scale-wrapper">
+    <div id="task" class="scale-el"></div>
+  </div>
+  </div>
+
+<div id="antwortBereich"></div>
+
+<details class="quizklapp" id="quizDetails">
+  <summary><span class="linie" aria-hidden="true"></span><span class="reiter" data-de="Quiz als Hilfestellung" data-en="Quiz as a hint">Quiz als Hilfestellung</span><span class="linie" aria-hidden="true"></span></summary>
+  <div id="quizArea"></div>
+</details>
+
+<details class="loesung" id="dLoesung" style="margin-top:16px;">
+  <summary><span class="wenn-zu" data-de="Lösung einblenden" data-en="Show answer">Lösung einblenden</span><span class="wenn-auf" data-de="Lösung ausblenden" data-en="Hide answer">Lösung ausblenden</span></summary>
+  <div class="scale-wrapper"><div id="loesung" class="scale-el"></div></div>
+  <details class="weg" id="dWeg">
+    <summary data-de="Vollständiger Lösungsweg" data-en="Complete worked solution">Vollständiger Lösungsweg</summary>
+    <div id="weg"></div>
+  </details>
+</details>
+
+<div id="lobby-spacer"></div>
+<footer class="site-footer">
+  <div class="footer-content">
+      M.&nbsp;Koch
+      <span class="footer-topic"><a href="./index.html">Mathe-Tools</a></span>
+      <span class="footer-update"><span class="fu-wort" data-de="Zuletzt aktualisiert:" data-en="Last updated:">Zuletzt aktualisiert:</span><span id="last-update">...</span></span>
+  </div>
+</footer>
+<script src="last-update.js" defer></script>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════════════════
+   Polynomdivision - schriftlich, wie im Heft
+   ───────────────────────────────────────────────────────────────────────────
+     1. Einstellungen, Stufen und Adresszeile
+     2. Polynom-Werkzeuge (Rechnen, Lesen, Schreiben, Dividieren)
+     3. Aufgabe würfeln
+     4. Aufgabe, Lösung und Lösungsweg zeichnen
+     5. Eigene Lösung eingeben
+     6. Quiz
+     7. Eigene Aufgabe und Links
+     8. Verdrahtung
+   Ein Polynom ist ein Feld [aₙ, …, a₁, a₀] - höchste Potenz zuerst.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Einstellungen ───────────────────────────────────────────────────── */
+var STD = {
+  nenX0: true, nenLin: true, nenQuad: false, nenBel: false,
+  restOhne: true, restMit: false,
+  grad2: false, grad3: true, grad4: false, grad5: false,
+  leitkoeff: true, luecken: false, bruch: false,
+  restForm: 'bruch', probe: true,
+  diff: 'leicht'
+};
+/* Was eine Schwierigkeitsstufe setzt: Nenner, Rest, Grad und Sonderfälle.
+   Einführung nur x − x₀ und Grad 2, Leicht auch linear und Grad 3 (ab hier
+   auch Leitkoeffizienten ungleich 1), Normal auch quadratisch und mit Rest,
+   Herausfordernd beliebige Nenner. */
+var STUFEN = {
+  einf:   { nenX0:true,  nenLin:false, nenQuad:false, nenBel:false, restOhne:true, restMit:false,
+            grad2:true,  grad3:false, grad4:false, grad5:false, leitkoeff:false, luecken:false, bruch:false,
+            regler:{ nenX0:10, nenLin:1, nenQuad:1, nenBel:1, restOhne:10, restMit:1,
+                     grad2:8, grad3:5, grad4:1, grad5:1, leitkoeff:3, luecken:3, bruch:3 } },
+  leicht: { nenX0:true,  nenLin:true,  nenQuad:false, nenBel:false, restOhne:true, restMit:false,
+            grad2:false, grad3:true,  grad4:false, grad5:false, leitkoeff:true,  luecken:false, bruch:false,
+            regler:{ nenX0:8, nenLin:4, nenQuad:1, nenBel:1, restOhne:10, restMit:1,
+                     grad2:3, grad3:9, grad4:2, grad5:1, leitkoeff:3, luecken:3, bruch:3 } },
+  normal: { nenX0:true,  nenLin:true,  nenQuad:true,  nenBel:false, restOhne:true, restMit:true,
+            grad2:false, grad3:true,  grad4:true,  grad5:false, leitkoeff:true,  luecken:true,  bruch:false,
+            regler:{ nenX0:6, nenLin:5, nenQuad:4, nenBel:1, restOhne:7, restMit:4,
+                     grad2:2, grad3:8, grad4:5, grad5:2, leitkoeff:9, luecken:3, bruch:3 } },
+  schwer: { nenX0:true,  nenLin:true,  nenQuad:true,  nenBel:true,  restOhne:true, restMit:true,
+            grad2:false, grad3:true,  grad4:true,  grad5:true,  leitkoeff:true,  luecken:true,  bruch:true,
+            regler:{ nenX0:3, nenLin:5, nenQuad:5, nenBel:5, restOhne:5, restMit:6,
+                     grad2:1, grad3:5, grad4:6, grad5:4, leitkoeff:9, luecken:5, bruch:4 } }
+};
+/* Der Standard ist genau die Standard-Schwierigkeit. */
+(function(){
+  var p = STUFEN[STD.diff] || {};
+  Object.keys(p).forEach(function(k){ if (k !== 'regler') STD[k] = p[k]; });
+})();
+
+var KURZ = {
+  nenX0:'n1', nenLin:'nl', nenQuad:'nq', nenBel:'nb', restOhne:'ro', restMit:'rm',
+  grad2:'g2', grad3:'g3', grad4:'g4', grad5:'g5', leitkoeff:'lk', luecken:'lu', bruch:'br',
+  restForm:'rf', probe:'pr', diff:'d'
+};
+var NENNER = ['nenX0', 'nenLin', 'nenQuad', 'nenBel'];
+var RESTE  = ['restOhne', 'restMit'];
+var GRADE  = ['grad2', 'grad3', 'grad4', 'grad5'];
+var GRADZAHL = { grad2:2, grad3:3, grad4:4, grad5:5 };
+
+function haken(id){ var e = document.getElementById(id); return !!(e && e.checked); }
+function setzeHaken(id, v){ var e = document.getElementById(id); if (e) e.checked = !!v; }
+function radioWert(name){ var e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : null; }
+function radioSetzen(name, wert){
+  var e = document.querySelector('input[name="' + name + '"][value="' + wert + '"]');
+  if (e) e.checked = true;
+  return !!e;
+}
+function einstellungen(){
+  var s = {};
+  Object.keys(STD).forEach(function(k){
+    if (typeof STD[k] === 'boolean') s[k] = haken(k);
+    else s[k] = radioWert(k) || STD[k];
+  });
+  return s;
+}
+function einstellungenSetzen(s){
+  Object.keys(STD).forEach(function(k){
+    if (typeof STD[k] === 'boolean') setzeHaken(k, s[k]);
+    else radioSetzen(k, s[k]);
+  });
+  /* Zu den Kästchen gehören die Häufigkeiten derselben Stufe. */
+  var stufe = STUFEN[s.diff || STD.diff];
+  if (stufe && stufe.regler && window.abReglerSetzen) abReglerSetzen(reglerOhneHand(stufe.regler));
+  obenAbgleichen();
+  kachelnMalen();
+}
+/* Von Hand geänderte Einstellungen werden gemerkt: die Stufe überschreibt
+   sie beim nächsten Wechsel nicht mehr - alles andere stellt sie weiter ein. */
+var VON_HAND = {};
+function vonHand(k){ return !!VON_HAND[k] || !!(window.abVonHand && abVonHand(k)); }
+function aufIndividuell(){ /* die Stufe bleibt, wie sie ist */ }
+document.addEventListener('change', function(ev){
+  var t = ev.target;
+  if (!t || t.name === 'diff') return;
+  var k = (t.type === 'radio' && t.name) ? t.name : (t.id || t.name);
+  if (k) VON_HAND[k] = true;
+}, true);
+/** Die Häufigkeiten einer Stufe, ohne die Regler, die von Hand stehen. */
+function reglerOhneHand(regler){
+  var raus = {};
+  document.querySelectorAll('.slider-row input[type="range"]').forEach(function(e){
+    var std = parseInt(e.getAttribute('value'), 10);
+    if (e.id && isFinite(std)) raus[e.id.slice(1)] = std;
+  });
+  Object.keys(regler || {}).forEach(function(k){ raus[k] = regler[k]; });
+  Object.keys(raus).forEach(function(k){ if (vonHand(k) || vonHand('w' + k)) delete raus[k]; });
+  return raus;
+}
+function stufeAnwenden(stufe){
+  var p = STUFEN[stufe];
+  if (!p) return;
+  Object.keys(p).forEach(function(k){
+    if (k === 'regler' || vonHand(k)) return;
+    if (typeof p[k] === 'boolean') setzeHaken(k, p[k]);
+    else radioSetzen(k, p[k]);
+  });
+  if (p.regler && window.abReglerSetzen) abReglerSetzen(reglerOhneHand(p.regler));
+  obenAbgleichen();
+  kachelnMalen();
+}
+/* Mindestens ein Haken pro Gruppe - sonst gäbe es nichts zu würfeln. */
+function mindestens(gruppe, ersatz){ if (!gruppe.filter(haken).length) setzeHaken(ersatz, true); }
+function obenAbgleichen(){
+  if (window.abGliderAlle) abGliderAlle();
+  if (window.abReglerAbgleichen) abReglerAbgleichen();
+}
+
+/** Adresszeile aus den Einstellungen; mit Aufgabe auch die konkreten Zahlen. */
+function urlSchreiben(mitAufgabe){
+  var s = einstellungen(), p = new URLSearchParams();
+  Object.keys(KURZ).forEach(function(k){
+    if (String(s[k]) === String(STD[k])) return;
+    p.set(KURZ[k], (typeof s[k] === 'boolean') ? (s[k] ? '1' : '0') : s[k]);
+  });
+  if (mitAufgabe && A) p.set('t', A.P.join(',') + '_' + A.Q.join(','));
+  if (window.abReglerSchreiben) abReglerSchreiben(p, (STUFEN[s.diff] || {}).regler);
+  var qs = p.toString();
+  var url = location.origin + location.pathname + (qs ? '?' + qs : '');
+  return window.abSeedAnhaengen ? abSeedAnhaengen(url) : url;
+}
+function urlLesen(){
+  var p = new URLSearchParams(location.search), s = {};
+  Object.keys(STD).forEach(function(k){ s[k] = STD[k]; });
+  Object.keys(KURZ).forEach(function(k){
+    var v = p.get(KURZ[k]);
+    if (v === null) v = p.get(k);
+    if (v === null) return;
+    s[k] = (typeof STD[k] === 'boolean') ? (v === '1' || v === 'true') : v;
+  });
+  return s;
+}
+function linkKopieren(text, knopf){
+  if (window.abKopiere){ abKopiere(text, knopf, T('✓ Link kopiert', '✓ Link copied')); return; }
+  try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {}
+}
+
+/* ── 2. Polynom-Werkzeuge ──────────────────────────────────────────────── */
+var EPS = 1e-9;
+function zufall(n){ return Math.floor(Math.random() * n); }
+function waehle(l){ return l[zufall(l.length)]; }
+function ggT(a, b){ a = Math.abs(a); b = Math.abs(b); while (b){ var h = a % b; a = b; b = h; } return a; }
+/** Rundungsfehler glätten: Brüche mit kleinem Nenner exakt treffen. */
+function rund(x){
+  if (Math.abs(x) < 1e-10) return 0;
+  var r = Math.round(x);
+  if (Math.abs(x - r) < 1e-9) return r;
+  var b = window.pgBruch ? pgBruch(x) : null;
+  if (b && b.d <= 10000) return b.n / b.d;
+  return Math.round(x * 1e9) / 1e9;
+}
+/** Führende Nullen weg - [0, 0, 2, 1] wird [2, 1]. */
+function polyKurz(k){
+  var i = 0;
+  while (i < k.length - 1 && Math.abs(k[i]) < EPS) i++;
+  return k.slice(i).map(rund);
+}
+function polyMal(a, b){
+  var out = [];
+  for (var i = 0; i < a.length + b.length - 1; i++) out.push(0);
+  for (var i2 = 0; i2 < a.length; i2++)
+    for (var j = 0; j < b.length; j++) out[i2 + j] += a[i2] * b[j];
+  return out.map(rund);
+}
+function polyPlus(a, b){
+  var n = Math.max(a.length, b.length), out = [];
+  for (var i = 0; i < n; i++){
+    var x = a[a.length - n + i] || 0, y = b[b.length - n + i] || 0;
+    out.push(x + y);
+  }
+  return polyKurz(out);
+}
+function polyGrad(k){ return polyKurz(k).length - 1; }
+function polyNull(k){ return polyKurz(k).every(function(c){ return Math.abs(c) < EPS; }); }
+function polyGleich(a, b){
+  a = polyKurz(a); b = polyKurz(b);
+  if (a.length !== b.length) return false;
+  return a.every(function(c, i){ return Math.abs(c - b[i]) < 1e-6 * Math.max(1, Math.abs(c)); });
+}
+/** Eine Zahl als TeX - Brüche als Bruch, auch bei größerem Nenner. */
+function zahlTeX(x){
+  if (window.pgZahl) return pgZahl(x, { maxNenner: 10000 });
+  return String(Math.round(x * 1e6) / 1e6).replace('.', '{,}');
+}
+/** Ein Summand c·xᵉ als TeX. erst: ohne führendes Plus. */
+function termTeX(c, e, erst){
+  var vz = (c < 0) ? '-' : (erst ? '' : '+');
+  var a = Math.abs(c);
+  var z = (e > 0 && Math.abs(a - 1) < EPS) ? '' : zahlTeX(a);
+  return vz + z + (e === 0 ? '' : (e === 1 ? 'x' : 'x^{' + e + '}'));
+}
+/** Ein Polynom als TeX. platz: fehlende Potenzen als 0x² hinschreiben. */
+function polyTeX(k, platz){
+  k = polyKurz(k);
+  var g = k.length - 1, teile = [];
+  k.forEach(function(c, i){
+    if (Math.abs(c) < EPS && !(platz && i > 0)) return;
+    teile.push(Math.abs(c) < EPS ? ('+0' + (g - i === 0 ? '' : (g - i === 1 ? 'x' : 'x^{' + (g - i) + '}')))
+                                 : termTeX(c, g - i, teile.length === 0));
+  });
+  return teile.join('') || '0';
+}
+/** Ein Polynom als Klartext, so wie man es eintippt: x^3-2x+1 */
+function polyText(k){
+  k = polyKurz(k);
+  var g = k.length - 1, t = '';
+  k.forEach(function(c, i){
+    if (Math.abs(c) < EPS) return;
+    var e = g - i, a = Math.abs(c);
+    var b = window.pgBruch ? pgBruch(a) : null;
+    var zahl = (b && b.d > 1 && b.d <= 10000) ? (b.n + '/' + b.d) : String(Math.round(a * 1e6) / 1e6);
+    if (e > 0 && Math.abs(a - 1) < EPS) zahl = '';
+    t += (c < 0 ? '-' : (t ? '+' : '')) + zahl + (e === 0 ? '' : (e === 1 ? 'x' : 'x^' + e));
+  });
+  return t || '0';
+}
+/** Eingetipptes Polynom lesen: „x^2-3x+2", „2x²+x", „1/2x-3" → [1,-3,2]. */
+function lesePoly(text){
+  var t = String(text || '').trim();
+  if (!t) return null;
+  t = t.replace(/[−–]/g, '-').replace(/·|\*/g, '').replace(/²/g, '^2').replace(/³/g, '^3')
+       .replace(/⁴/g, '^4').replace(/⁵/g, '^5').replace(/\s+/g, '');
+  /* (1/2)x heißt dasselbe wie 1/2x */
+  t = t.replace(/\((\d+(?:[.,]\d+)?)\/(\d+)\)/g, '$1/$2');
+  /* eine äußere Klammer um alles darf stehen */
+  if (/^\(.*\)$/.test(t) && t.slice(1, -1).indexOf('(') < 0) t = t.slice(1, -1);
+  var o = null;
+  if (window.pgLesePolyTeil){ try { o = pgLesePolyTeil(t, 'x'); } catch (e) { o = null; } }
+  if (!o) o = lesePolyEinfach(t);
+  if (!o) return null;
+  var g = 0, leer = true;
+  Object.keys(o).forEach(function(e){ if (Math.abs(o[e]) > EPS){ g = Math.max(g, Number(e)); leer = false; } });
+  if (leer) return [0];
+  var k = [];
+  for (var e2 = g; e2 >= 0; e2--) k.push(rund(o[e2] || 0));
+  return k;
+}
+/* Notbehelf ohne polynome.js: Summanden der Form ±a·x^n mit a ganz,
+   dezimal (Komma oder Punkt) oder als Bruch p/q. */
+function lesePolyEinfach(t){
+  var o = {}, rest = t.replace(/,/g, '.');
+  if (!/^[+-]?[0-9x.\/^+-]+$/.test(rest)) return null;
+  var teile = rest.match(/[+-]?[^+-]+/g);
+  if (!teile) return null;
+  for (var i = 0; i < teile.length; i++){
+    var m = teile[i].match(/^([+-]?)((?:\d+(?:\.\d+)?)(?:\/\d+)?)?(x(?:\^(\d+))?)?$/);
+    if (!m || (!m[2] && !m[3])) return null;
+    var c = 1;
+    if (m[2]){
+      var q = m[2].split('/');
+      c = parseFloat(q[0]) / (q[1] ? parseFloat(q[1]) : 1);
+    }
+    if (m[1] === '-') c = -c;
+    var e = m[3] ? (m[4] ? parseInt(m[4], 10) : 1) : 0;
+    o[e] = (o[e] || 0) + c;
+  }
+  return o;
+}
+
+/** Schriftliche Division P : Q, so wie man sie ins Heft schreibt: den
+    ersten Term teilen, zurückmultiplizieren, abziehen, den nächsten Term
+    herunterholen. Spalte c gehört zur Potenz n − c.
+    Liefert Quotient S, Rest R und je Schritt, was im Schema steht. */
+function teilen(P, Q){
+  P = polyKurz(P); Q = polyKurz(Q);
+  var n = P.length - 1, d = Q.length - 1;
+  var r = P.slice(), S = [], schritte = [];
+  if (n < d) return { S: [0], R: P.slice(), schritte: [], n: n, d: d };
+  for (var i = 0; i <= n - d; i++) S.push(0);
+  var L = 0, ende = d;
+  while (L <= n - d){
+    var c = rund(r[L] / Q[0]);
+    S[L] = c;
+    var sub = Q.map(function(q){ return rund(q * c); });
+    var teil = { von: L, bis: ende, werte: r.slice(L, ende + 1) };
+    for (var j = 0; j <= d; j++) r[L + j] = rund(r[L + j] - sub[j]);
+    /* Der nächste führende Term: der erste, der nicht 0 ist. Fehlen
+       Potenzen, wird so lange heruntergeholt, bis wieder genug dasteht. */
+    var L2 = L + 1;
+    while (L2 <= n && Math.abs(r[L2]) < EPS) L2++;
+    var ende2 = Math.min(n, Math.max(ende + 1, L2 + d));
+    schritte.push({ von: L, bis: ende, term: c, pot: n - d - L, teil: teil, sub: sub,
+                    neuVon: L2, neuBis: ende2, neu: r.slice(Math.min(L2, n + 1), ende2 + 1),
+                    differenz: r.slice(L + 1, ende + 1), runter: (ende2 > ende) ? P.slice(ende + 1, ende2 + 1) : [] });
+    L = L2; ende = ende2;
+  }
+  var R = polyKurz(r.slice(n - d + 1).length ? r.slice(n - d + 1) : [0]);
+  return { S: polyKurz(S), R: R, schritte: schritte, n: n, d: d };
+}
+
+/* ── 3. Aufgabe würfeln ─────────────────────────────────────────────────── */
+var A = null;
+var richtig = 0, gesamt = 0;
+
+/** Einen der angekreuzten Punkte ziehen - nach den eingestellten Häufigkeiten. */
+function zieh(gruppe, s, ersatz){
+  var id = (window.abZiehe ? abZiehe(gruppe) : null);
+  if (id) return id;
+  var l = gruppe.filter(function(k){ return s[k]; });
+  return l.length ? waehle(l) : ersatz;
+}
+function gewicht(id){
+  if (window.abGewicht) return abGewicht(id);
+  var e = document.getElementById('w' + id), v = e ? parseInt(e.value, 10) : 5;
+  return (v > 0) ? Math.min(10, v) : 5;
+}
+/** Greift eine Zusatzoption diesmal? Der Regler steht gegen den Normalfall,
+    der wie ein Regler auf 6 zählt (wie auf der Symmetrie-Seite). */
+function oft(id){
+  if (!haken(id)) return false;
+  var w = gewicht(id);
+  return Math.random() < w / (w + 6);
+}
+/** Wie groß die Zahlen werden dürfen - nach der Stufe. */
+function zahlGrenze(s){ return ({ einf: 3, leicht: 4, normal: 5, schwer: 6 })[s.diff] || 5; }
+function zahlOhneNull(gr){ return (1 + zufall(gr)) * (Math.random() < 0.5 ? -1 : 1); }
+
+/** Das Nennerpolynom nach seiner Art. */
+function nennerBauen(art, s, gradP){
+  var gr = zahlGrenze(s);
+  if (art === 'nenLin'){
+    var as = (s.diff === 'schwer') ? [2, 3, 4, -2] : [2, 3];
+    for (var t = 0; t < 30; t++){
+      var a = waehle(as), b = zahlOhneNull(Math.max(3, gr));
+      if (ggT(a, b) === 1) return [a, b];
+    }
+    return [2, -1];
+  }
+  if (art === 'nenQuad'){
+    var c = zahlOhneNull(Math.max(3, gr)), b2 = zufall(2 * gr + 1) - gr;
+    return [1, b2, c];
+  }
+  if (art === 'nenBel'){
+    /* Grad 2 oder 3 (höchstens einen unter dem Zähler), Vorfaktor nicht 1,
+       gern auch mit Lücke. */
+    var g = Math.max(1, Math.min(3, gradP - 1, waehle([2, 2, 3])));
+    var k = [waehle([2, 3, -1, -2])];
+    for (var i = 1; i <= g; i++) k.push((Math.random() < 0.3 && i < g) ? 0 : zufall(2 * gr + 1) - gr);
+    if (Math.abs(k[g]) < EPS) k[g] = zahlOhneNull(3);
+    return k;
+  }
+  return [1, -zahlOhneNull(gr)];                    /* x − x₀ */
+}
+/** Leitkoeffizient: 1 oder - so oft, wie der Regler sagt - eine andere Zahl,
+    je nach Stufe aus einer kleinen Auswahl. */
+var LEITZAHLEN = { einf: [2], leicht: [2], normal: [2, 3, -1], schwer: [2, 3, -1, -2] };
+function leitkoeffizient(s){ return oft('leitkoeff') ? waehle(LEITZAHLEN[s.diff] || [2, 3, -1]) : 1; }
+/** Hat das Polynom eine Lücke (fehlende Potenz unterhalb der höchsten)? */
+function hatLuecke(k){ return k.slice(1).some(function(c){ return Math.abs(c) < EPS; }); }
+
+function wuerfeln(s){
+  var gr = zahlGrenze(s);
+  var schranke = ({ einf: 30, leicht: 50, normal: 80, schwer: 120 })[s.diff] || 80;
+  for (var versuch = 0; versuch < 800; versuch++){
+    var art = zieh(NENNER, s, 'nenX0');
+    var restArt = zieh(RESTE, s, 'restOhne');
+    var gradP = GRADZAHL[zieh(GRADE, s, 'grad3')] || 3;
+    var Q = nennerBauen(art, s, gradP);
+    var d = Q.length - 1;
+    if (gradP < d + 1) gradP = d + 1;                /* sonst gäbe es nichts zu teilen */
+    var m = gradP - d;
+    var luecke = oft('luecken');
+    var mitRest = (restArt === 'restMit');
+    var P, S;
+    if (mitRest && Math.abs(Math.abs(Q[0]) - 1) > EPS && oft('bruch')){
+      /* Brüche im Ergebnis: das Zählerpolynom ist ganzzahlig, aber der
+         Vorfaktor im Nenner geht nicht auf - dann entstehen Brüche. */
+      P = [leitkoeffizient(s)];
+      for (var i = 1; i <= gradP; i++) P.push(zufall(2 * gr + 1) - gr);
+      var D = teilen(P, Q);
+      if (D.S.every(function(c){ return Math.abs(c - Math.round(c)) < EPS; })) continue;
+      if (D.S.concat(D.R).some(function(c){ var b = window.pgBruch ? pgBruch(c) : { d: 1 }; return !b || b.d > 27; })) continue;
+    } else {
+      /* Quotient würfeln, dann P = S · Q (+ R) */
+      var lead = leitkoeffizient(s);
+      S = [lead];
+      for (var j = 1; j <= m; j++) S.push(zufall(2 * gr + 1) - gr);
+      /* Lücke gezielt erzeugen: bei x − x₀ fällt der Koeffizient von P an
+         der Stelle k weg, wenn s_k = x₀ · s_(k−1). */
+      if (luecke && d === 1 && Math.abs(Q[0] - 1) < EPS && m >= 1){
+        var x0 = -Q[1], kk = 1 + zufall(m);
+        S[kk] = x0 * S[kk - 1];
+      }
+      P = polyMal(S, Q);
+      if (mitRest){
+        var R = [];
+        for (var r = 0; r < d; r++) R.push(zufall(2 * gr + 1) - gr);
+        if (polyNull(R)) R[R.length - 1] = zahlOhneNull(gr);
+        P = polyPlus(P, R);
+      }
+    }
+    P = polyKurz(P);
+    if (P.length - 1 !== gradP) continue;
+    if (P.some(function(c){ return Math.abs(c) > schranke; })) continue;
+    /* Lücken nur, wenn sie gewünscht sind - und dann wirklich eine. */
+    if (luecke !== hatLuecke(P)) continue;
+    var T2 = teilen(P, Q);
+    if (mitRest === polyNull(T2.R)) continue;
+    /* Die Division soll auch etwas zu tun haben: mindestens zwei Schritte
+       ab Grad 3 im Zähler. */
+    if (gradP >= 3 && T2.schritte.length < 2) continue;
+    return { P: P, Q: Q, art: art };
+  }
+  return { P: [1, -2, -5, 6], Q: [1, -1], art: 'nenX0' };
+}
+
+function neueAufgabe(){
+  var s = einstellungen();
+  try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
+  var w = wuerfeln(s);
+  A = aufgabeAus(w.P, w.Q);
+  A.art = w.art;
+  zeichne();
+}
+/** Baut aus Zähler und Nenner die vollständige Aufgabe. */
+function aufgabeAus(P, Q){
+  P = polyKurz(P); Q = polyKurz(Q);
+  var D = teilen(P, Q);
+  return { P: P, Q: Q, S: D.S, R: D.R, schritte: D.schritte, n: D.n, d: D.d,
+           luecke: hatLuecke(P), mitRest: !polyNull(D.R) };
+}
+
+/* ── 4. Aufgabe, Lösung und Lösungsweg zeichnen ─────────────────────────── */
+function kl(k){ return '\\left(' + polyTeX(k) + '\\right)'; }
+function aufgabeTeX(){ return kl(A.P) + ' : ' + kl(A.Q); }
+/** Der Rest hinter dem Quotienten: + R/Q oder „Rest R". */
+function restTeX(){
+  if (!A.mitRest) return '';
+  if (radioWert('restForm') === 'rest')
+    return '\\quad\\text{' + T('Rest', 'remainder') + '}\\;' + polyTeX(A.R);
+  /* Ein negativer Rest steht mit Minus vor dem Bruch - nicht als + (−3)/… */
+  var neg = polyKurz(A.R)[0] < 0;
+  var R = neg ? A.R.map(function(c){ return -c; }) : A.R;
+  return (neg ? '-' : '+') + '\\frac{' + polyTeX(R) + '}{' + polyTeX(A.Q) + '}';
+}
+function ergebnisTeX(){
+  var s = polyTeX(A.S);
+  /* Ist der Quotient 0 (Zähler kleiner als Nenner), steht nur der Bruch da. */
+  if (polyNull(A.S)) return (A.mitRest ? restTeX().replace(/^\+/, '') : '0');
+  return s + restTeX();
+}
+function aufgabenText(){
+  return T('Berechne mit Polynomdivision.', 'Work it out using polynomial division.');
+}
+
+/** Das Schema der schriftlichen Division als Tabelle: eine Spalte je Potenz
+    des Zählers, rechtsbündig - wie im Heft stehen gleiche Potenzen genau
+    untereinander. Fehlende Potenzen stehen als 0x² da, damit nichts
+    verrutscht.
+    Jeder Teil weiß, in welchem Schritt er dazukommt (data-schritt), damit man
+    Schritt für Schritt durchgehen kann: im Divisionsschritt i kommt bei 3i+1
+    der neue Term ins Ergebnis (teilen), bei 3i+2 die Zeile zum Abziehen
+    (malnehmen), bei 3i+3 was übrig bleibt, mit dem heruntergeholten Term
+    (abziehen); im letzten Schritt steht der Rest fest. */
+function schemaHTML(){
+  var n = A.n, P = A.P, ns = A.schritte.length, N = 3 * ns + 1;
+  /* zu: die schließende Klammer hängt rechts über - sie zählt nicht zur
+     Breite, so stehen die Terme genau über- und untereinander */
+  var zelle = function(tex, klasse, zu){ return '<td' + (klasse ? ' class="' + klasse + '"' : '') + '>' + (tex ? '\\(' + tex + '\\)' : '')
+    + (zu ? '<span class="pd-zu">\\()\\)</span>' : '') + '</td>'; };
+  /* ein Summand in Spalte c (Potenz n − c) */
+  var summand = function(wert, c, erst){
+    if (Math.abs(wert) < EPS) return erst ? '0' : '+0' + potenz(n - c);
+    return termTeX(wert, n - c, erst);
+  };
+  var potenz = function(e){ return e === 0 ? '' : (e === 1 ? 'x' : 'x^{' + e + '}'); };
+  var rechts = function(html){ return '<td class="pd-rechts">' + html + '</td>'; };
+  var zeilen = [];
+  /* 1. Zeile: (Zähler) : (Nenner) = Ergebnis */
+  var z = '<tr>';
+  for (var c = 0; c <= n; c++){
+    var t = summand(P[c], c, c === 0);
+    if (c === 0) t = '(' + t;
+    z += zelle(t, '', c === n);
+  }
+  /* Das Ergebnis grün, ein Rest rot - die Farben kommen aus dem Stil (hell/dunkel).
+     Es steht Term für Term da, so wie die Schritte es liefern ({} vor dem
+     Vorzeichen: dann steht es mit Abstand da wie in einer Summe). */
+  var erg = !ns ? '<span class="pd-q">\\(' + (polyNull(A.S) ? '0' : polyTeX(A.S)) + '\\)</span>'
+    : A.schritte.map(function(st, i){
+        return '<span class="pd-q" data-schritt="' + (3 * i + 1) + '">\\(' + (i ? '{}' : '') + termTeX(st.term, st.pot, i === 0) + '\\)</span>';
+      }).join('');
+  z += rechts('\\(:\\, ' + kl(A.Q) + ' =\\)\u2009' + erg
+            + (A.mitRest ? '<span class="pd-r"' + (ns ? ' data-schritt="' + N + '"' : '') + '>\\({}' + restTeX() + '\\)</span>' : ''));
+  zeilen.push(z + '</tr>');
+  A.schritte.forEach(function(st, i){
+    /* abgezogene Zeile: −( … ) mit Strich darunter */
+    var zz = '<tr class="pd-ab" data-schritt="' + (3 * i + 2) + '">', erste = -1, letzte = -1;
+    st.sub.forEach(function(v, j){ if (Math.abs(v) > EPS){ if (erste < 0) erste = j; letzte = j; } });
+    for (var c2 = 0; c2 <= n; c2++){
+      var j = c2 - st.von;
+      if (j < 0 || j >= st.sub.length){ zz += zelle(''); continue; }
+      var v = st.sub[j], tx = '';
+      if (Math.abs(v) > EPS) tx = summand(v, c2, j === erste);
+      if (j === erste) tx = '-(' + tx;
+      zz += zelle(tx, 'pd-strich', j === letzte);
+    }
+    zeilen.push(zz + rechts('') + '</tr>');
+    /* was übrig bleibt, mit dem heruntergeholten Term */
+    var zr = '<tr class="pd-rest" data-schritt="' + (3 * i + 3) + '">';
+    var letzteZeile = (i === A.schritte.length - 1);
+    for (var c3 = 0; c3 <= n; c3++){
+      var tx3 = '';
+      if (st.neuVon > n){ if (c3 === n) tx3 = '0'; }
+      else if (c3 >= st.neuVon && c3 <= st.neuBis) tx3 = summand(st.neu[c3 - st.neuVon], c3, c3 === st.neuVon);
+      /* Ein Rest steht rot da - eine 0 am Ende ist kein Fehler und bleibt schwarz. */
+      zr += zelle(tx3, letzteZeile && tx3 && A.mitRest ? 'pd-r' : '');
+    }
+    zeilen.push(zr + rechts(letzteZeile ? '<span class="weg-merke" data-schritt="' + N + '">' + (A.mitRest ? T('Rest', 'remainder') : T('kein Rest', 'no remainder')) + '</span>' : '') + '</tr>');
+  });
+  return '<div class="scale-wrapper"><div class="scale-el"><table class="pd-schema">' + zeilen.join('') + '</table></div></div>';
+}
+
+function loesungZeichnen(){
+  var box = document.getElementById('loesung');
+  box.innerHTML = '\\[' + aufgabeTeX() + ' = ' + ergebnisTeX() + '\\]';
+  wegZeichnen();
+  /* gleich setzen, solange sie noch zu ist - sonst stünde beim Aufklappen
+     kurz der TeX-Text da. Bis die Formeln gesetzt sind, bleibt der Inhalt
+     unsichtbar (wer sehr schnell aufklappt, sieht sonst den rohen Text). */
+  var dl = document.getElementById('dLoesung');
+  dl.classList.add('mj-wartet');
+  var fertig = function(){ dl.classList.remove('mj-wartet'); };
+  var pr = mj(dl);
+  if (pr && pr.then) pr.then(fertig, fertig); else fertig();
+}
+/** Erster Term durch ersten Term: x³ : x = x² */
+function teilTeX(st){
+  var n = A.n;
+  return termTeX(st.teil.werte[0], n - st.von, true) + ' : ' + termTeX(A.Q[0], A.d, true) + ' = ' + termTeX(st.term, st.pot, true);
+}
+function wegZeichnen(){
+  var z = [];
+  var nr = 1;
+  if (A.luecke){
+    z.push('<div class="weg-stufe"><p>' + T('<b>' + nr + '. Lücken füllen.</b> Im Zählerpolynom fehlen Potenzen. Damit beim Rechnen alles untereinander steht, werden sie mit 0 ergänzt:',
+                                            '<b>' + nr + '. Fill the gaps.</b> Some powers are missing in the dividend. So that everything lines up, they are added with a 0:') + '</p>');
+    z.push('\\[' + polyTeX(A.P) + ' = ' + polyTeX(A.P, true) + '\\]</div>');
+    nr++;
+  }
+  var mitSchritten = A.schritte.length > 0;
+  z.push('<div class="weg-stufe"><p>' + T('<b>' + nr + '. Schriftlich dividieren.</b> Immer gleich: den ersten Term durch den ersten Term des Nenners teilen, das Ergebnis mit dem ganzen Nenner malnehmen, abziehen und den nächsten Term herunterholen - bis der Grad kleiner ist als der des Nenners.',
+                                          '<b>' + nr + '. Long division.</b> Always the same: divide the first term by the first term of the divisor, multiply the result by the whole divisor, subtract and bring down the next term - until the degree is smaller than that of the divisor.')
+       + (mitSchritten ? T(' Mit dem Regler geht es Schritt für Schritt.', ' The slider takes you through it step by step.') : '') + '</p>');
+  if (mitSchritten) z.push(schrittReglerHTML());
+  z.push(schemaHTML());
+  if (mitSchritten) z.push(beschreibungenHTML());
+  z.push('</div>');
+  nr++;
+  z.push('<div class="weg-stufe"><p>' + T('<b>' + nr + '. Ergebnis.</b> ', '<b>' + nr + '. Result.</b> ')
+       + (A.mitRest ? T('Es bleibt der Rest \\(' + polyTeX(A.R) + '\\), sein Grad ist kleiner als der des Nenners.',
+                        'The remainder \\(' + polyTeX(A.R) + '\\) is left; its degree is smaller than that of the divisor.')
+                    : T('Die Division geht ohne Rest auf.', 'The division works out with no remainder.')) + '</p>');
+  z.push('\\[' + aufgabeTeX() + ' = ' + ergebnisTeX() + '\\]</div>');
+  nr++;
+  if (haken('probe')){
+    /* erst nur ausmultiplizieren (jeder Term mal jeden Term), darunter -
+       am Gleichheitszeichen ausgerichtet - zusammengefasst */
+    var zurueck = polyMal(A.S, A.Q);
+    var rest = A.mitRest ? plusTeX(A.R) : '';
+    var zeile1 = ausmultipliziertTeX(A.S, A.Q) + rest;
+    var ziel = polyTeX(A.mitRest ? polyPlus(zurueck, A.R) : zurueck);
+    var schonFertig = zeile1.replace(/\s+/g, '') === ziel.replace(/\s+/g, '');
+    z.push('<div class="weg-stufe"><p>' + T('<b>' + nr + '. Probe.</b> Quotient mal Nenner' + (A.mitRest ? ' plus Rest' : '') + ' muss wieder das Zählerpolynom ergeben. Erst ausmultiplizieren, dann zusammenfassen:',
+                                            '<b>' + nr + '. Check.</b> Quotient times divisor' + (A.mitRest ? ' plus remainder' : '') + ' must give the dividend again. First multiply out, then collect terms:') + '</p>');
+    z.push('\\[\\begin{aligned}' + kl(A.S) + ' \\cdot ' + kl(A.Q) + rest + ' &= ' + zeile1
+         + (schonFertig ? '' : ' \\\\ &= ' + ziel) + ' \\;\\checkmark\\end{aligned}\\]</div>');
+  }
+  z.push('<p class="weg-merke">' + T('Verwandte Seiten: ', 'Related pages: ')
+       + '<a href="nullstelle_raten.html">' + T('Nullstelle raten', 'guessing a root') + '</a> · '
+       + '<a href="ausklammern.html">' + T('Ausklammern', 'factoring out') + '</a></p>');
+  var weg = document.getElementById('weg');
+  weg.innerHTML = z.join('');
+  schrittReglerVerdrahten(weg);
+}
+/** Ein Polynom als weiterer Summand: „+ 2x − 3", „− 3" (nicht „+ (−3)") */
+function plusTeX(k){
+  var s = polyTeX(k);
+  return (s.charAt(0) === '-') ? ' ' + s : ' + ' + s;
+}
+/** Das Produkt nur ausmultipliziert: jeder Term mal jeden Term, noch nicht
+    zusammengefasst - (x + 2)(x − 1) → x² − x + 2x − 2 */
+function ausmultipliziertTeX(S, Q){
+  S = polyKurz(S); Q = polyKurz(Q);
+  if (polyNull(S) || polyNull(Q)) return '0';
+  var gs = S.length - 1, gq = Q.length - 1, teile = [];
+  S.forEach(function(s, i){
+    if (Math.abs(s) < EPS) return;
+    Q.forEach(function(q, j){
+      if (Math.abs(q) < EPS) return;
+      teile.push(termTeX(rund(s * q), (gs - i) + (gq - j), teile.length === 0));
+    });
+  });
+  return teile.join('');
+}
+
+/* ── Schritt für Schritt ──────────────────────────────────────────────────
+   Zu Beginn ist alles offen. Der Regler zeigt das Schema bis zu einem
+   Schritt: teilen, malnehmen, abziehen - je Divisionsschritt - und am Ende
+   den Rest. Was noch nicht dran ist, behält seinen Platz (nichts springt),
+   das eben Hinzugekommene ist hervorgehoben, und darunter steht, was in
+   diesem Schritt gerechnet wird. */
+function schrittZahl(){ return 3 * A.schritte.length + 1; }
+function schrittReglerHTML(){
+  var N = schrittZahl();
+  var zurueck = T('ein Schritt zurück', 'one step back'), vor = T('ein Schritt weiter', 'one step on');
+  return '<div class="pd-schritte">'
+    + '<button type="button" class="btn-secondary pd-zurueck" title="' + zurueck + '" aria-label="' + zurueck + '">‹</button>'
+    + '<input type="range" class="pd-regler" min="0" max="' + N + '" step="1" value="' + N + '" aria-label="' + T('Schritt für Schritt durch die Division', 'step by step through the division') + '">'
+    + '<button type="button" class="btn-secondary pd-vor" title="' + vor + '" aria-label="' + vor + '">›</button>'
+    + '<span class="pd-stand"></span></div>';
+}
+/** Alle Beschreibungen übereinander im selben Feld - sichtbar ist nur die
+    zum gezeigten Schritt, die Höhe bleibt beim Durchgehen gleich. */
+function beschreibungenHTML(){
+  return '<div class="pd-beschr-box" aria-live="polite">' + schrittTexte().map(function(s, k){
+    return '<div class="pd-beschr" data-schritt="' + k + '">' + s + '</div>';
+  }).join('') + '</div>';
+}
+/** Was in jedem Schritt gerechnet wird. */
+function schrittTexte(){
+  var n = A.n, b = termTeX(A.Q[0], A.d, true), letzter = A.schritte.length - 1, l = [];
+  var potenz = function(e){ return e === 0 ? '' : (e === 1 ? 'x' : 'x^{' + e + '}'); };
+  l.push(T('<b>Ausgangslage:</b> Links steht der Zähler' + (A.luecke ? ' (fehlende Potenzen mit 0 aufgefüllt)' : '') + ', geteilt wird durch \\(' + kl(A.Q) + '\\).',
+           '<b>Starting point:</b> The dividend is on the left' + (A.luecke ? ' (missing powers filled in with 0)' : '') + '; we divide by \\(' + kl(A.Q) + '\\).'));
+  A.schritte.forEach(function(st, i){
+    var a = termTeX(st.teil.werte[0], n - st.von, true), q = termTeX(st.term, st.pot, true);
+    l.push(T('<b>Teilen:</b> den ersten Term durch den ersten Term des Nenners, \\(' + a + ' : ' + b + ' = ' + q + '\\). '
+             + 'Das ist der ' + (i ? 'nächste' : 'erste') + ' Term des Ergebnisses.',
+             '<b>Divide:</b> the first term by the first term of the divisor, \\(' + a + ' : ' + b + ' = ' + q + '\\). '
+             + 'This is the ' + (i ? 'next' : 'first') + ' term of the result.'));
+    l.push(T('<b>Malnehmen:</b> \\(' + q + '\\) mal den ganzen Nenner, \\(' + q + ' \\cdot ' + kl(A.Q) + ' = ' + polyTeX(subPoly(st)) + '\\). Das kommt darunter.',
+             '<b>Multiply:</b> \\(' + q + '\\) times the whole divisor, \\(' + q + ' \\cdot ' + kl(A.Q) + ' = ' + polyTeX(subPoly(st)) + '\\). It goes underneath.'));
+    var ab = T('<b>Abziehen:</b> \\(', '<b>Subtract:</b> \\(') + kl(teilPoly(st)) + ' - ' + kl(subPoly(st)) + ' = ' + polyTeX(differenzPoly(st)) + '\\).';
+    if (st.runter.length){
+      var runter = st.runter.map(function(c, j){
+        var e = n - (st.bis + 1 + j);
+        return Math.abs(c) < EPS ? '+0' + potenz(e) : termTeX(c, e, false);
+      }).join('');
+      ab += (st.runter.length > 1)
+        ? T(' Dann die nächsten Terme \\(' + runter + '\\) herunterholen.', ' Then bring down the next terms \\(' + runter + '\\).')
+        : T(' Dann den nächsten Term \\(' + runter + '\\) herunterholen.', ' Then bring down the next term \\(' + runter + '\\).');
+    } else if (i === letzter) ab += T(' Es gibt nichts mehr herunterzuholen.', ' There is nothing left to bring down.');
+    l.push(ab);
+  });
+  l.push(A.mitRest
+    ? T('<b>Fertig:</b> \\(' + polyTeX(A.R) + '\\) hat einen kleineren Grad als der Nenner, das ist der Rest.',
+        '<b>Done:</b> \\(' + polyTeX(A.R) + '\\) has a lower degree than the divisor, so it is the remainder.')
+    : T('<b>Fertig:</b> Übrig bleibt 0, die Division geht ohne Rest auf.',
+        '<b>Done:</b> 0 is left, the division works out with no remainder.'));
+  return l;
+}
+/** Das Schema bis zum Schritt v zeigen; markieren: das Hinzugekommene hervorheben */
+function schrittZeigen(weg, v, markieren){
+  var N = schrittZahl();
+  weg.querySelectorAll('.pd-schema [data-schritt]').forEach(function(e){
+    var s = +e.getAttribute('data-schritt');
+    e.classList.toggle('pd-verdeckt', s > v);
+    e.classList.toggle('pd-neu', !!markieren && s === v);
+  });
+  weg.querySelectorAll('.pd-beschr').forEach(function(e){ e.classList.toggle('akt', +e.getAttribute('data-schritt') === v); });
+  var stand = weg.querySelector('.pd-stand');
+  if (stand) stand.textContent = (v <= 0) ? T('Ausgangslage', 'starting point') : (T('Schritt ', 'step ') + v + T(' von ', ' of ') + N);
+  var r = weg.querySelector('.pd-regler');
+  if (r && +r.value !== v) r.value = String(v);
+  var zb = weg.querySelector('.pd-zurueck'), vb = weg.querySelector('.pd-vor');
+  if (zb) zb.disabled = (v <= 0);
+  if (vb) vb.disabled = (v >= N);
+}
+function schrittReglerVerdrahten(weg){
+  var r = weg.querySelector('.pd-regler');
+  if (!r) return;
+  var N = schrittZahl();
+  var zu = function(v){ schrittZeigen(weg, Math.max(0, Math.min(N, v)), true); };
+  r.addEventListener('input', function(){ zu(+r.value); });
+  weg.querySelector('.pd-zurueck').addEventListener('click', function(){ zu(+r.value - 1); });
+  weg.querySelector('.pd-vor').addEventListener('click', function(){ zu(+r.value + 1); });
+  schrittZeigen(weg, N, false);          /* zu Beginn ist alles offen */
+}
+
+/** Das Teilpolynom eines Schritts (das, wovon abgezogen wird) als Feld. */
+function teilPoly(st){
+  var k = st.teil.werte.slice(), g = A.n - st.von;
+  while (k.length < g + 1) k.push(0);
+  return k;
+}
+/** Was in einem Schritt abgezogen wird, als Feld. */
+function subPoly(st){
+  var k = st.sub.slice(), g = A.n - st.von;
+  while (k.length < g + 1) k.push(0);
+  return k;
+}
+/** Was nach dem Abziehen (und Herunterholen) dasteht, als Feld. */
+function neuPoly(st){
+  if (st.neuVon > A.n) return [0];
+  var k = st.neu.slice(), g = A.n - st.neuVon;
+  while (k.length < g + 1) k.push(0);
+  return k;
+}
+/** Nur die Differenz, ohne heruntergeholte Terme. */
+function differenzPoly(st){
+  var k = st.differenz.slice(), g = A.n - st.von - 1;
+  while (k.length < g + 1) k.push(0);
+  return k;
+}
+
+function zeichne(){
+  if (!A) return;
+  document.getElementById('taskText').innerHTML = aufgabenText();
+  document.getElementById('task').innerHTML = '\\[' + aufgabeTeX() + '\\]';
+  /* zuerst die Aufgabe setzen, dann (unsichtbar) die Lösung */
+  mj(document.getElementById('taskBox'));
+  loesungZeichnen();
+  antwortZeichnen();
+  quizBauen();
+  var d = document.getElementById('dLoesung'); if (d) d.open = false;
+  var w = document.getElementById('dWeg');     if (w) w.open = false;
+  var q = document.getElementById('quizDetails'); if (q) q.open = false;
+}
+/* Formeln setzen - nacheinander, nie zwei Läufe zugleich. */
+var mjKette = null;
+function mj(node){
+  if (!node) return;
+  var nachmessen = function(){
+    if (window.scaleToFit) node.querySelectorAll('.scale-el').forEach(function(e){ scaleToFit(e); });
+  };
+  if (!(window.MathJax && MathJax.typesetPromise)){ nachmessen(); return null; }
+  mjKette = (mjKette || Promise.resolve()).then(function(){
+    var t = node.textContent || '';
+    if (t.indexOf('\\(') < 0 && t.indexOf('\\[') < 0) return 'schon';
+    return MathJax.typesetPromise([node]);
+  }).then(function(r){
+    /* Schon gesetzt (z. B. beim Aufklappen der Lösung): nicht neu messen -
+       scaleToFit stellt die Verkleinerung sonst für zwei Bilder zurück, und
+       die Formeln stünden kurz unverkleinert da. Eine geänderte Breite
+       rechnet der ResizeObserver von scale.js ohnehin nach. */
+    if (r === 'schon') return;
+    nachmessen();
+    if (window.abFormelnPassen) abFormelnPassen(node);
+  }).catch(function(){});
+  return mjKette;
+}
+
+/* ── 5. Eigene Lösung eingeben ──────────────────────────────────────────── */
+/* Der Tastaturfokus wandert nur dann ins nächste Feld, wenn man ohnehin
+   schon im Antwortbereich arbeitet - sonst spränge die Seite beim Umschalten
+   oben mitten im Lesen nach unten. */
+var IM_FELD = false;
+['pointerdown', 'keydown'].forEach(function(ereignis){
+  document.addEventListener(ereignis, function(ev){
+    var bereich = document.getElementById('antwortBereich');
+    IM_FELD = !!(bereich && ev.target && bereich.contains(ev.target));
+  }, true);
+});
+function zaehle(ok){
+  gesamt++; if (ok) richtig++;
+  var c = document.getElementById('counter');
+  if (c) c.textContent = T('Richtig: ', 'Correct: ') + richtig + ' / ' + gesamt;
+}
+/** Eingabebereich: Quotient und Rest eintippen, dann prüfen. */
+function antwortZeichnen(){
+  var host = document.getElementById('antwortBereich');
+  host.innerHTML = '';
+  host.className = 'pg-antwort';
+  var frage = document.createElement('div');
+  frage.className = 'pg-frage';
+  frage.textContent = T('Gib das Ergebnis der Division an.', 'State the result of the division.');
+  var felder = document.createElement('div');
+  felder.className = 'pd-felder';
+  var feld = function(id, label, platz){
+    var l = document.createElement('label');
+    l.className = 'pd-lab'; l.htmlFor = id; l.textContent = label;
+    var i = document.createElement('input');
+    i.type = 'text'; i.id = id; i.autocomplete = 'off'; i.placeholder = platz;
+    i.setAttribute('inputmode', 'text');
+    felder.appendChild(l); felder.appendChild(i);
+    return i;
+  };
+  var iS = feld('pdQuot', T('Quotient', 'Quotient'), T('z. B. x^2+2x-3', 'e.g. x^2+2x-3'));
+  var iR = feld('pdRest', T('Rest', 'Remainder'), T('0, wenn nichts bleibt', '0 if nothing is left'));
+  var knoepfe = document.createElement('div');
+  knoepfe.className = 'pd-knoepfe';
+  var pruef = document.createElement('button');
+  pruef.type = 'button'; pruef.className = 'pruef-knopf';
+  pruef.textContent = T('✓ Prüfen', '✓ Check');
+  knoepfe.appendChild(pruef);
+  var fb = document.createElement('div');
+  fb.className = 'pg-fb';
+  host.appendChild(frage); host.appendChild(felder); host.appendChild(knoepfe); host.appendChild(fb);
+  var fertig = false;
+  function melde(art, html){ fb.className = 'pg-fb ' + art; fb.innerHTML = html; mj(fb); }
+  function pruefe(){
+    if (fertig) return;
+    var tS = String(iS.value || '').trim(), tR = String(iR.value || '').trim();
+    if (!tS){ melde('warn', T('Trage den Quotienten ein.', 'Enter the quotient.')); return; }
+    var S = lesePoly(tS), R = tR ? lesePoly(tR) : [0];
+    if (!S || !R){
+      melde('err', T('Das konnte ich nicht lesen. Schreibe z.&nbsp;B. <code>x^2-3x+2</code> oder <code>1/2x+3</code>.',
+                     'I could not read that. Write e.g. <code>x^2-3x+2</code> or <code>1/2x+3</code>.'));
+      return;
+    }
+    var sOk = polyGleich(S, A.S), rOk = polyGleich(R, A.R);
+    iS.classList.toggle('ok', sOk); iS.classList.toggle('err', !sOk);
+    iR.classList.toggle('ok', rOk && sOk); iR.classList.toggle('err', !rOk);
+    if (sOk && rOk){
+      fertig = true;
+      zaehle(true);
+      melde('ok', T('✓ Richtig!', '✓ Correct!') + '<div class="pg-fb-sub">\\(' + aufgabeTeX() + ' = ' + ergebnisTeX() + '\\)</div>');
+      [iS, iR, pruef].forEach(function(e){ e.disabled = true; });
+      return;
+    }
+    zaehle(false);
+    var text;
+    if (sOk) text = A.mitRest
+      ? T('Der Quotient stimmt, der Rest noch nicht.', 'The quotient is right, the remainder is not yet.')
+      : T('Der Quotient stimmt. Hier bleibt aber kein Rest: trage 0 ein oder lass das Feld leer.',
+          'The quotient is right. But there is no remainder here: enter 0 or leave the field empty.');
+    else if (polyGrad(S) !== polyGrad(A.S))
+      text = T('Der Grad passt nicht: Der Quotient hat den Grad ' + polyGrad(A.S) + ' (Grad des Zählers minus Grad des Nenners).',
+               'The degree does not fit: the quotient has degree ' + polyGrad(A.S) + ' (degree of the dividend minus degree of the divisor).');
+    else text = T('Noch nicht ganz. Mache die Probe: Quotient mal Nenner plus Rest muss das Zählerpolynom ergeben.',
+                  'Not quite yet. Check it: quotient times divisor plus remainder must give the dividend.');
+    melde('err', text);
+  }
+  pruef.addEventListener('click', pruefe);
+  [iS, iR].forEach(function(e){
+    e.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); pruefe(); } });
+  });
+  if (IM_FELD) { try { iS.focus(); } catch (e) {} }
+}
+
+/* ── 6. Quiz ────────────────────────────────────────────────────────────── */
+/** Eingabe-Schritt für ein Polynom (oder einen einzelnen Term). */
+function polySchritt(titel, frage, soll, opt){
+  opt = opt || {};
+  return {
+    titel: titel, art: 'eingabe', frage: frage, vorFeld: opt.vorFeld,
+    platzhalter: opt.platzhalter || T('z. B. x^2-3x', 'e.g. x^2-3x'), tastatur: 'text',
+    kurz: opt.kurz, hilfe: opt.hilfe || [],
+    /* So würde man die Antwort tippen - gebraucht vom Prüflauf. */
+    muster: polyText(soll),
+    pruefe: function(txt){
+      var k = lesePoly(txt);
+      if (!k) return T('Das konnte ich nicht lesen. Schreibe z.&nbsp;B. <code>2x^2-3x</code>.',
+                       'I could not read that. Write e.g. <code>2x^2-3x</code>.');
+      if (polyGleich(k, soll)) return true;
+      if (opt.auchGut && opt.auchGut.some(function(g){ return polyGleich(k, g); })) return true;
+      if (polyGleich(k.map(function(c){ return -c; }), soll)) return T('Fast, achte auf die Vorzeichen.', 'Almost, mind the signs.');
+      if (opt.fehler) { var f = opt.fehler(k); if (f) return f; }
+      return false;
+    }
+  };
+}
+function quizBauen(){
+  var host = document.getElementById('quizArea');
+  if (!host || !window.pgQuiz || !A) return;
+  var schritte = [];
+  if (A.luecke){
+    schritte.push({ titel: T('Lücken füllen', 'Fill the gaps'), art: 'info',
+      frage: T('Im Zähler fehlen Potenzen. Schreibe sie mit 0 dazu, damit beim Rechnen alles untereinander steht:',
+               'Some powers are missing in the dividend. Write them with a 0 so that everything lines up:')
+           + ' \\(' + polyTeX(A.P, true) + '\\)',
+      kurz: '\\(' + polyTeX(A.P, true) + '\\)' });
+  }
+  var qLead = termTeX(A.Q[0], A.d, true);
+  A.schritte.forEach(function(st, i){
+    var nr = (A.schritte.length > 1) ? ' (' + (i + 1) + '/' + A.schritte.length + ')' : '';
+    var teilT = polyTeX(teilPoly(st), A.luecke), leadT = termTeX(st.teil.werte[0], A.n - st.von, true);
+    var termT = termTeX(st.term, st.pot, true);
+    var termK = [st.term]; for (var e = 0; e < st.pot; e++) termK.push(0);
+    /* a) erster Term geteilt */
+    schritte.push(polySchritt(T('Teilen', 'Divide') + nr,
+      T('Teile den ersten Term \\(' + leadT + '\\) durch den ersten Term des Nenners \\(' + qLead + '\\).',
+        'Divide the first term \\(' + leadT + '\\) by the first term of the divisor \\(' + qLead + '\\).'),
+      termK, { kurz: '\\(' + teilTeX(st) + '\\)', platzhalter: T('z. B. 3x^2', 'e.g. 3x^2'),
+               hilfe: [T('Zahlen teilen, Exponenten abziehen: \\(6x^{3} : 2x = 3x^{2}\\).',
+                         'Divide the numbers, subtract the exponents: \\(6x^{3} : 2x = 3x^{2}\\).')] }));
+    /* b) zurückmultiplizieren */
+    schritte.push(polySchritt(T('Zurückmultiplizieren', 'Multiply back') + nr,
+      T('Multipliziere \\(' + termT + '\\) mit dem ganzen Nenner \\(' + kl(A.Q) + '\\).',
+        'Multiply \\(' + termT + '\\) by the whole divisor \\(' + kl(A.Q) + '\\).'),
+      subPoly(st), { kurz: '\\(' + termT + ' \\cdot ' + kl(A.Q) + ' = ' + polyTeX(subPoly(st)) + '\\)',
+                     hilfe: [T('Jeden Term des Nenners mit \\(' + termT + '\\) malnehmen.',
+                               'Multiply every term of the divisor by \\(' + termT + '\\).')] }));
+    /* c) abziehen und herunterholen */
+    var letzter = (i === A.schritte.length - 1);
+    schritte.push(polySchritt(T('Abziehen', 'Subtract') + nr,
+      T('Ziehe ab: \\(' + kl(teilPoly(st)) + ' - ' + kl(subPoly(st)) + '\\)', 'Subtract: \\(' + kl(teilPoly(st)) + ' - ' + kl(subPoly(st)) + '\\)')
+        + (st.runter.length ? T(' und hole \\(' + runterTeX(st) + '\\) herunter.', ' and bring down \\(' + runterTeX(st) + '\\).')
+                            : (letzter ? T(' Was bleibt als Rest?', ' What is left as the remainder?') : '.')),
+      neuPoly(st), { platzhalter: letzter ? T('Rest, z. B. 0', 'remainder, e.g. 0') : T('z. B. 2x^2-5x', 'e.g. 2x^2-5x'),
+                     kurz: '\\(' + (letzter && A.mitRest ? T('\\text{Rest } ', '\\text{remainder } ') : '') + polyTeX(neuPoly(st), true) + '\\)',
+                     fehler: function(k){
+                       if (st.runter.length && polyGleich(k, differenzPoly(st)))
+                         return T('Richtig abgezogen, hole jetzt noch \\(' + runterTeX(st) + '\\) herunter.',
+                                  'Correctly subtracted, now bring down \\(' + runterTeX(st) + '\\) as well.');
+                       return null;
+                     },
+                     hilfe: [T('Beim Abziehen einer Klammer drehen sich alle Vorzeichen darin um.',
+                               'When subtracting a bracket, all signs inside it change.')] }));
+  });
+  /* zum Schluss das Ergebnis */
+  schritte.push(polySchritt(T('Ergebnis', 'Result'),
+    T('Setze die Terme aus dem Teilen zusammen: Wie lautet der Quotient?', 'Put together the terms from dividing: what is the quotient?'),
+    A.S, { kurz: '\\(' + aufgabeTeX() + ' = ' + ergebnisTeX() + '\\)', platzhalter: T('z. B. x^2+2x-3', 'e.g. x^2+2x-3'),
+           hilfe: [T('Der Quotient besteht aus allen Ergebnissen der Teilen-Schritte.', 'The quotient consists of all the results of the divide steps.')] }));
+  QUIZ_SCHRITTE = schritte;
+  pgQuiz(host, schritte, { gleichung: aufgabeTeX() });
+}
+var QUIZ_SCHRITTE = [];
+/** Was in einem Schritt heruntergeholt wird, als Feld und als TeX. */
+function runterPoly(st){
+  var k = st.runter.slice(), g = A.n - st.bis - 1;
+  while (k.length < g + 1) k.push(0);
+  return k;
+}
+function runterTeX(st){
+  var n = A.n, t = '';
+  st.runter.forEach(function(c, j){
+    var col = st.bis + 1 + j, e = n - col;
+    t += (Math.abs(c) < EPS) ? ('+0' + (e === 0 ? '' : (e === 1 ? 'x' : 'x^{' + e + '}'))) : termTeX(c, e, false);
+  });
+  return t;
+}
+
+/* ── 7. Eigene Aufgabe und Links ────────────────────────────────────────── */
+/** „(x^3-8):(x-2)" in Zähler und Nenner zerlegen. Getrennt wird am Doppel-
+    punkt (oder Schrägstrich) außerhalb von Klammern. */
+function leseDivision(text){
+  var t = String(text || '').replace(/÷/g, ':').trim();
+  var tiefe = 0, pos = -1;
+  for (var i = 0; i < t.length; i++){
+    var ch = t[i];
+    if (ch === '(') tiefe++;
+    else if (ch === ')') tiefe--;
+    else if ((ch === ':' || ch === '/') && tiefe === 0){ pos = i; if (ch === ':') break; }
+  }
+  if (pos < 0) return null;
+  var P = lesePoly(t.slice(0, pos)), Q = lesePoly(t.slice(pos + 1));
+  if (!P || !Q) return null;
+  return { P: polyKurz(P), Q: polyKurz(Q) };
+}
+function eigeneUebernehmen(){
+  var feld = document.getElementById('eigeneEingabe');
+  var meld = document.getElementById('eigeneMeldung');
+  var g = leseDivision(feld.value);
+  if (!g){
+    meld.className = 'meld err';
+    meld.textContent = T('Das konnte ich nicht lesen. Beispiel: (x^3-2x^2-5x+6):(x-1)',
+                         'I could not read that. Example: (x^3-2x^2-5x+6):(x-1)');
+    return false;
+  }
+  var gP = g.P.length - 1, gQ = g.Q.length - 1;
+  if (gQ < 1 || polyNull(g.Q)){
+    meld.className = 'meld err';
+    meld.textContent = T('Der Nenner muss ein Polynom mit x sein, mindestens vom Grad 1.',
+                         'The divisor must be a polynomial in x, at least of degree 1.');
+    return false;
+  }
+  if (gP < gQ || gP > 8){
+    meld.className = 'meld err';
+    meld.textContent = (gP > 8)
+      ? T('Diese Seite rechnet mit Zählern bis zum Grad 8.', 'This page works with dividends up to degree 8.')
+      : T('Der Grad des Zählers muss mindestens so groß sein wie der des Nenners.',
+          'The degree of the dividend must be at least that of the divisor.');
+    return false;
+  }
+  A = aufgabeAus(g.P, g.Q);
+  A.art = 'eigen';
+  meld.className = 'meld ok';
+  meld.textContent = T('Übernommen.', 'Taken over.');
+  zeichne();
+  return true;
+}
+/** Eine Division, die eine andere Seite übergeben hat (?gl=…), übernehmen. */
+function gleichungAusURL(){
+  var g = new URLSearchParams(location.search).get('gl');
+  if (!g) return false;
+  var feld = document.getElementById('eigeneEingabe');
+  if (!feld) return false;
+  feld.value = g;
+  return eigeneUebernehmen();
+}
+/** Eine geteilte Aufgabe wiederherstellen (t=Zähler_Nenner, Koeffizienten
+    mit Komma getrennt). */
+function aufgabeAusURL(){
+  var v = new URLSearchParams(location.search).get('t');
+  if (!v) return false;
+  var q = v.split('_');
+  if (q.length < 2) return false;
+  var P = q[0].split(',').map(Number), Q = q[1].split(',').map(Number);
+  if (!P.length || !Q.length || P.concat(Q).some(function(z){ return !isFinite(z); })) return false;
+  if (polyGrad(Q) < 1 || polyGrad(P) < polyGrad(Q)) return false;
+  A = aufgabeAus(P, Q);
+  A.art = 'geteilt';
+  zeichne();
+  return true;
+}
+
+/* ── 8. Verdrahtung ─────────────────────────────────────────────────────── */
+var GRUPPEN = [['segZaehler', GRADE, 'grad3'], ['segNenner', NENNER, 'nenX0'], ['segRest', RESTE, 'restOhne']];
+function kachelnMalen(){
+  GRUPPEN.forEach(function(g){
+    var host = document.getElementById(g[0]);
+    if (host && window.abKachelnMalen) abKachelnMalen(host);
+  });
+}
+/* Notbehelf, falls polynome.js fehlt: Aufgabe, Lösung und Lösungsweg bleiben
+   lesbar - nur das Quiz braucht die gemeinsame Datei. */
+function notbehelf(){
+  if (typeof window.pgZahl === 'function') return;
+  window.pgBruch = function(x){
+    for (var d = 1; d <= 10000; d++){ var n = x * d; if (Math.abs(n - Math.round(n)) < 1e-9 * Math.max(1, Math.abs(n))) return { n: Math.round(n), d: d }; }
+    return null;
+  };
+  window.pgZahl = function(x){
+    if (Math.abs(x - Math.round(x)) < 1e-9) return String(Math.round(x));
+    var b = pgBruch(x);
+    return b ? ((b.n < 0 ? '-' : '') + '\\frac{' + Math.abs(b.n) + '}{' + b.d + '}')
+             : String(Math.round(x * 1e6) / 1e6).replace('.', '{,}');
+  };
+}
+
+window.addEventListener('load', function(){
+  notbehelf();
+  einstellungenSetzen(urlLesen());
+  /* Was der Link anders einstellt als die Stufe, war von Hand gewählt. */
+  (function(){
+    var s0 = urlLesen();
+    if (window.abVonHandAusLink) abVonHandAusLink(s0, STUFEN[s0.diff], function(k){ VON_HAND[k] = true; });
+    if (window.abReglerAusURL) abReglerAusURL(function(id){ VON_HAND['w' + id] = true; });
+  })();
+  if (window.abSeedAusURL) abSeedAusURL();
+
+  /* Nenner und Rest als Ovale über der Aufgabe */
+  GRUPPEN.forEach(function(g){
+    var host = document.getElementById(g[0]);
+    if (host && window.abPillen) abPillen(host, g[1].map(function(id){ return { haupt: id }; }), function(){
+      mindestens(g[1], g[2]);
+      obenAbgleichen(); kachelnMalen(); neueAufgabe();
+    });
+  });
+  kachelnMalen();
+  /* Einstellungen → Ovale oben */
+  NENNER.concat(RESTE, GRADE, ['leitkoeff']).forEach(function(id){
+    var e = document.getElementById(id);
+    if (e) e.addEventListener('change', function(){
+      mindestens(NENNER, 'nenX0'); mindestens(RESTE, 'restOhne'); mindestens(GRADE, 'grad3');
+      obenAbgleichen(); kachelnMalen(); neueAufgabe();
+    });
+  });
+  document.querySelectorAll('#luecken, #bruch').forEach(function(e){
+    e.addEventListener('change', function(){ obenAbgleichen(); neueAufgabe(); });
+  });
+  document.querySelectorAll('.slider-row input[type="range"]').forEach(function(e){
+    e.addEventListener('change', function(){ neueAufgabe(); });
+  });
+  /* Darstellung: nur die Anzeige ändert sich, nicht die Aufgabe. */
+  document.querySelectorAll('input[name="restForm"], #probe').forEach(function(e){
+    e.addEventListener('change', function(){
+      try { history.replaceState({}, '', urlSchreiben(false)); } catch (x) {}
+      if (A){ loesungZeichnen(); mj(document.getElementById('dLoesung')); quizBauen(); }
+    });
+  });
+  var diffReset = document.getElementById('diffReset');
+  if (diffReset) diffReset.addEventListener('click', function(){
+    VON_HAND = {};
+    if (window.abVonHandLoeschen) abVonHandLoeschen();
+    var st = radioWert('diff');
+    if (st && st !== 'indiv') stufeAnwenden(st);
+    obenAbgleichen();
+    neueAufgabe();
+  });
+  document.querySelectorAll('input[name="diff"]').forEach(function(e){
+    e.addEventListener('change', function(){
+      if (e.value !== 'indiv') stufeAnwenden(e.value);
+      neueAufgabe();
+      if (e.value === 'indiv' && window.abEinstellungenOeffnen) abEinstellungenOeffnen('#dSettings');
+    });
+  });
+  document.getElementById('genBtn').addEventListener('click', function(){ neueAufgabe(); });
+  document.getElementById('btnShare').addEventListener('click', function(){ linkKopieren(urlSchreiben(false), this); });
+  document.getElementById('btnTeilen').addEventListener('click', function(){ linkKopieren(urlSchreiben(true), this); });
+  document.getElementById('btnReset').addEventListener('click', function(){
+    VON_HAND = {};
+    if (window.abVonHandLoeschen) abVonHandLoeschen();
+    var s = {}; Object.keys(STD).forEach(function(k){ s[k] = STD[k]; });
+    einstellungenSetzen(s); neueAufgabe();
+  });
+  /* „Eigene Aufgabe": der Knopf neben „Neue Aufgabe generieren" klappt das
+     Feld auf und wieder zu. */
+  var mKnopf = document.getElementById('manualBtn');
+  var mFeld  = document.getElementById('manualPanel');
+  function manualAuf(zeigen){
+    if (!mFeld) return;
+    mFeld.hidden = !zeigen;
+    if (mKnopf) mKnopf.classList.toggle('on', !!zeigen);
+    if (zeigen){
+      var e = document.getElementById('eigeneEingabe');
+      if (e) { try { e.focus(); } catch (x) {} }
+    }
+  }
+  if (mKnopf) mKnopf.addEventListener('click', function(){ manualAuf(mFeld.hidden); });
+  var mAb = document.getElementById('eigeneAbbruch');
+  if (mAb) mAb.addEventListener('click', function(){ manualAuf(false); });
+  document.getElementById('eigeneBtn').addEventListener('click', eigeneUebernehmen);
+  document.getElementById('eigeneEingabe').addEventListener('keydown', function(ev){
+    if (ev.key === 'Enter') eigeneUebernehmen();
+  });
+  document.getElementById('btnPunkteReset').addEventListener('click', function(){
+    richtig = 0; gesamt = 0;
+    document.getElementById('counter').textContent = T('Richtig: ', 'Correct: ') + '0 / 0';
+  });
+  document.getElementById('dWeg').addEventListener('toggle', function(){
+    if (this.open) mj(document.getElementById('weg'));
+  });
+  document.getElementById('dLoesung').addEventListener('toggle', function(){
+    if (this.open) mj(document.getElementById('dLoesung'));
+  });
+
+  if (!gleichungAusURL() && !aufgabeAusURL()) neueAufgabe();
+});
+
+/* Sprach- und Themewechsel: dieselbe Aufgabe neu beschriften. */
+function neuZeichnen(){ if (A) zeichne(); kachelnMalen(); }
+window.addEventListener('tl-sprache', neuZeichnen);
+window.addEventListener('tl-theme', function(){ if (A) loesungZeichnen(); });
+
+/* Beim Klick auf „Fehler melden": die aktuelle Aufgabe */
+window.fehlerKontext = function(){
+  var el = document.getElementById('task');
+  return el ? ((typeof tlFormelText === 'function') ? tlFormelText(el) : el.innerText) : '';
+};
+</script>
+</body>
+</html>

@@ -159,6 +159,11 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 /* Der zweite Knopf steht unter der Aufgabe - rechtsbündig, damit er nicht mit
    dem oberen in einer Flucht steht und als Dublette wirkt. */
 #genRow2{ margin:8px 0 10px; display:flex; justify-content:flex-end; }
+/* „Neue Aufgabe" ganz unten im Lösungsweg bzw. in einer langen Lösung - rechtsbündig */
+.gen-unten{ display:flex; justify-content:flex-end; margin:12px 0 2px; }
+.gen-unten[hidden]{ display:none; }
+.gen-unten button{ font-size:1em; padding:10px 20px; margin:0; font-family:inherit; line-height:1.4; }
+@media (max-width:600px){ .gen-unten button{ padding:9px 13px; font-size:.94em; } }
 /* „Neue Aufgabe generieren" sieht überall gleich aus. */
 #genBtn, #genBtn2{ font-size:1em; padding:10px 20px; }
 #genBtn{ display:inline-block; width:auto; }
@@ -623,7 +628,7 @@ html.dark .lst-keine.on{ background:#4a9a4a; border-color:#4a9a4a; color:#fff; }
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
 <div id="taskNach"></div>
 
-<div id="genRow2"><button id="genBtn2" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<!-- Der zweite „Neue Aufgabe"-Knopf steht ganz unten im Lösungsweg (bzw. in einer langen Lösung), siehe genUnten(). -->
 
 <footer class="site-footer">
   <div class="footer-content">
@@ -2791,6 +2796,14 @@ function render(z){
 /** gewählter Lösungsweg, Umschalter darin und eigene Werte – gilt für die aktuelle Aufgabe */
 let WEGWAHL = { v: 0, klick: false, sub: {}, live: {} };
 function wegwahlNeu(){ WEGWAHL = { v: 0, klick: false, sub: {}, live: {} }; }
+/** „Neue Aufgabe" ganz unten im Lösungsbereich - rechtsbündig */
+function genUnten(){
+  const r = el('div', { class: 'gen-unten' });
+  const b = el('button', { type: 'button', class: 'gen-btn-unten' }, '&#x27F3;&nbsp;' + esc(T('Neue Aufgabe generieren', 'Generate a new task')));
+  b.addEventListener('click', () => nextTask());
+  r.appendChild(b);
+  return r;
+}
 function solutionArea(z){
   const d = el('details', { class: 'loesung' });
   /* Der Knopf sagt, was ein Druck bewirkt - wie auf den Gleichungsseiten. */
@@ -2836,6 +2849,7 @@ function solutionArea(z){
     mj(sw);
   }
   w.appendChild(box);
+  w.appendChild(genUnten());
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
      zeigt die Zeichenseite genau diesen Weg. */
@@ -2871,6 +2885,18 @@ function solutionArea(z){
     if (S.lockOnSolve && S.answer){ LOCKED = true; lockQuiz(); }
   });
   w.addEventListener('toggle', () => { if (w.open && d.open) paintWeg(box, TASK.variants[varIdx]); });
+  /* Ist der Lösungsweg zu, die Lösung selbst aber schon lang, steht der
+     Knopf am Ende der Lösung. */
+  const untenL = genUnten();
+  untenL.hidden = true;
+  d.appendChild(untenL);
+  const untenPruefen = () => {
+    if (!d.open || w.open){ untenL.hidden = true; return; }
+    const h = d.getBoundingClientRect().height - (untenL.hidden ? 0 : untenL.offsetHeight);
+    untenL.hidden = h < Math.max(420, window.innerHeight * 0.6);
+  };
+  d.addEventListener('toggle', () => { untenPruefen(); setTimeout(untenPruefen, 450); });
+  w.addEventListener('toggle', untenPruefen);
   if (z && z.open) d.open = true;            /* das toggle-Ereignis baut den Inhalt auf */
   return d;
 }
@@ -4480,7 +4506,15 @@ function randPoly(grad, opt){
 function randStelle(opt){ return randStellen(1, opt)[0]; }
 
 /* ---------- Kacheln aufbauen (auf jeder Seite gleich) ---------- */
-function resetControls(){ buildTiles($('#tiles'), TYPES, S, () => { typenVonHand = true; refreshTiles(); }); }
+function resetControls(){ buildTiles($('#tiles'), TYPES, S, kachelGeaendert); }
+/* Eine Kachel umgeschaltet: die laufende Aufgabe bleibt stehen. Stand dort
+   aber nur der Hinweis, dass nichts ausgewählt ist, und ist jetzt wieder
+   etwas an, kommt gleich eine Aufgabe - sonst widerspräche der Hinweis der
+   Auswahl. */
+function kachelGeaendert(){
+  typenVonHand = true; refreshTiles();
+  if (!TASK && !TASKFEHLER && S.mode !== 'manuell' && TYPES.some(d => !!S.on[d.id])) nextTask();
+}
 function refreshTiles(){
   paintTiles($('#tiles'), TYPES, S);
   typKopfMalen();

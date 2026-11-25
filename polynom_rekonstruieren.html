@@ -1235,6 +1235,18 @@ function updateURL(){
 // ============================================================
 var currentTask=null,quizState=null,currentPres=null;
 
+/* Statt einer Aufgabe ein Hinweis - beim Sprachwechsel in der neuen Sprache.
+   'keinTyp': oben ist gar kein Aufgabentyp angekreuzt; 'unmoeglich': mit den
+   Einstellungen lässt sich keine Aufgabe bauen. */
+var HINWEIS = null;
+function hinweisZeigen(){
+  document.getElementById('textDetails').innerHTML='<p class="task-hinweis">'
+    +(HINWEIS==='keinTyp'
+      ? T('Es ist kein Aufgabentyp ausgewählt, wähle oben mindestens einen aus.',
+          'No type of task is selected, choose at least one above.')
+      : T('Mit diesen Einstellungen lässt sich keine Aufgabe bauen, bitte weitere Aufgabentypen zulassen oder den Grad ändern.',
+          'No task can be built with these settings, please allow more task types or change the degree.'))+'</p>';
+}
 function newTask(startwert){
   setzeStartwert(startwert == null ? neuerStartwert() : startwert);
   var s=getSettings();
@@ -1242,8 +1254,10 @@ function newTask(startwert){
   var pres=s.presMode==='rand'?(zufall()<.5?'text':'skiz'):s.presMode;
   s._pres=pres;
 
+  /* Kein Aufgabentyp angekreuzt: gar nicht erst würfeln. */
+  var keinTyp=!TYPEN.filter(haken).length;
   var task=null;
-  for(var t=0;t<900&&!task;t++) task=tryBuildTask(s);
+  if(!keinTyp) for(var t=0;t<900&&!task;t++) task=tryBuildTask(s);
   document.getElementById('taskArea').style.display='';
   document.getElementById('quizDetails').open=false;
   document.getElementById('quizArea').innerHTML='';
@@ -1254,15 +1268,15 @@ function newTask(startwert){
     currentTask=null;
     kachelAktuellSetzen(null);
     document.getElementById('sketchDetails').innerHTML='';
-    document.getElementById('textDetails').innerHTML='<p class="task-hinweis">'
-      +T('Mit diesen Einstellungen lässt sich keine Aufgabe bauen – bitte weitere Aufgabentypen zulassen oder den Grad ändern.',
-         'No task can be built with these settings – please allow more task types or change the degree.')+'</p>';
+    HINWEIS=keinTyp?'keinTyp':'unmoeglich';
+    hinweisZeigen();
     document.getElementById('solutionContent').innerHTML='';
     document.getElementById('solutionPathContent').innerHTML='';
     urlMerken();
     return;
   }
   currentTask=task;
+  HINWEIS=null;
   kachelAktuellSetzen(task);
   currentPres=pres;
   renderPresentation(task,pres);
@@ -1706,7 +1720,7 @@ function checkAnsatzText(){
     setTimeout(advanceFromAnsatz,500);
   } else {
     inp.classList.add('err');inp.classList.remove('ok');
-    setFb(T('Nicht korrekt – z.\u202fB. für Grad 3: <code>f(x)=ax³+bx²+cx+d</code>', 'Not correct – e.\u202fg. for degree 3: <code>f(x)=ax³+bx²+cx+d</code>'),'err');
+    setFb(T('Nicht korrekt, z.\u202fB. für Grad 3: <code>f(x)=ax³+bx²+cx+d</code>', 'Not correct, e.\u202fg. for degree 3: <code>f(x)=ax³+bx²+cx+d</code>'),'err');
   }
 }
 function ansatzHint(){quizState.ansatzStage='mc';renderQS();}
@@ -1999,7 +2013,7 @@ function renderCondWriteSimpl(eq,hl,deg){
 
   var kmHint=km.size>0?' <span style="font-size:.83em;color:#666;">(bekannte Variablen bereits eingesetzt)</span>':'';
   var html='<div class="qz-sub">&#10003;\u00a0<b>\\('+fn+'('+numTex(eq.x0)+')='+numTex(eq.y0)+'\\)</b>'
-    +T(' \u2013 Schreibe die vereinfachte Gleichung:', ' \u2013 write the simplified equation:')+kmHint+'</div>'
+    +T(', Schreibe die vereinfachte Gleichung:', ', write the simplified equation:')+kmHint+'</div>'
     +'<div class="qz-sub" style="font-size:.84em;color:#888;">z.\u202fB. <code>8a+4b+2c=6</code></div>'
     +'<div class="qz-inp-row">'
     +'<input class="qz-inp" id="qz_inp2" type="text" autofocus placeholder="...=..."'
@@ -2100,7 +2114,7 @@ function checkWriteEq(){
   re.forEach(function(eq,i){
     if(matchIdx<0&&eq.derOrder===parsed.derOrder&&Math.abs(eq.x0-parsed.x0)<1e-9&&Math.abs(eq.y0-parsed.y0)<1e-9) matchIdx=i;
   });
-  if(matchIdx<0){setFb(T('Nicht korrekt – überprüfe Funktion, Stelle und Wert.', 'Not correct – check the function, the position and the value.'),'err');inp.classList.add('err');return;}
+  if(matchIdx<0){setFb(T('Nicht korrekt, überprüfe Funktion, Stelle und Wert.', 'Not correct, check the function, the position and the value.'),'err');inp.classList.add('err');return;}
   inp.classList.add('ok');inp.classList.remove('err');setFb('&#10003; Richtig!','ok');
   quizState.eqIdx=matchIdx;quizState.confirmedEq=re[matchIdx];
   quizState.condStage='write_simplified';quizState.helpLevel=0;
@@ -2472,7 +2486,7 @@ function renderQLGS(qa){
   var nE=lgsEqs.length+symGs.reduce(function(s,c){return s+c.eqCount;},0);
   if(nE>0){
     var unkns=[];for(var i=0;i<=deg;i++)if(!km.has(i))unkns.push('\\('+CL[i]+'\\)');
-    html+='<div class="qz-sub">Verbleibendes LGS ('+nE+' '+(nE===1?T('Gleichung', 'equation'):T('Gleichungen', 'equations'))+')'+(unkns.length?' – Gesucht: '+unkns.join(', '):'')+':</div>';
+    html+='<div class="qz-sub">Verbleibendes LGS ('+nE+' '+(nE===1?T('Gleichung', 'equation'):T('Gleichungen', 'equations'))+')'+(unkns.length?', Gesucht: '+unkns.join(', '):'')+':</div>';
     html+='<div class="qz-lgs-box">$$'+lgsArrayTex(deg,lgsEqs,symGs,km)+'$$</div>';
     html+=T('<div class="qz-sub">Löse das LGS. Überprüfe dein Ergebnis unter <em>Lösung</em>.</div>', '<div class="qz-sub">Solve the system. Check your result under <em>Answer</em>.</div>');
   } else {
@@ -2519,7 +2533,7 @@ function checkFinalFunc(){
   } else {
     inp.classList.add('err');inp.classList.remove('ok');
     var fb=document.getElementById('qz_ffb');
-    if(fb){fb.className='qz-fb err';fb.innerHTML=T('Nicht korrekt – überprüfe Vorzeichen und Koeffizienten.', 'Not correct – check the signs and the coefficients.');}
+    if(fb){fb.className='qz-fb err';fb.innerHTML=T('Nicht korrekt, überprüfe Vorzeichen und Koeffizienten.', 'Not correct, check the signs and the coefficients.');}
   }
 }
 
@@ -2822,7 +2836,7 @@ document.getElementById('btnReset').addEventListener('click', function(){
 // SPRACHE / THEME WECHSELN - die laufende Aufgabe bleibt erhalten
 // ============================================================
 function neuZeichnen(){
-  if(!currentTask) return;
+  if(!currentTask){ if(HINWEIS) hinweisZeigen(); return; }
   try{
     renderPresentation(currentTask, currentPres || 'text');
     renderSolution(currentTask);

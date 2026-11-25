@@ -241,20 +241,39 @@ function openSteps(){
 
 
 // ---------------- Task ----------------
+/* Ist nichts angekreuzt, gibt es keine Aufgabe, sondern diesen Hinweis.
+   data-de/data-en: nach einem Sprachwechsel steht er in der neuen Sprache. */
+function keinHinweis(de, en){
+  return '<p class="task-hinweis" data-de="' + de + '" data-en="' + en + '">'
+    + ((typeof tlText === 'function') ? tlText(de, en) : de) + '</p>';
+}
 function newTask(){
 document.querySelector("details[open]")?.removeAttribute("open");
 
  let innerTypes=[...document.querySelectorAll(".inner:checked")].map(x=>x.value);
  let outerTypes=[...document.querySelectorAll(".outer:checked")].map(x=>x.value);
 
- if(innerTypes.length==0||outerTypes.length==0) return;
+ if(innerTypes.length==0||outerTypes.length==0){
+   document.getElementById("task").innerHTML = outerTypes.length==0
+     ? keinHinweis('Es ist keine äußere Funktion ausgewählt, wähle in den Einstellungen mindestens eine aus.',
+                   'No outer function is selected, choose at least one in the settings.')
+     : keinHinweis('Es ist keine innere Funktion ausgewählt, wähle in den Einstellungen mindestens eine aus.',
+                   'No inner function is selected, choose at least one in the settings.');
+   document.getElementById("solution").innerHTML='';
+   currentExpr = '';
+   return;
+ }
 
 let outer, inner;
 
+/* Nicht endlos würfeln: passt nach vielen Versuchen nichts zusammen (etwa
+   nur „schwere" Funktionen aus einem Link), wird die innere linear. */
+let versuche = 0;
 do{
    outer = pick(outerTypes);
    inner = pick(innerTypes);
-}while(isForbidden(outer, inner));
+}while(isForbidden(outer, inner) && ++versuche < 200);
+if(isForbidden(outer, inner)) inner = 'linear';
 
 let I = innerFunc(inner);
 let O = outerFunc(outer, I.f, I.d);

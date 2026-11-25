@@ -756,8 +756,8 @@ function zahlKacheln(){
       k.titel = 'Eigene Potenzen:';
       k.titelEn = 'Your own powers:';
       if (!subs.length){
-        k.hinweis = 'noch keine \u2013 hier anlegen';
-        k.hinweisEn = 'none yet \u2013 add one here';
+        k.hinweis = 'noch keine, hier anlegen';
+        k.hinweisEn = 'none yet, add one here';
       }
     }
     return k;
@@ -1451,12 +1451,18 @@ function naechsteAufgabe() {
   generateTask();
 }
 
+/* Oben ist keine Zahlengruppe angekreuzt: dann gibt es keine Aufgabe, nur
+   diesen Hinweis (auch nach einem Sprachwechsel). */
+function keineZahlenText(){
+  return T('Es sind keine Potenzen ausgewählt, wähle oben mindestens eine aus.',
+           'No powers are selected, choose at least one above.');
+}
 function generateTask() {
   document.getElementById('nextTaskBtn').style.display = 'none';
   if (taskPool.length === 0) {
     const anyChecked = document.querySelectorAll('input[name=task]:checked').length > 0;
     if (!anyChecked) {
-      document.getElementById('taskLabel').textContent = T('Bitte Zahlen im Settings-Bereich auswählen.', 'Please select numbers in the settings area.');
+      document.getElementById('taskLabel').textContent = keineZahlenText();
       document.getElementById('taskText').innerHTML = '';
       return;
     }
@@ -1729,7 +1735,7 @@ function computeAnswerHint(task, given) {
     let displayedVal = null;
     try { displayedVal = computeExpectedRational(displayedTask); } catch(e) {}
     if (displayedVal && rationalsEqual(given, displayedVal))
-      return T('Hier ist eine Wurzel gefragt – du sollst die Wurzel ziehen, nicht die angezeigte Zahl abschreiben!', "This asks for a root – take the root, don't just copy the number shown!");
+      return T('Hier ist eine Wurzel gefragt, du sollst die Wurzel ziehen, nicht die angezeigte Zahl abschreiben!', "This asks for a root, take the root, don't just copy the number shown!");
     if (displayedVal && displayedVal.den === 1n) {
       const sq = { num: displayedVal.num * displayedVal.num, den: 1n };
       if (rationalsEqual(given, sq))
@@ -1789,7 +1795,7 @@ function computeAnswerHint(task, given) {
     return T(`Das Minus wird mitpotenziert, und hier ist der Exponent ungerade.<br>Minus mal Minus mal Minus = ...`, `The minus sign is raised to the power too, and here the exponent is odd.<br>Minus times minus times minus = ...`);
 
   if (type === 'negNoParens' && rationalsEqual(given, absR(expected)))
-    return T(`Hier steht kein Minus in der Klammer – die Potenz selbst ist negativ.`, `There is no minus inside the brackets here – the power itself is negative.`);
+    return T(`Hier steht kein Minus in der Klammer, die Potenz selbst ist negativ.`, `There is no minus inside the brackets here; the power itself is negative.`);
 
   if (type === 'fracNegBase' && exp % 2 === 0 && rationalsEqual(given, negR(expected)))
     return T(`Das Minus wird mitpotenziert, und hier ist der Exponent eine gerade Zahl.<br>Minus mal Minus = ...`, `The minus sign is raised to the power too, and here the exponent is even.<br>Minus times minus = ...`);
@@ -1844,7 +1850,7 @@ function computeAnswerHint(task, given) {
         const effAlt = m === 1 ? altBase : Math.round(altBase * m);
         const effCur = m === 1 ? absBase : Math.round(absBase * m);
         if (exp === 2)
-          return T('Das ist die falsche Quadratzahl – du hast die Quadratzahl der Nachbarzahl berechnet.', "That's the wrong square number – you squared the neighbouring number.");
+          return T('Das ist die falsche Quadratzahl, du hast die Quadratzahl der Nachbarzahl berechnet.', "That's the wrong square number; you squared the neighbouring number.");
         return T(`Du hast ${effAlt}^${exp} berechnet, gefragt war aber ${effCur}^${exp}.`, `You worked out ${effAlt}^${exp}, but the question was ${effCur}^${exp}.`);
       }
     }
@@ -1893,7 +1899,7 @@ function computeAnswerHint(task, given) {
       let diffs = 0;
       for (let i = 0; i < expStr.length; i++) if (expStr[i] !== givStr[i]) diffs++;
       if (diffs === 1)
-        return T('Die Antwort ist fast richtig – nur eine Ziffer stimmt nicht.', 'Almost right – just one digit is wrong.');
+        return T('Die Antwort ist fast richtig, nur eine Ziffer stimmt nicht.', 'Almost right, just one digit is wrong.');
     }
   }
 
@@ -1909,7 +1915,7 @@ function computeAnswerHint(task, given) {
             if (j !== i && j !== i + 1 && expStr[j] !== givStr[j]) { rest = false; break; }
           }
           if (rest)
-            return 'Die Antwort hat einen Zahlendreher – zwei benachbarte Ziffern sind vertauscht.';
+            return 'Die Antwort hat einen Zahlendreher, zwei benachbarte Ziffern sind vertauscht.';
         }
       }
     }
@@ -2367,7 +2373,8 @@ function neuZeichnen() {
   if (!t) {
     const tl = document.getElementById('taskLabel');
     if (tl && !document.getElementById('taskText').innerHTML.trim()) {
-      tl.textContent = T('Wähle Zahlen und starte…', 'Choose numbers and start…');
+      tl.textContent = document.querySelectorAll('input[name=task]:checked').length
+        ? T('Wähle Zahlen und starte…', 'Choose numbers and start…') : keineZahlenText();
     }
     return;
   }

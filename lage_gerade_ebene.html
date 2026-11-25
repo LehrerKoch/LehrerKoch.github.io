@@ -126,7 +126,7 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 /* Kacheln der Aufgabentypen */
 .tiles{ display:flex; flex-wrap:wrap; gap:7px; margin:2px 0 0; width:100%; }
 .tile{ position:relative; flex:1 1 265px; min-width:0; text-align:left; background:#f7f7f7; color:#222 !important;
-  border:2px solid #9aa89c; border-radius:9px; padding:5px 22px 5px 10px; margin:0; font-size:.88em; line-height:1.25; }
+  border:1.9px solid #9aa89c; border-radius:9px; padding:5px 22px 5px 10px; margin:0; font-size:.88em; line-height:1.25; }
 .tile .tname{ font-weight:bold; display:inline; }
 /* Wie viele Unterarten sind an? In Klammern hinter dem Namen - eine eigene
    Zeile machte die Kachel unnoetig hoch. */
@@ -141,7 +141,7 @@ html.dark .tile .tzaehler{ color:#8a94a0; }
 .tile.empty{ border-style:dashed; }
 /* Gestrichelt ist, was nur zum Teil eingeschaltet ist. Der Strich soll
    auffallen - sonst sagt er nichts. */
-.tile.teil{ border-style:dashed; border-width:2px; }
+.tile.teil{ border-style:dashed; border-width:1.9px; }
 .tile.teil:not(.on){ border-color:#7f9683; }
 .tile.on.teil{ border-color:#2f6a2f !important; }
 html.dark .tile.teil:not(.on){ border-color:#78879a; }
@@ -173,6 +173,11 @@ html.dark .tile.teil:not(.on){ border-color:#78879a; }
 /* Der zweite Knopf steht unter der Aufgabe - rechtsbündig, damit er nicht mit
    dem oberen in einer Flucht steht und als Dublette wirkt. */
 #genRow2{ margin:8px 0 10px; display:flex; justify-content:flex-end; }
+/* „Neue Aufgabe" ganz unten im Lösungsweg bzw. in einer langen Lösung - rechtsbündig */
+.gen-unten{ display:flex; justify-content:flex-end; margin:12px 0 2px; }
+.gen-unten[hidden]{ display:none; }
+.gen-unten button{ font-size:1em; padding:10px 20px; margin:0; font-family:inherit; line-height:1.4; }
+@media (max-width:600px){ .gen-unten button{ padding:9px 13px; font-size:.94em; } }
 /* „Neue Aufgabe generieren" sieht überall gleich aus. */
 #genBtn, #genBtn2{ font-size:1em; padding:10px 20px; }
 #genBtn{ display:inline-block; width:auto; }
@@ -567,10 +572,14 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 html.dark .tc-reset{ border-color:#55616d; background:#242c33; color:#9aa5b1; }
 html.dark .tc-reset:hover{ background:#24462a; color:#a5d6a7; border-color:#4a9a4a; }
 
-/* Teilen-Zeichen im Summary des Einstellungsbereichs */
-.einst > summary .einst-share{ background:none; border:none; padding:0 5px; margin-left:5px;
+/* Teilen-Zeichen im Summary des Einstellungsbereichs - wie in aufgaben.css
+   (das diese Seite nicht lädt): als Flex-Zeile liegen Dreieck, Wort und
+   Zeichen auf derselben Mitte, sonst saß das Zeichen etwas zu tief. */
+.einst > summary{ display:flex; align-items:center; flex-wrap:wrap; }
+.einst > summary::before{ flex:0 0 auto; }
+.einst > summary .einst-share{ background:none; border:none; padding:0 5px; margin:0 0 0 5px;
   color:inherit; opacity:.5; cursor:pointer; display:inline-flex; align-items:center;
-  vertical-align:middle; line-height:1; transition:opacity .15s, color .15s; }
+  flex:0 0 auto; align-self:center; line-height:1; transition:opacity .15s, color .15s; }
 .einst > summary .einst-share:hover{ opacity:1; color:#3a7ac0; }
 .einst > summary .einst-share.copied{ opacity:1; color:#2a7a2a; }
 html.dark .einst > summary .einst-share:hover{ color:#9fc5e8; }
@@ -628,7 +637,7 @@ html.dark .einst > summary .einst-share.copied{ color:#81c784; }
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
 <div id="taskNach"></div>
 
-<div id="genRow2"><button id="genBtn2" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<!-- Der zweite „Neue Aufgabe"-Knopf steht ganz unten im Lösungsweg (bzw. in einer langen Lösung), siehe genUnten(). -->
 
 <footer class="site-footer">
   <div class="footer-content">
@@ -2697,6 +2706,14 @@ function render(z){
 /** gewählter Lösungsweg, Umschalter darin und eigene Werte – gilt für die aktuelle Aufgabe */
 let WEGWAHL = { v: 0, klick: false, sub: {}, live: {} };
 function wegwahlNeu(){ WEGWAHL = { v: 0, klick: false, sub: {}, live: {} }; }
+/** „Neue Aufgabe" ganz unten im Lösungsbereich - rechtsbündig */
+function genUnten(){
+  const r = el('div', { class: 'gen-unten' });
+  const b = el('button', { type: 'button', class: 'gen-btn-unten' }, '&#x27F3;&nbsp;' + esc(T('Neue Aufgabe generieren', 'Generate a new task')));
+  b.addEventListener('click', () => nextTask());
+  r.appendChild(b);
+  return r;
+}
 function solutionArea(z){
   const d = el('details', { class: 'loesung' });
   /* Der Knopf sagt, was ein Druck bewirkt - wie auf den Gleichungsseiten. */
@@ -2742,6 +2759,7 @@ function solutionArea(z){
     mj(sw);
   }
   w.appendChild(box);
+  w.appendChild(genUnten());
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
      zeigt die Zeichenseite genau diesen Weg. */
@@ -2777,6 +2795,18 @@ function solutionArea(z){
     if (S.lockOnSolve && S.answer){ LOCKED = true; lockQuiz(); }
   });
   w.addEventListener('toggle', () => { if (w.open && d.open) paintWeg(box, TASK.variants[varIdx]); });
+  /* Ist der Lösungsweg zu, die Lösung selbst aber schon lang, steht der
+     Knopf am Ende der Lösung. */
+  const untenL = genUnten();
+  untenL.hidden = true;
+  d.appendChild(untenL);
+  const untenPruefen = () => {
+    if (!d.open || w.open){ untenL.hidden = true; return; }
+    const h = d.getBoundingClientRect().height - (untenL.hidden ? 0 : untenL.offsetHeight);
+    untenL.hidden = h < Math.max(420, window.innerHeight * 0.6);
+  };
+  d.addEventListener('toggle', () => { untenPruefen(); setTimeout(untenPruefen, 450); });
+  w.addEventListener('toggle', untenPruefen);
   if (z && z.open) d.open = true;            /* das toggle-Ereignis baut den Inhalt auf */
   return d;
 }

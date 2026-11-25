@@ -27,9 +27,24 @@ function scaleToFit(el) {
 
         if (natural > available && available > 0) {
             const scale = available / natural;
-            el.style.transform = `scale(${scale})`;
-            wrapper.style.height = (el.scrollHeight * scale
-                + parseFloat(ws.paddingTop) + parseFloat(ws.paddingBottom)) + 'px';
+            /* Der Innenabstand zählt nur bei border-box zur Höhe - sonst käme er
+               doppelt dazu, und eine verkleinerte Formel stünde in einem höheren
+               Kasten als eine, die gerade so passt. */
+            const rand  = ws.boxSizing === 'border-box'
+                ? parseFloat(ws.paddingTop) + parseFloat(ws.paddingBottom) : 0;
+            const hoch  = el.scrollHeight * scale;
+            /* Hat die Formel einen festen Platz (min-height, z. B. die Aufgaben-
+               Gleichung), behält auch die verkleinerte Formel diesen Platz und
+               steht mittig darin - sonst rückte auf schmalen Bildschirmen bei
+               jeder langen Gleichung alles darunter nach oben. */
+            const platz = parseFloat(getComputedStyle(el).minHeight) || 0;
+            if (platz > hoch + 0.5) {
+                el.style.transform = `translateY(${(platz - hoch) / 2}px) scale(${scale})`;
+                wrapper.style.height = (platz + rand) + 'px';
+            } else {
+                el.style.transform = `scale(${scale})`;
+                wrapper.style.height = (hoch + rand) + 'px';
+            }
         }
         beobachte(el);
     }));

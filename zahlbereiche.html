@@ -282,7 +282,7 @@ html.dark #cbShowINote { color:#8a949c; }
 <div id="topControls">
   <div class="tc-item tc-mitte">
     <span class="tc-label" data-de="Spielmodus" data-en="Game mode">Spielmodus</span>
-    <span class="tc-sub" data-de="Mehrere möglich – jede Aufgabe wählt zufällig einen davon." data-en="Several possible – each task picks one of them at random.">Mehrere möglich – jede Aufgabe wählt zufällig einen davon.</span>
+    <span class="tc-sub" data-de="Mehrere möglich, jede Aufgabe wählt zufällig einen davon." data-en="Several possible, each task picks one of them at random.">Mehrere möglich, jede Aufgabe wählt zufällig einen davon.</span>
     <div class="tiles reihe" id="segModi"></div>
   </div>
   <div class="tc-item tc-diff tc-mitte">
@@ -364,6 +364,17 @@ html.dark #cbShowINote { color:#8a949c; }
     </div>
     <div id="fbInNotin" class="feedback"></div>
     <button class="btn-loesung" onclick="revealInNotinAnswer()" data-de="Lösung anzeigen" data-en="Show solution">Lösung anzeigen</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ KEIN MODUS AUSGEWÄHLT ═══════════════════ -->
+<div id="modeNichts" class="hide">
+  <div id="genRow2">
+    <button onclick="newTask()" data-de='<span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren' data-en='<span class="auto-kreis">&#x27F3;</span>&nbsp;Generate a new task'><span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren</button>
+    <span class="punkte rechts"><button class="zb-reset" type="button" title="Punktzahl zurücksetzen" data-de-title="Punktzahl zurücksetzen" data-en-title="Reset the score">↺</button><span class="zb-zaehler">Richtig: 0 / 0</span></span>
+  </div>
+  <div class="task">
+    <p class="task-hinweis" data-de="Es ist kein Spielmodus ausgewählt, wähle oben mindestens einen aus." data-en="No game mode is selected, choose at least one above.">Es ist kein Spielmodus ausgewählt, wähle oben mindestens einen aus.</p>
   </div>
 </div>
 
@@ -874,7 +885,10 @@ function newTask(){
   /* Ein laufender Sprung zur nächsten Aufgabe wird hiermit erledigt - sonst
      käme nach dem Knopfdruck gleich noch eine Aufgabe hinterher. */
   if(_weiterZeit){ clearTimeout(_weiterZeit); _weiterZeit=null; }
-  switchMode(modusLosen());
+  const modus=modusLosen();
+  /* Kein Spielmodus angehakt: keine Aufgabe, nur der Hinweis. */
+  if(!modus){ currentTask=null; switchMode('nichts'); return; }
+  switchMode(modus);
   let task=generateTask();
   // Kurze Schleife um Wiederholung zu vermeiden
   for(let i=0;i<8&&currentTask&&task.tex===currentTask.tex;i++) task=generateTask();
@@ -1062,8 +1076,8 @@ function primSichtbar(task){
 function mengeGrund(task, k, drin){
   const x = `$${zahlTex(task)}$`, K = `$${SET_TEX[k]}$`;
   if(task.cat === 'none')
-    return T(`Durch $0$ darf man nicht teilen – ${x} ist gar keine Zahl.`,
-             `Division by $0$ is not allowed – ${x} is not a number at all.`);
+    return T(`Durch $0$ darf man nicht teilen, ${x} ist gar keine Zahl.`,
+             `Division by $0$ is not allowed, ${x} is not a number at all.`);
   if(drin){
     const prim = primSichtbar(task);
     if(k === prim)
@@ -1088,18 +1102,18 @@ function erklaerung(task, fokus){
   const teile = [];
 
   if(task.cat === 'none'){
-    teile.push(T(`Durch $0$ darf man nicht teilen – ${x} ist gar keine Zahl und gehört in keinen Zahlbereich.`,
-                 `Division by $0$ is not allowed – ${x} is not a number at all and belongs to no set.`));
+    teile.push(T(`Durch $0$ darf man nicht teilen, ${x} ist gar keine Zahl und gehört in keinen Zahlbereich.`,
+                 `Division by $0$ is not allowed, ${x} is not a number at all and belongs to no set.`));
   } else if(drin.length){
     const basis = drin[0], oben = drin.slice(1);
     const kette = oben.length
-      ? T(` – und deshalb auch in ${mengenListe(oben)}`, ` – and therefore also in ${mengenListe(oben)}`)
+      ? T(`, und deshalb auch in ${mengenListe(oben)}`, `, and therefore also in ${mengenListe(oben)}`)
       : '';
     teile.push(T(`${x} ist ${eigJa(task, basis)}, liegt also in $${SET_TEX[basis]}$${kette}.`,
                  `${x} is ${eigJa(task, basis)}, so it lies in $${SET_TEX[basis]}$${kette}.`));
   } else {
-    teile.push(T(`${x} ist ${eigJa(task)} – dafür ist hier kein Bereich angezeigt, deshalb „keiner".`,
-                 `${x} is ${eigJa(task)} – no set shown here contains it, hence \u201cnone\u201d.`));
+    teile.push(T(`${x} ist ${eigJa(task)}, dafür ist hier kein Bereich angezeigt, deshalb „keiner".`,
+                 `${x} is ${eigJa(task)}, no set shown here contains it, hence \u201cnone\u201d.`));
   }
 
   /* Warum nicht eine Stufe tiefer? Gefragt wurde vielleicht nach einer
@@ -1151,9 +1165,9 @@ function fehlerBox(task, zuviel, fehlt){
     return [...m.entries()];
   };
   for(const [grund, keys] of gruppen(zuviel, false))
-    zeilen.push('<b>' + T('Zu viel:', 'Checked wrongly:') + '</b> ' + mengenListe(keys) + ' – ' + grund);
+    zeilen.push('<b>' + T('Zu viel:', 'Checked wrongly:') + '</b> ' + mengenListe(keys) + ', ' + grund);
   for(const [grund, keys] of gruppen(fehlt, true))
-    zeilen.push('<b>' + T('Gefehlt:', 'Missing:') + '</b> ' + mengenListe(keys) + ' – ' + grund);
+    zeilen.push('<b>' + T('Gefehlt:', 'Missing:') + '</b> ' + mengenListe(keys) + ', ' + grund);
   if(!zeilen.length) return '';
   return '<div class="erkl">' + zeilen.slice(0,3).join('<br>') + '</div>';
 }
@@ -1177,7 +1191,7 @@ function checkTableAnswer(){
   punkteZaehlen(allOk);
   if(allOk){ showFeedback('fbTabelle','ok','✓ '+T('Richtig!', 'Correct!')+hintSuffix(currentTask)
     +erklWenn(currentTask,null,true)); baldWeiter(); }
-  else showFeedback('fbTabelle','err','✗ '+T('Nicht ganz – die Markierungen zeigen die Lösung.', 'Not quite – the marks show the correct answer.')+hintSuffix(currentTask)
+  else showFeedback('fbTabelle','err','✗ '+T('Nicht ganz, die Markierungen zeigen die Lösung.', 'Not quite, the marks show the correct answer.')+hintSuffix(currentTask)
     +fehlerBox(currentTask,zuviel,fehlt)+erklBox(currentTask));
 }
 
@@ -1526,16 +1540,16 @@ let _gezaehlt=false;
    MODUSWECHSEL & EINSTELLUNGEN
    ════════════════════════════════════════════════════════ */
 const MODI = [['tabelle','mTabelle'], ['venn','mVenn'], ['innotin','mInNotin']];
-/* Welche Modi sind angehakt? Mindestens einer bleibt immer übrig. */
+/* Welche Modi sind angehakt? Es dürfen auch alle aus sein - dann gibt es
+   statt einer Aufgabe einen Hinweis (siehe newTask). */
 function aktiveModi(){
-  const l = MODI.filter(m => { const c=document.getElementById(m[1]); return c && c.checked; })
-                .map(m => m[0]);
-  return l.length ? l : ['tabelle'];
+  return MODI.filter(m => { const c=document.getElementById(m[1]); return c && c.checked; })
+             .map(m => m[0]);
 }
-/* Für die nächste Aufgabe einen Modus auslosen. */
+/* Für die nächste Aufgabe einen Modus auslosen (null: keiner angehakt). */
 function modusLosen(){
   const l = aktiveModi();
-  return l[Math.floor(Math.random()*l.length)];
+  return l.length ? l[Math.floor(Math.random()*l.length)] : null;
 }
 function modiMalen(){
   const host=document.getElementById('segModi');
@@ -1547,6 +1561,7 @@ function switchMode(mode){
   document.getElementById('modeTabelle').classList.toggle('hide',mode!=='tabelle');
   document.getElementById('modeVenn').classList.toggle('hide',mode!=='venn');
   document.getElementById('modeInNotin').classList.toggle('hide',mode!=='innotin');
+  document.getElementById('modeNichts').classList.toggle('hide',mode!=='nichts');
   updateShowIVisibility();
   if(mode==='venn') buildVennSvg(getShownSets());
   modiMalen();
@@ -1736,7 +1751,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
   MODI.forEach(m=>{
     const c=document.getElementById(m[1]);
     if(c) c.addEventListener('change',()=>{
-      if(!aktiveModi().length) c.checked=true;
       modiVonHand=true; modiMalen(); updateURL(); newTask();
     });
   });
