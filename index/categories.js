@@ -60,7 +60,7 @@ const categoriesData = [
     "iconType": "svg",
     "tooltip": "Polynome, Potenzfunktionen und ihr Grenzverhalten",
     "tooltip_en": "Polynomials, power functions and their end behaviour",
-    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko", "polynomdivision"]
+    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko"]
   },
   {
     "id": "gleichungen",
@@ -70,7 +70,7 @@ const categoriesData = [
     "iconType": "svg",
     "tooltip": "Potenz-, quadratische und höhere Gleichungen Schritt für Schritt lösen",
     "tooltip_en": "Solving power, quadratic and higher-degree equations step by step",
-    "cards": ["gleichungart", "quadratische-gleichungen", "potenzgleichungen", "nullprodukt", "ausklammern", "biquadratische-gleichungen", "nullstelle-raten"]
+    "cards": ["gleichungart", "quadratische-gleichungen", "potenzgleichungen", "nullprodukt", "ausklammern", "biquadratische-gleichungen", "nullstelle-raten", "polynomdivision"]
   },
   {
     "id": "ableitungen",
@@ -80,7 +80,7 @@ const categoriesData = [
     "iconType": "text",
     "tooltip": "Ableitungsregeln von der Potenzregel bis zur Ketten- und Produktregel",
     "tooltip_en": "Differentiation rules from the power rule to the chain and product rules",
-    "cards": ["polynom-ableitung", "steigung_tangenten", "extremstellen", "wendestellen", "ableitungen", "kettenregel", "produktregel", ]
+    "cards": ["polynom-ableitung", "steigung_tangenten", "extremstellen", "wendestellen", "funktionsscharen", "extremalprobleme", "ableitungen", "kettenregel", "produktregel", ]
   },
   {
     "id": "efkt",

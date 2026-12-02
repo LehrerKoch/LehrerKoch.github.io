@@ -1707,9 +1707,12 @@ function extLinks(visLines, extra, parWert){
   liste.forEach(x => {
     if (x && x.href) h += '<a class="alt" href="' + esc(x.href) + '" target="_blank" rel="noopener">' + esc(x.text) + '</a>';
   });
-  h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
+  /* Der Hinweis gehört zum Visualisierungs-Link - ohne ihn (etwa bei
+     Vektoren in der Ebene) steht er auch nicht da. */
+  if (hatVis) h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
     'opens the objects of this task on the visualisation page') + '</span>';
   d.innerHTML = h;
+  if (!h) d.hidden = true;
   return d;
 }
 
@@ -4934,6 +4937,18 @@ function genSoll(m){
 }
 
 /* --- kollinear? --- */
+/** Sind b und a Vielfache (b = k·a)? Ansatz und darunter Zeile für Zeile,
+    in Spalten ausgerichtet: „I: 6 = k·2 ⇒ k = 3" */
+function vielfachTeX(an, bn, a, b){
+  const zeilen = [0, 1, 2].map(i => {
+    const kopf = '\\text{' + ROM[i] + ':} & ' + numTeX(b[i]) + ' & = & k\\cdot ' + paren(a[i]);
+    if (!eq0(a[i])) return kopf + ' & \\Rightarrow & k = ' + numTeX(snap(b[i] / a[i]));
+    if (!eq0(b[i])) return kopf + ' & & \\text{' + T('geht nicht', 'impossible') + '}';
+    return kopf + ' & & \\text{' + T('für jedes ', 'for every ') + '}k';
+  });
+  return '\\begin{array}{c}' + bn + ' = k\\cdot ' + an + '\\quad\\Longleftrightarrow\\quad ' + TX.vec(b) + ' = k\\cdot ' + TX.vec(a)
+    + '\\\\[8pt]\\begin{array}{r@{\\quad}r@{\;}c@{\;}l@{\\quad}c@{\\quad}l}' + zeilen.join('\\\\[3pt]') + '\\end{array}\\end{array}';
+}
 function genKoll(m){
   const a = MV(m, 'a', randVek);
   let b, k = null;
@@ -4944,17 +4959,10 @@ function genKoll(m){
   }
   const kol = V.parallel(a, b);
   const f = kol ? V.factor(a, b) : null;
-  /* je Zeile ein eigener Schritt – Brüche gehören in den Formelteil */
-  const zeilenSchritte = [0, 1, 2].map(i => {
-    const nr = T('Zeile ' + (i + 1), 'Row ' + (i + 1));
-    if (eq0(a[i]) && eq0(b[i]))
-      return step(nr, T('Beide Einträge sind 0, diese Zeile passt zu jedem Faktor.',
-                        'Both entries are 0; this row fits any factor.'), '');
-    if (eq0(a[i]))
-      return step(nr, T('Oben steht 0, unten nicht, das kann kein Vielfaches sein.',
-                        'The top entry is 0, the other is not; this cannot be a multiple.'), '');
-    return step(nr, '', 'k = ' + bruchWert(b[i], a[i], snap(b[i] / a[i])));
-  });
+  /* Zeile für Zeile, sauber untereinander: „I: 6 = k·2 ⇒ k = 3" */
+  const zeilenSchritte = [step(T('Zeile für Zeile', 'Row by row'),
+    T('Jede Zeile wird nach \\(k\\) aufgelöst:', 'Each row is solved for \\(k\\):'),
+    vielfachTeX('\\vec{a}', '\\vec{b}', a, b))];
   return {
     id: 'abh.koll', kap: T('Kollinear und abhängig', 'Collinear and dependent'),
     hdat: { a: a, b: b, kol: kol },
@@ -6245,7 +6253,11 @@ Object.assign(WB, {
         var ziel = document.getElementById('btnShare')
           || document.querySelector('.einst .share-line .share-btn');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

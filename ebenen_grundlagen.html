@@ -1717,7 +1717,24 @@ function buildPills(host, opts, obj, onChange){
   opts.forEach(o => {
     const b = el('button', { type: 'button', class: 'pill', data: { v: o.v } }, esc(W(o.t)));
     if (o.title) b.title = W(o.title);
+    /* Langes Drücken (oder Rechtsklick) wählt nur dieses Oval. */
+    let timer = null, lang = false;
+    const nurDieses = () => {
+      lang = true;
+      opts.forEach(x => { obj[x.v] = (x.v === o.v); });
+      paintPills(host, obj);
+      onChange();
+    };
+    b.addEventListener('pointerdown', ev => {
+      if (ev.button != null && ev.button !== 0) return;
+      lang = false;
+      timer = setTimeout(nurDieses, LONGPRESS_MS);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => b.addEventListener(e, () => clearTimeout(timer)));
+    b.addEventListener('contextmenu', ev => { ev.preventDefault(); clearTimeout(timer); nurDieses(); });
     b.addEventListener('click', () => {
+      clearTimeout(timer);
+      if (lang){ lang = false; return; }
       if (obj[o.v] && !opts.filter(x => x.v !== o.v).some(x => obj[x.v])) return;
       obj[o.v] = !obj[o.v];
       paintPills(host, obj);
@@ -3932,6 +3949,9 @@ function tauschRegelStep(n, a2){
     T('Probe: \\(\\vec{n}', 'Check: \\(\\vec{n}') + SP() + TX.vec(a2.u).replace(/\\begin\{pmatrix\}[\\s\\S]*?\\end\{pmatrix\}/, '\\vec{u}')
       + ' = ' + dotTeX(n, a2.u) + ' = 0\\)');
 }
+/** Name eines Spurpunkts nach der Schreibweise der Achsen: S_x, S_y, S_z
+    bei x, y, z - und S_1, S_2, S_3 bei x_1, x_2, x_3 */
+function spurName(i){ return 'S_' + ((S.ax === 'x123') ? String(i + 1) : ['x', 'y', 'z'][i]); }
 /** Punkte über die Spurpunkte: Gleichung durch d teilen, Kehrwerte ablesen */
 function spurMoeglich(n, d){ return !eq0(d) && n.every(x => !eq0(x)); }
 function spurSteps(n, d){
@@ -3946,7 +3966,7 @@ function spurSteps(n, d){
       '\\frac{' + axName(0) + '}{' + numTeX(s[0]) + '} + \\frac{' + axName(1) + '}{' + numTeX(s[1])
       + '} + \\frac{' + axName(2) + '}{' + numTeX(s[2]) + '} = 1'),
     step(T('Spurpunkte ablesen', 'Read off the axis intercepts'), T('Die Nenner sind genau die Achsenabschnitte, das sind drei Punkte der Ebene:', 'The denominators are exactly the intercepts; this gives three points of the plane:'),
-      pts.map((q, i) => ptTeX('S_' + (i + 1), q)).join(',\\quad '))
+      pts.map((q, i) => ptTeX(spurName(i), q)).join(',\\quad '))
   ] };
 }
 
@@ -4268,7 +4288,7 @@ function hilfeBauen(t){
         .concat(hSkalar(a.n, d.p, 'd'));
       break;
     case 'koo.spur':
-      schritte = hVerbindung(d.pts[0], d.pts[1], V.sub(d.pts[1], d.pts[0]), TX.arrow('S_1S_2'))
+      schritte = hVerbindung(d.pts[0], d.pts[1], V.sub(d.pts[1], d.pts[0]), TX.arrow(spurName(0) + spurName(1)))
         .concat(hKreuz(V.sub(d.pts[1], d.pts[0]), V.sub(d.pts[2], d.pts[0]), d.nKreuz))
         .concat([hVek(T('Wie lautet der Normalenvektor?', 'What is the normal vector?'), '\\vec{n}', d.nKreuz,
           { sub: T('Das Kreuzprodukt der beiden Verbindungsvektoren.', 'The cross product of the two connecting vectors.') })])
@@ -4714,7 +4734,7 @@ function genSpurEbene(form, m){
   }
   const wert = snap(E.d / E.n[i]);
   const Sp = [0, 0, 0]; Sp[i] = wert;
-  const NM = 'S_' + (i + 1);
+  const NM = spurName(i);
   const andere = [0, 1, 2].filter(x => x !== i);
   const steps = kooVorspann(E, form).concat([
     step(T('Bedingung für die Achse', 'Condition for the axis'), T('Auf der ', 'On the ') + achsName(i) + T(' sind die beiden anderen Koordinaten \\(0\\).', ', the other two coordinates are \\(0\\).'),
@@ -4951,7 +4971,7 @@ function genKooSpur(m){
     const n = V.nice(V.cross(V.sub(pts[1], pts[0]), V.sub(pts[2], pts[0])));
     sp = { n: n, d: V.dot(n, pts[0]), S: s, pts: pts, p: pts[0] };
   } else sp = planeSpur();
-  const P = sp.pts, NM = ['S_1', 'S_2', 'S_3'];
+  const P = sp.pts, NM = [0, 1, 2].map(spurName);
   const u = V.sub(P[1], P[0]), v = V.sub(P[2], P[0]);
   const w = V.cross(u, v), red = V.niceF(w);
   const dCross = snap(V.dot(red.v, P[0]));
@@ -5552,7 +5572,11 @@ const TIPPS = {
         var ziel = document.getElementById('btnShare')
           || document.querySelector('.einst .share-line .share-btn');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

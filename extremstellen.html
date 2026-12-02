@@ -509,6 +509,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 .fn-plot{ width:100%; height:auto; display:block; }
 .fn-plot .fn-gitter line{ stroke:#d7e2d7; stroke-width:1; }
 .fn-plot .fn-achse line{ stroke:#9aa59a; stroke-width:1.6; }
+.fn-plot .fn-achse polygon{ fill:#9aa59a; stroke:none; }
 .fn-plot .fn-zahl text{ font:12px Calibri,sans-serif; fill:#667; }
 .fn-plot .fn-achsname{ font:italic 13px Calibri,sans-serif; fill:#667; }
 .fn-plot .fn-kurve{ fill:none; stroke:#2e7d32; stroke-width:2.4; }
@@ -527,6 +528,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 .fn-hinweis{ text-align:center; font-size:.78em; color:#667; margin:3px 0 0; }
 html.dark .fn-plot .fn-gitter line{ stroke:#2d3a2f; }
 html.dark .fn-plot .fn-achse line{ stroke:#6b7a6b; }
+html.dark .fn-plot .fn-achse polygon{ fill:#6b7a6b; }
 html.dark .fn-plot .fn-zahl text, html.dark .fn-plot .fn-achsname{ fill:#9aa5b1; }
 html.dark .fn-plot .fn-kurve{ stroke:#7cc47f; }
 html.dark .fn-plot .fn-tangente{ stroke:#ef8e8e; }
@@ -1123,7 +1125,7 @@ const TX = {
 function ptTeX(name, p){
   /* Zeichenketten (z. B. Platzhalter wie x oder a) werden unverändert übernommen */
   const teil = p.map(x => (typeof x === 'string') ? x : numTeX(x));
-  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,|\\,') + ')';
+  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,\\mathpunct{|}') + ')';
 }
 function lineTeX(name, p, u, ps){
   return (name ? name + ':\\;' : '') + xsym() + ' = ' + TX.vec(p) + ' + ' + (ps || par()) + '\\cdot ' + TX.vec(u);
@@ -1737,9 +1739,12 @@ function extLinks(visLines, extra, parWert){
   liste.forEach(x => {
     if (x && x.href) h += '<a class="alt" href="' + esc(x.href) + '" target="_blank" rel="noopener">' + esc(x.text) + '</a>';
   });
-  h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
+  /* Der Hinweis gehört zum Visualisierungs-Link - ohne ihn (etwa bei
+     Vektoren in der Ebene) steht er auch nicht da. */
+  if (hatVis) h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
     'opens the objects of this task on the visualisation page') + '</span>';
   d.innerHTML = h;
+  if (!h) d.hidden = true;
   return d;
 }
 
@@ -3886,7 +3891,7 @@ function dName(name, n, sym){
 function dAn(name, n, x){ return (n ? strichName(name, n) : name) + '\\left(' + numTeX(x) + '\\right)'; }
 /** Punkt "P(2|-3)" */
 function pktTeX(name, x, y){
-  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,';
+  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}';
   return (name ? name : '') + '\\left(' + numTeX(x) + tr + numTeX(y) + '\\right)';
 }
 /** Geradengleichung "y = 2x - 1" bzw. mit Namen "t(x) = 2x - 1" */
@@ -4215,8 +4220,11 @@ function funSkizze(opt){
   const xAchseDa = (yLo <= 0 && yHi >= 0), yAchseDa = (xMin <= 0 && xMax >= 0);
   const y0 = Math.max(M, Math.min(H - M, sy(0))), x0 = Math.max(M, Math.min(B - M, sx(0)));
   svg += '<g class="fn-achse">';
-  if (xAchseDa) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M) + '" y2="' + y0.toFixed(1) + '"/>';
-  if (yAchseDa) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + M + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>';
+  /* Achsen mit Pfeilspitze am positiven Ende */
+  if (xAchseDa) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M + 4) + '" y2="' + y0.toFixed(1) + '"/>'
+    + '<polygon points="' + (B - M + 11) + ',' + y0.toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 - 4.5).toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 + 4.5).toFixed(1) + '"/>';
+  if (yAchseDa) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + (M - 4) + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>'
+    + '<polygon points="' + x0.toFixed(1) + ',' + (M - 11) + ' ' + (x0 - 4.5).toFixed(1) + ',' + (M - 1) + ' ' + (x0 + 4.5).toFixed(1) + ',' + (M - 1) + '"/>';
   svg += '</g><g class="fn-zahl">';
   const yText = xAchseDa ? (y0 + 13) : (H - M + 13);
   ticks(xMin, xMax).forEach(t => {
@@ -4228,8 +4236,11 @@ function funSkizze(opt){
     if (eq0(t) || !eq0(t - Math.round(t))) return;
     svg += '<text x="' + xText.toFixed(1) + '" y="' + (sy(t) + 4).toFixed(1) + '" text-anchor="end">' + Math.round(t) + '</text>';
   });
-  svg += '<text x="' + (B - M + 8) + '" y="' + (xAchseDa ? (y0 + 4) : (H - M + 4)).toFixed(1) + '" class="fn-achsname">' + xv() + '</text>'
-       + '<text x="' + (yAchseDa ? (x0 + 5) : (M + 5)).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">y</text>';
+  /* Achsennamen neben den Pfeilspitzen; liegt eine Achse nicht im Ausschnitt, steht ihr Name am Rand */
+  svg += (xAchseDa ? '<text x="' + (B - M + 6) + '" y="' + (y0 - 8).toFixed(1) + '" text-anchor="middle" class="fn-achsname">'
+                   : '<text x="' + (B - M + 8) + '" y="' + (H - M + 4).toFixed(1) + '" class="fn-achsname">') + xv() + '</text>'
+       + (yAchseDa ? '<text x="' + (x0 + 9).toFixed(1) + '" y="' + (M - 2) + '" class="fn-achsname">'
+                   : '<text x="' + (M + 5).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">') + 'y</text>';
   svg += '</g>';
   /* Lote */
   lote.forEach(x => {
@@ -4251,12 +4262,37 @@ function funSkizze(opt){
   });
   /* Graph */
   svg += '<path class="fn-kurve" d="' + pfad(pts) + '"/>';
-  /* Punkte */
+  /* Punkte - der Name steht rechts oben am Punkt; kreuzt er dort den Graphen,
+     einen anderen Namen oder den Rand, kommt er links oben, rechts unten oder
+     links unten hin (wichtig für die langen Namen mit Koordinaten). */
+  const kurvePx = [];
+  for (let i = 1; i < pts.length; i++){
+    const a = pts[i - 1], c = pts[i];
+    if (!drin(a[1]) || !drin(c[1])) continue;
+    const ax = sx(a[0]), ay = sy(a[1]), cx = sx(c[0]), cy = sy(c[1]);
+    const k = Math.min(200, Math.ceil(Math.max(Math.abs(cx - ax), Math.abs(cy - ay)) / 3));
+    for (let j = 0; j < k; j++) kurvePx.push([ax + (cx - ax) * j / k, ay + (cy - ay) * j / k]);
+  }
+  const belegt = [];
   punkte.forEach(p => {
     if (!isFinite(p.y) || p.x < xMin || p.x > xMax || !drin(p.y)) return;
-    svg += '<circle class="fn-pkt fn-' + (p.art || 'erg') + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="5"/>';
-    if (p.name) svg += '<text class="fn-pname fn-' + (p.art || 'erg') + '" x="' + (sx(p.x) + 8).toFixed(1)
-      + '" y="' + (sy(p.y) - 7).toFixed(1) + '">' + esc(p.name) + '</text>';
+    const px = sx(p.x), py = sy(p.y);
+    svg += '<circle class="fn-pkt fn-' + (p.art || 'erg') + '" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="5"/>';
+    if (p.name){
+      const w = 7.5 * String(p.name).length;
+      let best = null, bestWert = Infinity;
+      [[8, -7, false], [-8, -7, true], [8, 17, false], [-8, 17, true]].forEach((k, i) => {
+        const x1 = k[2] ? px + k[0] - w : px + k[0], x2 = x1 + w, y1 = py + k[1] - 11, y2 = py + k[1] + 3;
+        let wert = i * 0.1;
+        if (x1 < 2 || x2 > B - 2 || y1 < 2 || y2 > H - 2) wert += 100;
+        kurvePx.forEach(q => { if (q[0] > x1 - 2 && q[0] < x2 + 2 && q[1] > y1 - 2 && q[1] < y2 + 2) wert += 1; });
+        belegt.forEach(r => { if (x1 < r[2] && x2 > r[0] && y1 < r[3] && y2 > r[1]) wert += 50; });
+        if (wert < bestWert){ bestWert = wert; best = { k: k, box: [x1, y1, x2, y2] }; }
+      });
+      belegt.push(best.box);
+      svg += '<text class="fn-pname fn-' + (p.art || 'erg') + '" x="' + (px + best.k[0]).toFixed(1)
+        + '" y="' + (py + best.k[1]).toFixed(1) + '"' + (best.k[2] ? ' text-anchor="end"' : '') + '>' + esc(p.name) + '</text>';
+    }
   });
   svg += '</svg>';
   return svg;
@@ -4586,6 +4622,11 @@ function artName(a){
   return T('Sattelpunkt', 'saddle point');
 }
 function artKurz(a){ return a === 'hoch' ? 'H' : (a === 'tief' ? 'T' : 'S'); }
+/** Punkt mit Koordinaten als Beschriftung in der Skizze: H(−1 | 3) */
+function ptText(name, x, y){
+  const z = v => { const r = Math.round(v * 100) / 100; return String(Math.abs(r) < 1e-9 ? 0 : r).replace('-', '\u2212').replace('.', DEZ()); };
+  return name + '(' + z(x) + ((typeof S !== 'undefined' && S.sep === ';') ? '; ' : ' | ') + z(y) + ')';
+}
 /** Vorzeichentabelle für f' (oder f'') als HTML */
 function vzTabelleHTML(P, stellen, name){
   const st = stellen.slice().sort((a, b) => a - b);
@@ -4905,7 +4946,7 @@ function stagePunkte(title, punkte, opt){
       const sort = g.werte.slice().sort((a, b) => a.x - b.x);
       if (sort.length === soll.length && sort.every((p, i) => passt(p.x, soll[i].x) && passt(p.y, soll[i].y)))
         return { ok: true, answer: '\\(' + soll.map(p => '\\left(' + numTeX(p.x)
-          + (tr() === ';' ? ';' : '\\,|\\,') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
+          + (tr() === ';' ? ';' : '\\,\\mathpunct{|}') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
       /* erst die Stellen, dann die Werte prüfen - das gibt die bessere Rückmeldung */
       const xs = sort.map(p => p.x), sollX = soll.map(p => p.x);
       if (xs.length !== sollX.length || !xs.every((x, i) => passt(x, sollX[i])))
@@ -5127,7 +5168,7 @@ function extremPunkte(P){
 function extremSol(ex){
   if (!ex.length) return T('\\text{kein Extrempunkt}', '\\text{no turning point}');
   return mehrzeilig(ex.map(e => artKurz(e.art) + '\\left(' + numTeX(e.x)
-    + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(e.y) + '\\right)'
+    + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(e.y) + '\\right)'
     + '\\quad\\text{(' + artName(e.art) + ')}'));
 }
 
@@ -5206,7 +5247,7 @@ function genF2(m0){
             'If the second derivative is negative the graph curves right, a maximum. If it is positive it curves left, a minimum.'),
           dAn(fn(), 2, e.x) + ' = ' + numTeX(z2) + '\\;\\Rightarrow\\;\\text{' + artName(e.art) + '}'),
         step(T('Punkt angeben', 'State the point'), T('Zur Stelle gehört der Funktionswert als \\(y\\)-Koordinate:', 'The function value is the \\(y\\)-coordinate:'),
-          artKurz(e.art) + '\\left(' + numTeX(e.x) + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(e.y) + '\\right)')
+          artKurz(e.art) + '\\left(' + numTeX(e.x) + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(e.y) + '\\right)')
       ])
     }],
     note: T('Ist \\(' + dName(fn(), 2, xv() + '_0') + ' = 0\\), entscheidet die zweite Ableitung nichts, dann hilft der Vorzeichenwechsel von \\(' + dName(fn(), 1) + '\\).',
@@ -5266,7 +5307,7 @@ function genVz(m0){
           T('Bei \\(' + numTeX(e.x) + '\\) wechselt das Vorzeichen von \\(' + links + '\\) nach \\(' + rechts + '\\).',
             'At \\(' + numTeX(e.x) + '\\) the sign changes from \\(' + links + '\\) to \\(' + rechts + '\\).'),
           '\\text{' + artName(e.art) + '}\\;' + artKurz(e.art) + '\\left(' + numTeX(e.x)
-            + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(e.y) + '\\right)')
+            + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(e.y) + '\\right)')
       ]
     }],
     note: T('Der Vorzeichenwechsel entscheidet immer, auch dann, wenn die zweite Ableitung null ist.',
@@ -5349,7 +5390,7 @@ function genSatt(m0){
         { sub: T('Die Stelle steht schon da, der Wert kommt aus \\(' + fn() + '\\).',
                  'The value of \\(x\\) is given; the \\(y\\)-value comes from \\(' + fn() + '\\).') })],
     sol: '\\[\\text{' + artName(e.art) + ':}\\quad ' + artKurz(e.art) + '\\left(' + numTeX(e.x)
-      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(e.y) + '\\right)\\]',
+      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(e.y) + '\\right)\\]',
     variants: [{
       label: T('Vorzeichen prüfen', 'Check the signs'),
       steps: [
@@ -5422,7 +5463,7 @@ function genKoo(m0){
           alle.some(e => e.art === 'sattel')
             ? T('Sattelpunkte haben eine waagerechte Tangente, sind aber keine Extrempunkte: ',
                 'Saddle points have a horizontal tangent but are not turning points: ')
-              + alle.filter(e => e.art === 'sattel').map(e => '\\(S\\left(' + numTeX(e.x) + '\\,|\\,' + numTeX(e.y) + '\\right)\\)').join(', ')
+              + alle.filter(e => e.art === 'sattel').map(e => '\\(S\\left(' + numTeX(e.x) + '\\,\\mathpunct{|}' + numTeX(e.y) + '\\right)\\)').join(', ')
             : '',
           extremSol(ex))])
     }],
@@ -5488,7 +5529,7 @@ function genHt(m0){
         '\\(' + dName(fn(), 2, xv() + '_0') + ' < 0 \\Rightarrow\\) maximum, \\(' + dName(fn(), 2, xv() + '_0') + ' > 0 \\Rightarrow\\) minimum.'))],
     sol: '\\[' + dAn(fn(), 2, e.x) + ' = ' + numTeX(z2) + (z2 > 0 ? ' > 0' : ' < 0')
       + '\\;\\Rightarrow\\;' + artKurz(e.art) + '\\left(' + numTeX(e.x)
-      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(e.y) + '\\right)\\]',
+      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(e.y) + '\\right)\\]',
     variants: [{
       label: T('mit der zweiten Ableitung', 'With the second derivative'),
       steps: beideAbleitungen(P).concat([wertSchritt(f2, e.x, fn(), 2),
@@ -5703,8 +5744,9 @@ function genLes(m){
                  yMin: yMin, yMax: yMax };
   return {
     id: 'graf.les', kap: T('Extrempunkte ablesen', 'Reading off turning points'),
-    q: T('Die Zeichnung zeigt den Graphen von \\(', 'The sketch shows the graph of \\(') + fTeX(fn(), P) + '\\).' + bildHTML(bild),
-    ask: T('Lies alle Extrempunkte aus der Zeichnung ab.', 'Read off all turning points from the sketch.'),
+    /* gelöst wird am Graphen - die Gleichung steht nur klein in der Lösung */
+    q: T('Die Zeichnung zeigt den Graphen einer Funktion \\(' + fn() + '\\).', 'The sketch shows the graph of a function \\(' + fn() + '\\).') + bildHTML(bild),
+    ask: T('Lies alle Extrempunkte aus der Zeichnung ab - ihre Koordinaten sind ganzzahlig.', 'Read off all turning points from the sketch - their coordinates are whole numbers.'),
     stages: [
       stagePunkte(T('Welche Extrempunkte hat der Graph?', 'Which turning points does the graph have?'),
         ex.map(z => ({ x: z.x, y: z.y })),
@@ -5713,7 +5755,7 @@ function genLes(m){
                  'One square is one unit. One row per point.') })
     ],
     sol: '\\[' + ex.map(z => artKurz(z.art) + '\\left(' + numTeX(z.x)
-      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(z.y) + '\\right)')
+      + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(z.y) + '\\right)')
       .join('\\qquad ') + '\\]',
     variants: [{
       label: T('ablesen und nachrechnen', 'Read off and check'),
@@ -5721,15 +5763,15 @@ function genLes(m){
         step(T('Hoch- und Tiefpunkte im Graphen ablesen', 'Read off the turning points from the graph'),
           T('An den Umkehrstellen des Graphen: ', 'Where the graph turns: ')
           + ex.map(z => '\\(' + artKurz(z.art) + '\\left(' + numTeX(z.x)
-            + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,') + numTeX(z.y) + '\\right)\\)').join(', ') + '.', '')
+            + ((typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}') + numTeX(z.y) + '\\right)\\)').join(', ') + '.', '')
       ].concat(ablSchritte(P, fn(), 1))
        .concat([step(T('Probe: Ist die Ableitung dort null?', 'Check: is the derivative zero there?'),
           T('An Hoch- und Tiefpunkten ist die Tangente waagerecht:', 'At turning points the tangent is horizontal:'),
           mehrzeilig(ex.map(z => dAn(fn(), 1, z.x) + ' = 0')))])
     }],
-    note: T('Zum Ablesen hilft das Gitter: ein Kästchen ist eine Einheit.',
-            'The grid helps when reading off: one square is one unit.'),
-    skizze: skizzeVon(P, { punkte: extremPunkte(P), gitter: 1,
+    note: T('Zum Ablesen hilft das Gitter: ein Kästchen ist eine Einheit. Zum Nachrechnen: Der Graph gehört zu \\(' + fTeX(fn(), P) + '\\).',
+            'The grid helps when reading off: one square is one unit. For checking: the graph belongs to \\(' + fTeX(fn(), P) + '\\).'),
+    skizze: skizzeVon(P, { punkte: extremPunkte(P).map(q => Object.assign({}, q, { name: ptText(q.name, q.x, q.y) })), gitter: 1,
       xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax })
   };
 }
@@ -5777,7 +5819,8 @@ function genArtPunkt(m){
                  sattel: T('Sattelpunkt', 'saddle point'), weder: T('nichts davon', 'none of these') };
   return {
     id: 'graf.art', kap: T('Art eines markierten Punktes', 'Kind of a marked point'),
-    q: T('Die Zeichnung zeigt den Graphen von \\(', 'The sketch shows the graph of \\(') + fTeX(fn(), P) + '\\).' + bildHTML(bild),
+    /* gelöst wird am Graphen - die Gleichung steht nur klein in der Lösung */
+    q: T('Die Zeichnung zeigt den Graphen einer Funktion \\(' + fn() + '\\).', 'The sketch shows the graph of a function \\(' + fn() + '\\).') + bildHTML(bild),
     ask: T('Was für ein Punkt ist der markierte Punkt \\(' + pktTeX('P', stelle.x, stelle.y) + '\\)?',
            'What kind of point is the marked point \\(' + pktTeX('P', stelle.x, stelle.y) + '\\)?'),
     stages: [
@@ -5789,8 +5832,9 @@ function genArtPunkt(m){
           tief: T('Am Tiefpunkt kehrt der Graph von fallend auf steigend um.', 'At a minimum the graph turns from falling to rising.'),
           sattel: T('Am Sattelpunkt ist die Tangente waagerecht, der Graph steigt (oder fällt) aber weiter.',
                     'At a saddle point the tangent is horizontal, but the graph keeps rising (or falling).'),
-          weder: T('Hier ist die Tangente nicht waagerecht, der Graph läuft einfach weiter.',
-                   'Here the tangent is not horizontal; the graph simply carries on.') },
+          /* im Konjunktiv - die Antwort war ja falsch */
+          weder: T('„Nichts davon“ wäre es, wenn die Tangente dort nicht waagerecht wäre und der Graph einfach weiterliefe - schau noch einmal hin.',
+                   '“None of these” would be right if the tangent were not horizontal there and the graph simply carried on - look again.') },
         WORT[art], '')
     ],
     sol: '\\[' + dAn(fn(), 1, stelle.x) + ' = ' + numTeX(pWert(pAbl(P), stelle.x))
@@ -5812,9 +5856,9 @@ function genArtPunkt(m){
                   : art === 'tief' ? 'First derivative 0 and second derivative positive, a minimum.'
                   : 'First and second derivative are 0 and the gradient does not change sign, a saddle point.'), '')]))
     }],
-    note: T('Waagerechte Tangente allein genügt nicht, erst das Verhalten davor und danach entscheidet.',
-            'A horizontal tangent alone is not enough; the behaviour before and after decides.'),
-    skizze: skizzeVon(P, { punkte: [{ x: stelle.x, y: stelle.y, name: 'P', art: 'erg' }], lote: [stelle.x] })
+    note: T('Waagerechte Tangente allein genügt nicht, erst das Verhalten davor und danach entscheidet. Zum Nachrechnen: Der Graph gehört zu \\(' + fTeX(fn(), P) + '\\).',
+            'A horizontal tangent alone is not enough; the behaviour before and after decides. For checking: the graph belongs to \\(' + fTeX(fn(), P) + '\\).'),
+    skizze: skizzeVon(P, { punkte: [{ x: stelle.x, y: stelle.y, name: ptText('P', stelle.x, stelle.y), art: 'erg' }], lote: [stelle.x] })
   };
 }
 
@@ -5942,7 +5986,7 @@ const VFRAGEN = [
         '\\(f\'\\) ist dort immer \\(0\\).',
         '\\(f\'\\) existiert dort nicht.',
         '\\(f\'\\) ist dort immer negativ.'], r: 0,
-    w: 'Am Rand kann der Graph noch steigen. Die Bedingung \\(f\'(x) = 0\\) gilt nur im Inneren eines Intervalls.' },
+    w: 'Rechts von \\(a\\) darf der Graph nicht höher kommen, also gilt \\(f\'(a) \\leq 0\\). Meist fällt der Graph dort, dann ist \\(f\'(a) < 0\\). Er kann aber auch waagerecht beginnen, etwa \\(f(x) = -x^2\\) auf \\([0;1]\\) mit \\(f\'(0) = 0\\). Deshalb ist \\(f\'\\) dort weder immer \\(0\\) noch immer negativ. Die Bedingung \\(f\'(x) = 0\\) gilt nur für Extremstellen im Inneren des Intervalls.' },
 
   /* ----- Stufe 3: Zusammenhänge ----- */
   { q: 'Wie viele Extremstellen kann eine ganzrationale Funktion vierten Grades höchstens haben?', s: 3,
@@ -6491,7 +6535,11 @@ boot(function(){ resetControls(); typAlleVerdrahten(); typKopfMalen(); });
         var ziel = document.getElementById('btnShare')
           || document.querySelector('.einst .share-line .share-btn');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

@@ -36,7 +36,7 @@
   --ab-gr-hell:   #eef4ee;   /* Grün als Fläche */
   --ab-gr-rand:   #b8d8b8;
   --ab-gr-an:     #c8f0c8;   /* eingeschalteter Chip */
-  --ab-gr-aktuell:#9cdd9c;   /* Kachel der laufenden Aufgabe */
+  --ab-gr-aktuell:#92d792;   /* Kachel der laufenden Aufgabe (eine Spur dunkler als zuvor) */
   --ab-bl:        #3a7ac0;   /* Blau: Lösung, Schwierigkeit */
   --ab-bl-dunkel: #0d47a1;
   --ab-bl-knopf:  #1f6bb8;   /* gefüllter Knopf „Lösung anzeigen“ */
@@ -301,6 +301,9 @@ html.kein-has #manFields .qz-inp-row.mit-fterm > .qz-lbl:first-child{ flex:0 0 a
   font-size:1.02em; line-height:1.35; padding:12px 18px; border:none; border-radius:24px;
   background:var(--ab-bl-knopf); color:#fff; cursor:pointer; margin:10px 0 2px;
   box-shadow:0 2px 5px var(--ab-schatten); font-family:inherit; }
+.btn-loesung[hidden]{ display:none; }
+/* Zusatz in einer eigenen Zeile - nur auf Knöpfen, sonst in Klammern dahinter */
+button .zeile2{ display:block; }
 @media(max-width:400px){
   .pruef-zeile > .pruef-knopf{ padding:9px 12px; font-size:.9em; }
 }
@@ -318,6 +321,12 @@ html.kein-has #manFields .qz-inp-row.mit-fterm > .qz-lbl:first-child{ flex:0 0 a
 .pill:has(input:checked){ background:var(--ab-gr-an) !important;
   border-color:var(--ab-gr) !important; color:var(--ab-gr-dunkel) !important; font-weight:bold; }
 .pill:disabled{ opacity:.5; cursor:default; }
+/* Aktive Ovale wirken kräftiger, ohne breiter zu werden: statt echter
+   Fettschrift ein feiner Schatten in Textfarbe - sonst rückt beim Umschalten
+   die ganze Reihe um ein, zwei Pixel. (Zwei Regeln: ältere Browser ohne :has()
+   verwerfen nur die zweite.) */
+.pill.on{ font-weight:inherit !important; text-shadow:0 0 .6px currentColor, 0 0 .6px currentColor; }
+.pill:has(input:checked){ font-weight:inherit !important; text-shadow:0 0 .6px currentColor, 0 0 .6px currentColor; }
 /* Ein Chip kann auch ein Kontrollkästchen umschließen - dann wirkt er ohne
    eigenes Skript. Fehlt diese Datei, sieht man schlicht das Kästchen. */
 label.pill{ display:inline-flex; align-items:center; user-select:none; }
@@ -370,7 +379,7 @@ html.dark .pill .pzahl{ opacity:.7; }
    Erkennen-Seiten. */
 .tile{ position:relative; display:flex; align-items:flex-start; gap:10px;
   flex:1 1 215px; min-width:0; text-align:left; background:var(--ab-neutral);
-  color:var(--ab-text) !important; border:2px solid var(--ab-rand); border-radius:11px;
+  color:var(--ab-text) !important; border:1.9px solid var(--ab-rand); border-radius:11px;
   padding:9px 11px; margin:0; font-size:.88em; line-height:1.25; cursor:pointer;
   font-family:inherit;
   /* Kacheln einer Zeile sind gleich hoch. Das steht hier ausdrücklich, weil
@@ -438,6 +447,10 @@ html.dark .tile > .tpunkte, html.dark .typ > .tpunkte{ color:#a5d6a7; }
 .tile.on .tname{ color:var(--ab-gr-dunkel); }
 .tile.on .tsub{ color:#3a6a3a; }
 .tile.empty{ border-style:dashed; }
+/* Eine Kachel, die gerade nicht drankommen kann (etwa weil ein nötiger Fall
+   aus ist): blass, bleibt aber anklickbar - der Klick schaltet das Nötige an. */
+.tile.gesperrt{ opacity:.45; }
+.tile.gesperrt:hover{ opacity:.7; }
 /* Kompakte Spielart: weniger Luft und kleinere Schrift - für Seiten mit
    vielen Kacheln oder Schaltern, wo die Aufgabe den Platz braucht.
    Anwendung: class="tiles vier eng" bzw. id="topControls" class="eng".    */
@@ -471,7 +484,7 @@ html.dark .tile > .tpunkte, html.dark .typ > .tpunkte{ color:#a5d6a7; }
 /* Gestrichelt ist, was nur zum Teil eingeschaltet ist - entweder gar keine
    Unterart (dann ist die Kachel aus) oder eben nicht alle. Der Strich ist
    deutlich zu sehen, sonst fällt der Unterschied gar nicht auf. */
-.tile.teil{ border-style:dashed; border-width:2px; }
+.tile.teil{ border-style:dashed; border-width:1.9px; }
 .tile.teil:not(.on){ border-color:var(--ab-rand-stark); }
 .tile.on.teil{ border-color:var(--ab-gr-dunkel) !important; }
 .pop label.aktuell{ box-shadow:0 0 0 2px var(--ab-gr); border-radius:6px;
@@ -579,7 +592,26 @@ html.dark details.auswahl{ border-color:#4a8a4a; }
 html.dark .einst > summary .einst-share:hover{ color:#9fc5e8; }
 html.dark .einst > summary .einst-share.copied{ color:#81c784; }
 
+/* Kurze Meldung unten in der Mitte, z. B. „✓ Link mit diesen Einstellungen
+   kopiert" nach dem Teilen-Zeichen (tlToast in theme-language.js) - im
+   selben Stil wie die Meldungen auf den Formel- und Erkennen-Seiten. */
+.tl-toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:10000;
+  box-sizing:border-box; max-width:calc(100vw - 32px); text-align:center;
+  background:#256b2a; color:#fff; padding:9px 16px; border-radius:20px; font-size:.9em; line-height:1.35;
+  box-shadow:0 2px 10px rgba(0,0,0,.18); opacity:0; pointer-events:none; transition:opacity .2s; }
+.tl-toast.zeigen{ opacity:.96; }
+.tl-toast.fehler{ background:#a83232; }
+html.dark .tl-toast{ background:#3d7a48; color:#fff; }
+html.dark .tl-toast.fehler{ background:#8c3a3a; }
+
 #genRow, #genRow2{ margin:8px 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+/* Der zweite „Neue Aufgabe"-Knopf steht rechtsbündig ganz unten im
+   aufklappbaren Lösungsweg bzw. in der Lösung - nur dort, wo die Seite lang
+   geworden ist; sonst reicht der Knopf über der Aufgabe. */
+.gen-unten{ display:flex; justify-content:flex-end; margin:12px 0 2px; }
+.gen-unten[hidden]{ display:none; }
+.gen-unten button{ font-size:1em; padding:10px 20px; margin:0; font-family:inherit; line-height:1.4; }
+@media (max-width:600px){ .gen-unten button{ padding:9px 13px; font-size:.94em; } }
 
 /* ── Automatische Aufgabe ─────────────────────────────────────────────────
    Ist sie an, dreht sich der Kreis vorn im Knopf, und ein Lichtbogen läuft
@@ -588,12 +620,17 @@ html.dark .einst > summary .einst-share.copied{ color:#81c784; }
 @keyframes abUmlauf{ to{ --ab-winkel:360deg; } }
 @property --ab-winkel{ syntax:'<angle>'; initial-value:0deg; inherits:false; }
 button.auto-an{ position:relative; }
+/* Der Kreis steht an und aus im selben Kasten, 1em im Quadrat. Sonst würde
+   der Knopf beim Einschalten etwas breiter (die Glyphe ist schmaler als der
+   gezeichnete Kreis), und alles dahinter rückte ein Stück weiter. */
+.auto-kreis{
+  display:inline-block; width:1em; height:1em; line-height:1em;
+  text-align:center; vertical-align:-.13em; overflow:hidden; }
 /* Der Kreis vorn im Knopf dreht sich. Gezeichnet wird er dafür selbst: eine
    Schriftzeichen-Glyphe sitzt nicht genau in der Mitte ihres Kastens und
    würde beim Drehen eiern. Die Glyphe rückt solange aus dem Bild. */
 button.auto-an .auto-kreis{
-  position:relative; display:inline-block; width:1em; height:1em;
-  vertical-align:-.13em; overflow:hidden; text-indent:-9em;
+  position:relative; text-indent:-9em;
   animation:abDreh 1.6s linear infinite; }
 button.auto-an .auto-kreis::before{
   content:''; position:absolute; inset:0; text-indent:0;
@@ -646,19 +683,19 @@ button.auto-an::after{
   padding:12px 14px; margin:4px auto 8px; max-width:min(660px, 96vw); text-align:left; }
 #manualPanel[hidden]{ display:none; }
 #manualPanel .mp-kopf{ font-weight:bold; margin-bottom:3px; }
-#manualPanel .mp-hinweis{ font-size:.85em; color:var(--ab-leise); margin-bottom:8px; line-height:1.35; }
-#manualPanel .mp-zeile{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-#manualPanel input[type=text]{ flex:1 1 220px; min-width:0; font-size:1em; padding:7px 9px;
+#manualPanel .mp-hinweis, #erkInhalt .erk-eigen .mp-hinweis{ font-size:.85em; color:var(--ab-leise); margin-bottom:8px; line-height:1.35; }
+#manualPanel .mp-zeile, #erkInhalt .erk-eigen .mp-zeile{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+#manualPanel input[type=text], #erkInhalt .erk-eigen input[type=text]{ flex:1 1 220px; min-width:0; font-size:1em; padding:7px 9px;
   border:1.5px solid var(--ab-neutral-r); border-radius:6px; background:var(--ab-weiss);
   color:var(--ab-text); font-family:inherit; }
-#manualPanel .meld{ font-size:.86em; margin-top:7px; line-height:1.4; }
-#manualPanel .meld.err{ color:#c0392b; }
-#manualPanel .meld.ok{ color:#2e7d32; }
+#manualPanel .meld, #erkInhalt .erk-eigen .meld{ font-size:.86em; margin-top:7px; line-height:1.4; }
+#manualPanel .meld.err, #erkInhalt .erk-eigen .meld.err{ color:#c0392b; }
+#manualPanel .meld.ok, #erkInhalt .erk-eigen .meld.ok{ color:#2e7d32; }
 #manualPanel .meld a{ color:inherit; }
 html.dark #manualPanel{ background:#172019; border-color:#3d5a3d; }
-html.dark #manualPanel input[type=text]{ background:#1b2026; color:#e7eae8; border-color:#4a5a4a; }
-html.dark #manualPanel .meld.err{ color:#ef9a9a; }
-html.dark #manualPanel .meld.ok{ color:#81c784; }
+html.dark #manualPanel input[type=text], html.dark #erkInhalt .erk-eigen input[type=text]{ background:#1b2026; color:#e7eae8; border-color:#4a5a4a; }
+html.dark #manualPanel .meld.err, html.dark #erkInhalt .erk-eigen .meld.err{ color:#ef9a9a; }
+html.dark #manualPanel .meld.ok, html.dark #erkInhalt .erk-eigen .meld.ok{ color:#81c784; }
 
 /* ── Fester Zufalls-Seed (vor allem fuer Lehrkraefte) ─────────────────────
    Klein und unauffaellig ganz unten in den Einstellungen.                 */
@@ -776,6 +813,63 @@ details.loesung > :not(summary), details.weg > :not(summary){
   margin-left:10px; margin-right:10px; }
 
 details.weg{ margin:8px 0 4px; }
+/* Die kurze Lösung (das Ergebnis) etwas größer und rot - wie auf den
+   Integralseiten. Der Lösungsweg darunter bleibt, wie er ist. */
+details.loesung > .res, details.loesung #loesung, details.loesung #solution,
+details.loesung #solutionContent, details.loesung .sol-ergebnis{ color:red; font-size:1.3em; text-align:center; }
+/* Skizzen in der Lösung stehen wie die Kurzlösung in der Mitte (der Abstand
+   für den Inhalt oben würde sie sonst an den linken Rand schieben). */
+details.loesung > .fn-bild{ margin-left:auto; margin-right:auto; }
+/* Die unsichtbare MathML-Fassung, die MathJax für Vorleseprogramme an jede
+   Formel hängt, ist oft breiter als die Formel selbst. In einem .scale-el zählte
+   sie beim Messen mit - die Formel wurde dann stärker verkleinert als nötig und
+   stand nicht mehr in der Mitte. Als üblicher „nur für Vorleseprogramme“-Kasten
+   nimmt sie keinen Platz mehr ein und bleibt trotzdem lesbar. */
+.scale-el mjx-container mjx-assistive-mml{ width:1px !important; height:1px !important; }
+html.dark details.loesung > .res, html.dark details.loesung #loesung, html.dark details.loesung #solution,
+html.dark details.loesung #solutionContent, html.dark details.loesung .sol-ergebnis{ color:#ef5350; }
+/* ── Zuklapp-Leiste am Ende aufgeklappter Bereiche ───────────────────────
+   theme-language.js hängt sie an Einstellungen, Lösung und Lösungsweg an;
+   ein Klick klappt den Bereich wieder zu.
+   - Einstellungen: eine kleine Lasche, die auf dem unteren Rahmen sitzt -
+     Rahmenfarbe und -stärke wie beim Bereich selbst.
+   - Lösung und Lösungsweg: ein schmaler Fuß in der Farbe der eigenen
+     Kopfzeile, damit er im hellblauen Bereich nicht untergeht.
+   Sonst (andere Bereiche): schmal und leise. */
+.zuklapp-leiste{ display:block; margin:10px 0 0; padding:4px 0 2px; border-top:1px solid rgba(0,0,0,.1);
+  color:var(--ab-leise, #7a8590); font-size:.74em; line-height:1.3; letter-spacing:.04em; text-align:center;
+  cursor:pointer; -webkit-user-select:none; user-select:none; border-radius:0 0 6px 6px; }
+.zuklapp-leiste:hover, .zuklapp-leiste:focus-visible{ color:var(--ab-text, #222); background:rgba(0,0,0,.035); outline:none; }
+html.dark .zuklapp-leiste{ border-top-color:rgba(255,255,255,.12); color:#8f9aa5; }
+html.dark .zuklapp-leiste:hover, html.dark .zuklapp-leiste:focus-visible{ color:#e3e8ec; background:rgba(255,255,255,.05); }
+
+details.einst > .zuklapp-leiste{ display:table; margin:12px auto -2px; padding:3px 18px 4px;
+  border:2px solid #000; border-bottom:none; border-radius:10px 10px 0 0;
+  background:none; color:var(--ab-text, #222); font-size:.76em; transition:background .15s; }
+details.einst > .zuklapp-leiste:hover,
+details.einst > .zuklapp-leiste:focus-visible{ background:rgba(0,0,0,.06); }
+html.dark details.einst > .zuklapp-leiste{ color:#c9d1d9; border-color:#4a545e; }
+/* Die Lasche nimmt genau die Rahmenfarbe des Bereichs. Der Inhalt eines
+   <details> hängt im eingebauten Inhaltsfach (::details-content) - über
+   dieses wird die Farbe weitergereicht; ältere Browser nehmen die Farben oben. */
+@supports selector(::details-content){
+  details.einst::details-content{ border-color:inherit; }
+  details.einst > .zuklapp-leiste,
+  html.dark details.einst > .zuklapp-leiste{ border-top-color:inherit; border-left-color:inherit; border-right-color:inherit; }
+}
+html.dark details.einst > .zuklapp-leiste:hover,
+html.dark details.einst > .zuklapp-leiste:focus-visible{ background:rgba(255,255,255,.08); }
+
+details.loesung > .zuklapp-leiste, details.weg > .zuklapp-leiste{ margin:12px -2px -11px; padding:5px 0 6px;
+  border-top:none; border-radius:0 0 10px 10px; font-size:.78em; letter-spacing:.03em; transition:background .15s; }
+details.weg > .zuklapp-leiste{ background:var(--ab-bl-rand); color:#0d3a68; }
+details.loesung > .zuklapp-leiste{ background:var(--ab-bl-knopf); color:#fff; }
+details.weg > .zuklapp-leiste:hover, details.weg > .zuklapp-leiste:focus-visible{ background:#a3c6ea; color:#0d3a68; }
+details.loesung > .zuklapp-leiste:hover, details.loesung > .zuklapp-leiste:focus-visible{ background:#185a9c; color:#fff; }
+html.dark details.weg > .zuklapp-leiste{ background:#2f4f6f; color:#e3eef9; }
+html.dark details.loesung > .zuklapp-leiste{ background:#1f5a96; color:#fff; }
+html.dark details.weg > .zuklapp-leiste:hover, html.dark details.weg > .zuklapp-leiste:focus-visible{ background:#38597a; color:#fff; }
+html.dark details.loesung > .zuklapp-leiste:hover, html.dark details.loesung > .zuklapp-leiste:focus-visible{ background:#2466a8; color:#fff; }
 details.weg > summary{ background:var(--ab-bl-rand); color:#0d3a68; box-shadow:none;
   padding:10px 16px; font-size:.95em; }
 details[open].weg{ border-color:var(--ab-bl-rand); background:var(--ab-weiss); }
@@ -957,7 +1051,7 @@ html.dark{
   --ab-gr-rand:   #3d5a3d;
   --ab-gr-dunkel: #a5d6a7;
   --ab-gr-an:     #24462a;
-  --ab-gr-aktuell:#376940;
+  --ab-gr-aktuell:#3d7547;
   --ab-bl-hell:   #16202b;
   --ab-bl-dunkel: #90caf9;
   --ab-bl-rand:   #2f4f6f;
@@ -1279,6 +1373,11 @@ html.dark .formel-frage{ background:#1f2a20; color:#a5d6a7; border-color:#3d5a3d
   background:var(--ab-weiss); }
 .pg-schritt-kopf{ font-weight:bold; color:var(--ab-gr-dunkel); margin-bottom:4px; }
 .pg-schritt-frage{ margin:2px 0 7px; }
+/* Bild zum Quizschritt, z. B. der bisher geschriebene Stand einer Rechnung */
+.pg-schritt-bild{ margin:2px 0 8px; }
+/* Überschriften der Schritte im Lösungsweg: eine eigene, deutliche Zeile */
+.weg-titel{ font-weight:bold; font-size:1.05em; color:var(--ab-gr-dunkel); margin:0 0 .45em;
+  padding:0 0 3px; border-bottom:1.5px solid var(--ab-gr-rand); }
 .pg-wahl{ display:flex; flex-wrap:wrap; gap:7px; justify-content:center; }
 /* Die Antwortknöpfe sitzen auf dem weißen Kasten des Schrittes - mit reinem
    Weiß wären sie nur am Rand zu erkennen. Darum eine Spur abgesetzt. */
@@ -1323,9 +1422,11 @@ html.dark .pg-schritt mjx-menclose{ color:#ffc266; }
 /* Gleichungsseiten: die Aufgaben-Gleichung hat festen Platz (mindestens so
    hoch wie eine mit Exponenten oder „f(x) =“) und steht darin mittig - so
    springt beim Wechsel der Aufgabe nichts darunter. Höhere Gleichungen
-   (Brüche) vergrößern den Platz einmal (polynome.js). */
+   (Brüche) vergrößern den Platz einmal: polynome.js setzt dafür --pg-platz,
+   der Grundwert von 4.05em bleibt dabei die Untergrenze. Er reicht auch für
+   eine Klammer mit Exponent wie (x − 3)². */
 body[data-gleichungsseite] #task{ display:inline-flex; flex-direction:column; justify-content:center;
-  align-items:center; min-height:3.95em; vertical-align:top; }
+  align-items:center; min-height:4.05em; min-height:max(4.05em, var(--pg-platz, 0px)); vertical-align:top; }
 /* Lösung eingeblendet: Eingabe gesperrt */
 .pg-gesperrt{ opacity:.75; }
 .pg-sperr-hinweis{ margin:6px auto 0; max-width:min(520px,94vw); font-size:.85em; color:var(--ab-leise);
@@ -1448,3 +1549,261 @@ html.dark .pg-fertig-zeile{ color:#a5d6a7; }
 .tc-reset:hover{ background:var(--ab-gr-an, #c8f0c8); color:var(--ab-gr-dunkel, #1a4a1a);
   border-color:var(--ab-gr, #2e7d32); }
 .tc-reset:active{ transform:translateY(1px); }
+
+/* ── Erkundung mit Schieberegler (Funktionsscharen, Extremalprobleme) ─────
+   Der Schalter Erkundung | Training steht unter den Einstellungen; in der
+   Erkundung ruhen Aufgabe und Aufgabenauswahl. */
+#ansichtRow{ display:flex; justify-content:center; margin:6px 0 10px; }
+#erkBox[hidden], #modeRow[hidden]{ display:none; }
+/* Der Trainingsteil steckt in einem Rahmen (Seiten mit aufgaben.js). Drinnen wie
+   direkt im body eine Flex-Spalte - sonst fallen Außenabstände zusammen. */
+#trainingBereich{ display:flex; flex-direction:column; }
+#trainingBereich[hidden]{ display:none; }
+body.erk-an #topControls, body.erk-an #genRow, body.erk-an #manualBox, body.erk-an #task,
+body.erk-an #taskNach, body.erk-an #modeRow{ display:none !important; }
+/* Alles Weitere steckt in #erkInhalt - andere Seiten haben eigene
+   Erkundungen mit eigenen erk-Klassen, die so unberührt bleiben. */
+#erkBox .erk-einleitung{ margin:2px 0 8px; font-size:.88em; color:var(--ab-leise, #6b757f); line-height:1.4; }
+#erkInhalt .erk-wahl{ margin:0 0 8px; }
+/* Term der Schar (bzw. Funktion) und darunter der Term zum aktuellen Wert:
+   jede Zeile mit festem Platz für Brüche und Exponenten - nichts springt */
+#erkInhalt .erk-formel{ display:flex; flex-direction:column; align-items:stretch; gap:0; margin:4px 0 2px; font-size:1.05em; }
+#erkInhalt .erk-formel > div{ min-height:2.6em; display:flex; flex-direction:column; justify-content:center; text-align:center; }
+#erkInhalt .erk-formel .scale-wrapper{ padding:0; margin-left:auto; margin-right:auto; }
+/* Erkundungen mit hervorgehobener Funktionsgleichung (Symmetrie, Steigung,
+   Grenzverhalten, Potenzgleichungen): oben steht nur die Gleichung - größer,
+   fett (\boldsymbol) und schwarz; die für die Begründung wichtigen Teile färbt
+   die Seite selbst ein. Die Zwischenrechnung steht unter der Zeichnung. */
+#erkInhalt .erk-formel.stark .erk-allg{ font-size:1.3em; color:var(--ab-text, #222); }
+#erkInhalt .erk-formel.stark .erk-jetzt{ color:var(--ab-text, #222); }
+html.dark #erkInhalt .erk-formel.stark .erk-allg{ color:#e3e8ec; }
+html.dark #erkInhalt .erk-formel.stark .erk-jetzt{ color:#e3e8ec; }
+#erkInhalt .erk-formel.erk-unten{ margin:2px 0 4px; }
+/* Schieberegler genau unter der x-Achse der Zeichnung (abErk.xRegler): so
+   breit wie das Bild, der Knopf steht senkrecht unter der Stelle. Eigenes
+   Aussehen, damit die Breite des Knopfs (18px) in jedem Browser stimmt. */
+#erkInhalt .erk-xregler{ max-width:min(560px, 94vw); margin:-4px auto 2px; }
+.erk-xreihe{ position:relative; height:24px; }
+.erk-xsl{ position:absolute; top:0; height:24px; margin:0; padding:0; -webkit-appearance:none; appearance:none;
+  background:transparent; cursor:pointer; --p:50%; }
+.erk-xsl:focus{ outline:none; }
+.erk-xsl:focus-visible{ outline:2px solid var(--ab-bl, #1565c0); outline-offset:1px; border-radius:6px; }
+.erk-xsl::-webkit-slider-runnable-track{ height:6px; border-radius:3px;
+  background:linear-gradient(to right, #2e7d32 0, #2e7d32 var(--p), #cfd8cf var(--p), #cfd8cf 100%); }
+.erk-xsl::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; box-sizing:border-box; width:18px; height:18px;
+  margin-top:-6px; border-radius:50%; background:#2e7d32; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); }
+.erk-xsl::-moz-range-track{ height:6px; border-radius:3px; background:#cfd8cf; }
+.erk-xsl::-moz-range-progress{ height:6px; border-radius:3px; background:#2e7d32; }
+.erk-xsl::-moz-range-thumb{ box-sizing:border-box; width:18px; height:18px; border-radius:50%; background:#2e7d32;
+  border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); }
+html.dark .erk-xsl::-webkit-slider-runnable-track{ background:linear-gradient(to right, #66bb6a 0, #66bb6a var(--p), #3a463c var(--p), #3a463c 100%); }
+html.dark .erk-xsl::-webkit-slider-thumb{ background:#66bb6a; border-color:#1b2026; }
+html.dark .erk-xsl::-moz-range-track{ background:#3a463c; }
+html.dark .erk-xsl::-moz-range-progress{ background:#66bb6a; }
+html.dark .erk-xsl::-moz-range-thumb{ background:#66bb6a; border-color:#1b2026; }
+#erkInhalt .erk-regler.erk-xwert{ justify-content:center; margin:0 auto 4px; }
+#erkInhalt .erk-regler.erk-xwert .erk-wert{ flex:0 0 auto; min-width:4.9em; }
+/* Zufall mit Fällen: kleiner Pfeil im Knopf, die Fälle im Fenster darunter */
+.erk-zufall .arr{ font-size:.75em; margin-left:5px; opacity:.7; padding:0 2px; }
+.pop-back{ position:fixed; inset:0; z-index:55; background:transparent; }
+.pop.erk-faelle-pop{ max-width:min(380px, 94vw); }
+.pop.erk-faelle-pop .pills{ margin:2px 0 0; }
+#erkInhalt .erk-formel .erk-jetzt{ color:var(--ab-gr-dunkel, #1a4a1a); }
+#erkInhalt .erk-regler{ display:flex; align-items:center; gap:12px; margin:6px auto 8px; max-width:560px; }
+#erkInhalt .erk-regler .sl{ flex:1 1 auto; min-width:110px; accent-color:var(--ab-gr, #2e7d32); height:26px; cursor:pointer; margin:0; }
+#erkInhalt .erk-regler .erk-name{ flex:0 0 auto; }
+/* Wert mit fester Breite - die Zahl wechselt, der Regler bleibt stehen */
+#erkInhalt .erk-regler .erk-wert{ flex:0 0 4.9em; white-space:nowrap; text-align:left; }
+#erkInhalt .erk-info .erk-zahlen{ min-height:1.9em; display:inline-flex; flex-wrap:wrap; align-items:center; gap:2px 14px; }
+/* Freie Eingabe von Termen (Funktionsscharen): breitere Felder, ein Punkt
+   mit zwei Feldern zwischen den Klammern */
+.qz-inp.qz-term{ width:8.5em; text-align:left; }
+.qz-inp.qz-term.breit{ width:13em; }
+.qz-punkt{ display:inline-flex; align-items:center; gap:2px; flex-wrap:nowrap; }
+.qz-klammer{ font-size:1.45em; line-height:1; padding:0 1px; color:var(--ab-text, #222); }
+.qz-klammer.qz-trenn{ font-size:1.15em; padding:0 3px; }
+html.dark .qz-klammer{ color:#e7eae8; }
+@media(max-width:560px){ .qz-inp.qz-term{ width:6.2em; } .qz-inp.qz-term.breit{ width:11em; } }
+/* ── Bausteine der Erkundungen (auch für künftige Seiten) ─────────────────
+   Beispielwahl: gleich große Nummern wie die Gradwahl bei „Polynomgrad",
+   darunter der Name des gewählten Beispiels - lange Namen schieben so
+   keine Knöpfe mehr in eine neue Zeile. */
+.erk-bspwahl{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 10px; margin:2px 0 4px; }
+.erk-bsp-lbl{ font-weight:bold; font-size:.92em; color:var(--ab-gr-dunkel, #1a4a1a); }
+/* eigener Schalter für die Zielgröße (Flächeninhalt, Umfang …) */
+.erk-zielwahl{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 10px; margin:6px 0 2px; }
+.erk-bspwahl .erk-nr{ display:inline-flex; flex-wrap:wrap; gap:4px; }
+.erk-bspwahl .erk-nr button{ min-width:2.4em; margin:0; padding:5px 9px; border-radius:9px;
+  font-size:.88rem; font-weight:700; line-height:1.2; }
+.erk-bspwahl .erk-nr button.on{ background:var(--ab-gr, #2e7d32); color:#fff; border-color:var(--ab-gr, #2e7d32); }
+.erk-bspwahl .erk-bsp-name{ flex:0 0 100%; text-align:center; font-weight:bold; font-size:.95em; min-height:1.4em; }
+html.dark .erk-bsp-lbl{ color:#a5d6a7; }
+html.dark .erk-bspwahl .erk-nr button.on{ background:#2e7d32; color:#fff; border-color:#4caf50; }
+/* runder Start-/Halteknopf vor dem Schieberegler */
+.erk-play{ flex:0 0 auto; width:36px; height:36px; margin:0; padding:0; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+  border:2px solid var(--ab-gr, #2e7d32); background:var(--ab-weiss, #fff); color:var(--ab-gr, #2e7d32);
+  box-shadow:none; transition:background .15s, color .15s; }
+.erk-play svg{ display:block; width:16px; height:16px; }
+.erk-play:hover{ background:var(--ab-gr-an, #c8f0c8); filter:none; }
+.erk-play.laeuft{ background:var(--ab-gr, #2e7d32); color:#fff; }
+.erk-play.laeuft:hover{ background:#256b2a; }
+html.dark .erk-play{ background:#1b2026; color:#81c784; border-color:#4caf50; }
+html.dark .erk-play:hover{ background:#26352a; }
+html.dark .erk-play.laeuft{ background:#2e7d32; color:#fff; }
+/* Schloss neben einem Regler: hält den Wert fest, wenn das Beispiel wechselt */
+.erk-schloss{ flex:0 0 auto; width:34px; height:34px; margin:0; padding:0; border-radius:50%; font-size:.95em; line-height:1;
+  border:1.5px solid var(--ab-neutral-r, #aaa); background:var(--ab-weiss, #fff); cursor:pointer; box-shadow:none; }
+.erk-schloss:hover{ background:var(--ab-neutral, #f3f3f3); filter:none; }
+.erk-schloss.zu{ border-color:#b06c00; background:#fff4e0; }
+html.dark .erk-schloss{ background:#1b2026; border-color:#4a535b; }
+html.dark .erk-schloss.zu{ background:#3a2a10; border-color:#c98a2a; }
+#erkInhalt .erk-optionen{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; margin:4px 0 6px; }
+#erkInhalt .erk-optionen label.opt{ margin:0; }
+#erkInhalt .erk-bild{ max-width:min(560px, 94vw); margin:6px auto; }
+/* zwei Bilder nebeneinander (Figur und Zielfunktion), schmal untereinander -
+   auch in der Skizze des Lösungswegs */
+.erk-bilder{ display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; align-items:start; max-width:980px; margin:6px auto; }
+.erk-bilder > .fn-bild{ max-width:none; margin:4px 0; }
+/* Untereinander nutzt jedes Bild die volle Breite (sonst schrumpft es mit
+   „margin:auto" im Raster auf 300 px). */
+@media(max-width:720px){ .erk-bilder{ grid-template-columns:1fr; } .erk-bilder > .fn-bild{ width:100%; max-width:600px; margin:4px auto; } }
+#erkInhalt .erk-info{ max-width:640px; margin:6px auto 4px; font-size:.95em; }
+#erkInhalt .erk-info .erk-zeile{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin:4px 0; }
+#erkInhalt .erk-info .erk-lbl{ flex:0 0 9.5em; font-weight:bold; color:var(--ab-gr-dunkel, #1a4a1a); font-size:.92em; }
+#erkInhalt .erk-info .erk-leise{ color:var(--ab-leise, #6b757f); font-size:.9em; }
+#erkInhalt .erk-info .erk-text{ margin:8px 0 0; font-size:.92em; color:var(--ab-leise, #6b757f); }
+html.dark #erkInhalt .erk-formel .erk-jetzt, html.dark #erkInhalt .erk-info .erk-lbl{ color:#a5d6a7; }
+@media(max-width:560px){ #erkInhalt .erk-info .erk-lbl{ flex-basis:100%; } }
+/* Grundaussehen der Zeichnungen (fn-plot) - die Analysis-Seiten haben
+   dieselben Regeln noch einmal in der Seite; hier für die übrigen Seiten
+   mit Erkundung (abErk.plot in aufgaben.js). */
+.fn-plot{ width:100%; height:auto; display:block; }
+.fn-plot .fn-gitter line{ stroke:#d7e2d7; stroke-width:1; }
+.fn-plot .fn-achse line{ stroke:#9aa59a; stroke-width:1.6; }
+.fn-plot .fn-achse polygon{ fill:#9aa59a; stroke:none; }
+.fn-plot .fn-zahl text{ font:12px Calibri,sans-serif; fill:#667; }
+.fn-plot .fn-achsname{ font:italic 13px Calibri,sans-serif; fill:#667; }
+.fn-plot .fn-kurve{ fill:none; stroke:#2e7d32; stroke-width:2.4; }
+.fn-plot .fn-tangente{ fill:none; stroke:#c62828; stroke-width:2; }
+.fn-plot .fn-normale{ fill:none; stroke:#6a3fb5; stroke-width:2; stroke-dasharray:6 4; }
+.fn-plot .fn-hilf{ stroke:#8a97a5; stroke-dasharray:2 4; }
+.fn-plot .fn-lot{ stroke:#9aa59a; stroke-width:1.2; stroke-dasharray:4 3; }
+.fn-plot .fn-gerade{ fill:none; stroke:#1565c0; stroke-width:2; }
+.fn-plot circle.fn-erg{ fill:#c62828; }
+.fn-plot circle.fn-hilf{ fill:#1565c0; stroke:none; }
+.fn-plot circle.fn-frage{ fill:#fff; stroke:#c62828; stroke-width:2.2; }
+.fn-plot text.fn-pname{ font:italic bold 14px Calibri,sans-serif; }
+.fn-plot text.fn-erg, .fn-plot text.fn-frage{ fill:#c62828; }
+/* Beschriftungen tragen die Klasse ihrer Linie mit - deren Striche gelten hier
+   nicht. Punktnamen bekommen stattdessen einen hellen Rand, damit sie vor
+   Gitter und Graph lesbar bleiben. */
+.fn-plot text.fn-kname{ stroke:none; }
+.fn-plot text.fn-pname{ stroke:#fff; stroke-width:3.5px; stroke-linejoin:round; stroke-dasharray:none; paint-order:stroke; }
+html.dark .fn-plot text.fn-pname{ stroke:#1b2026; }
+/* Spiegelbilder (Symmetrie): an der y-Achse blau, am Ursprung orange - wie
+   die geraden und ungeraden Exponenten in den Formeln */
+.fn-plot line.fn-sp-y{ stroke:#1565c0; stroke-width:1.6; stroke-dasharray:5 4; }
+.fn-plot line.fn-sp-o{ stroke:#c05a00; stroke-width:1.6; stroke-dasharray:5 4; }
+.fn-plot circle.fn-sp-y{ fill:#fff; stroke:#1565c0; stroke-width:2.6; }
+.fn-plot circle.fn-sp-o{ fill:#fff; stroke:#c05a00; stroke-width:2.6; }
+html.dark .fn-plot line.fn-sp-y, html.dark .fn-plot circle.fn-sp-y{ stroke:#7fb6ff; }
+html.dark .fn-plot line.fn-sp-o, html.dark .fn-plot circle.fn-sp-o{ stroke:#ffb27f; }
+html.dark .fn-plot circle.fn-sp-y, html.dark .fn-plot circle.fn-sp-o{ fill:#1b2026; }
+.fn-plot text.fn-hilf{ fill:#1565c0; }
+.fn-plot .fn-pfeil line{ stroke:#c62828; stroke-width:2.4; }
+.fn-plot .fn-pfeil polygon{ fill:#c62828; }
+.fn-plot circle.erk-ziehbar{ cursor:grab; stroke:#fff; stroke-width:2; }
+.erk-ziehflaeche{ cursor:ew-resize; -webkit-user-select:none; user-select:none; }
+html.dark .fn-plot .fn-gitter line{ stroke:#2d3a2f; }
+html.dark .fn-plot .fn-achse line{ stroke:#6b7a6b; }
+html.dark .fn-plot .fn-achse polygon{ fill:#6b7a6b; }
+html.dark .fn-plot .fn-zahl text, html.dark .fn-plot .fn-achsname{ fill:#9aa5b1; }
+html.dark .fn-plot .fn-kurve{ stroke:#7cc47f; }
+html.dark .fn-plot .fn-tangente{ stroke:#ef8e8e; }
+html.dark .fn-plot .fn-normale{ stroke:#b89cf0; }
+html.dark .fn-plot .fn-lot{ stroke:#6b7a6b; }
+html.dark .fn-plot .fn-gerade{ stroke:#7fb3f0; }
+html.dark .fn-plot circle.fn-erg{ fill:#ef8e8e; }
+html.dark .fn-plot circle.fn-hilf{ fill:#7fb3f0; }
+html.dark .fn-plot text.fn-erg{ fill:#ef8e8e; }
+html.dark .fn-plot text.fn-hilf{ fill:#7fb3f0; }
+html.dark .fn-plot .fn-pfeil line{ stroke:#ef8e8e; }
+html.dark .fn-plot .fn-pfeil polygon{ fill:#ef8e8e; }
+html.dark .fn-plot circle.erk-ziehbar{ stroke:#1b2026; }
+/* „⟳ Zufall" neben den Nummern der Beispiele */
+.erk-bspwahl .erk-zufall{ margin:0; padding:5px 11px; border-radius:9px; font-size:.88rem; font-weight:700; line-height:1.2; }
+.erk-bspwahl .erk-zufall.on{ background:var(--ab-gr, #2e7d32); color:#fff; border-color:var(--ab-gr, #2e7d32); }
+/* Fälle in der Erkundung (Symmetrie, Grenzverhalten): Ovale über der Zeichnung */
+#erkInhalt .erk-faelle{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:4px 0 6px; }
+#erkInhalt .erk-faelle .erk-bsp-lbl{ align-self:center; margin-right:4px; }
+#erkInhalt .erk-faelle .pill{ margin:0; }
+#erkInhalt .erk-info .erk-legende{ margin:6px 0 0; font-size:.85em; color:var(--ab-leise, #6b757f); }
+/* Erkundung „Regler": je Koeffizient ein Schieberegler, zwei Spalten, wenn Platz ist;
+   „✎ Eigene": Eingabezeile für eine eigene Funktion (wie das Feld der eigenen Aufgabe) */
+#erkInhalt .erk-koef{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:0 22px; max-width:640px; margin:2px auto 6px; }
+#erkInhalt .erk-koef .erk-regler{ margin:1px 0; max-width:none; gap:8px; }
+#erkInhalt .erk-koef .erk-regler .erk-wert{ flex-basis:6.6em; }
+#erkInhalt .erk-eigen{ max-width:640px; margin:2px auto 8px; text-align:left; }
+#erkInhalt .erk-eigen .erk-eigen-vor{ flex:0 0 auto; }
+/* Skizzen mit mehreren Kurven: weitere Graphen der Schar blass, Ortskurve
+   gestrichelt, Spur, Zielfunktion, Flächen (Rechteck unter dem Graphen) */
+.fn-plot .fn-schar{ fill:none; stroke:#2e7d32; stroke-width:1.2; opacity:.3; }
+.fn-plot .fn-ortskurve{ fill:none; stroke:#c62828; stroke-width:2; stroke-dasharray:7 5; }
+.fn-plot .fn-spur{ fill:none; stroke:#ef6c00; stroke-width:2.6; opacity:.75; }
+.fn-plot .fn-ziel{ fill:none; stroke:#1565c0; stroke-width:2.4; }
+.fn-plot .fn-flaeche{ fill:rgba(21,101,192,.16); stroke:#1565c0; stroke-width:1.8; }
+html.dark .fn-plot .fn-schar{ stroke:#7cc47f; opacity:.35; }
+html.dark .fn-plot .fn-ortskurve{ stroke:#ef8e8e; }
+html.dark .fn-plot .fn-spur{ stroke:#ffb067; }
+html.dark .fn-plot .fn-ziel{ stroke:#7fb3f0; }
+html.dark .fn-plot .fn-flaeche{ fill:rgba(127,179,240,.18); stroke:#7fb3f0; }
+/* zweiter Graph, hervorgehobene Strecke, Grenzlinie und Namen an Kurven */
+.fn-plot .fn-kurve2{ fill:none; stroke:#6a3fb5; stroke-width:2.2; }
+.fn-plot .fn-strecke{ stroke:#1565c0; stroke-width:3.2; stroke-linecap:round; }
+.fn-plot .fn-grenze{ stroke:#8a97a5; stroke-width:1.6; stroke-dasharray:6 4; }
+.fn-plot text.fn-kname{ font:italic bold 14px Calibri,sans-serif; fill:#2e7d32; }
+.fn-plot text.fn-kname.k2{ fill:#6a3fb5; }
+.fn-plot text.fn-kname.grenze{ font-weight:normal; fill:#6b7682; }
+html.dark .fn-plot .fn-kurve2{ stroke:#b89cf0; }
+html.dark .fn-plot .fn-strecke{ stroke:#7fb3f0; }
+html.dark .fn-plot text.fn-kname{ fill:#7cc47f; }
+html.dark .fn-plot text.fn-kname.k2{ fill:#b89cf0; }
+html.dark .fn-plot text.fn-kname.grenze{ fill:#9aa5b1; }
+
+/* ── Bildkacheln: Funktionen auswählen ─────────────────────────────────────
+   (Weitere Standardableitungen, Graph erkennen) - wie die Formkacheln bei
+   „Körper erkennen“: kleines Bild über dem Namen. Tippen schaltet um, langes
+   Drücken, Rechtsklick oder ▾ öffnet die Unterpunkte (kleine Kacheln in einem
+   .pop), gestrichelt = nur ein Teil gewählt. */
+.bk-leiste{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:6px 0 2px; }
+.bk{ position:relative; width:96px; min-height:66px; display:flex; flex-direction:column; align-items:center;
+  justify-content:flex-end; gap:2px; cursor:pointer; margin:0; padding:5px 8px 4px; box-sizing:border-box;
+  border:3px solid #e2eae3; border-radius:13px; background:var(--ab-weiss); color:#4a5a4c;
+  font-family:inherit; font-size:12px; font-weight:bold; line-height:1.15; box-shadow:none;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+.bk:hover{ background:#f3f8f3; }
+.bk svg{ display:block; width:46px; height:34px; color:#2e7d32; opacity:.45; transition:opacity .12s; }
+.bk .bk-name{ font-size:12px; white-space:nowrap; }
+.bk .bk-name sub{ font-size:.75em; }
+.bk .bk-mehr{ white-space:normal; text-align:center; font-size:11px; line-height:1.1; }
+.bk .bk-zahl{ font-weight:normal; font-size:10px; opacity:.8; min-height:11px; }
+.bk .arr{ position:absolute; top:2px; right:4px; padding:2px 3px; font-size:10px; color:#9db3a0; cursor:pointer; }
+.bk.on{ border-color:#4caf50; background:var(--ab-gr-an); color:#14481a; box-shadow:0 2px 9px rgba(76,175,80,.32); }
+.bk.on:hover{ background:#b6e8b6; }
+.bk.on svg{ opacity:1; }
+.bk.on .arr{ color:#3c9040; }
+.bk.teil{ border-style:dashed; }
+.bk.breit{ width:118px; }
+.bk-hinweis{ font-size:.78em; color:var(--ab-leise); text-align:center; margin:4px 0 2px; }
+/* im aufgeklappten Bereich: kleinere Kacheln */
+.pop.bk-pop{ max-width:min(560px, 94vw); }
+.pop.bk-pop .bk-leiste{ justify-content:flex-start; gap:6px; margin:2px 0 0; }
+.pop.bk-pop .bk{ width:78px; min-height:56px; border-width:2px; border-radius:10px; padding:4px 5px 3px; }
+.pop.bk-pop .bk svg{ width:40px; height:28px; }
+.pop.bk-pop .bk-hinweis{ text-align:left; margin-top:6px; }
+html.dark .bk{ border-color:#3a443c; background:#1e2429; color:#a9b8ab; }
+html.dark .bk:hover{ background:#232b26; }
+html.dark .bk svg{ color:#81c784; }
+html.dark .bk.on{ border-color:#4caf50; background:#1e4620; color:#d6f2d8; }
+html.dark .bk.on:hover{ background:#24552a; }

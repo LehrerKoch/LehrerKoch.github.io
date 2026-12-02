@@ -1273,6 +1273,10 @@ function baue(host, opt){
     }
     Z.bewegt = true;
     anwenden(Z, dx, dy, pos);
+    /* Liegt jetzt etwas außerhalb, wächst der Kasten (Bodengitter, Achsen,
+       Ebenen) schon beim Ziehen mit - nicht erst beim Loslassen, sonst
+       spränge das Bild danach noch einmal. Maßstab und Ausschnitt bleiben. */
+    bereichBerechnen(true);
     neuMalen();
     felderBald();
   }
@@ -1287,8 +1291,8 @@ function baue(host, opt){
     /* nach dem Ziehen bleibt nichts ausgewählt - die Pfeile kommen beim
        nächsten Darüberfahren wieder, sonst lägen sie anderen Griffen im Weg */
     I.gewaehlt = null; I.fokus = null;
-    /* Liegt jetzt etwas außerhalb, wächst der Kasten mit - Maßstab und
-       Ausschnitt bleiben aber stehen: das Bild springt nicht. */
+    /* Der Kasten ist beim Ziehen schon mitgewachsen - hier ändert sich
+       nichts mehr; Maßstab und Ausschnitt bleiben ohnehin stehen. */
     bereichBerechnen(true);
     zeichnen(); felderAbgleichen(); geaendert();
   }
@@ -1310,11 +1314,17 @@ function baue(host, opt){
       return;
     }
     if (Z.modus === 'gerade'){
-      /* Stützpunkt auf der Geraden: in Schritten zum nächsten Gitterpunkt */
+      /* Stützpunkt auf der Geraden: nicht nur von Gitterpunkt zu Gitterpunkt
+         (die liegen oft weit auseinander), sondern in feinen Schritten - ½, ¼,
+         ⅕ oder ⅒ des kleinsten Gitterschritts w, je nachdem, wie lang w im
+         Bild ist. Nahe an einem Gitterpunkt rastet er dort ein. */
       var w = gitterSchritt(b.u), Ag = S(b.p), Wg = S(add(b.p, w)), dg = [Wg[0] - Ag[0], Wg[1] - Ag[1]], Lg = dg[0] * dg[0] + dg[1] * dg[1];
       if (Lg < 1e-6) return;
-      var tg = Math.round((dx * dg[0] + dy * dg[1]) / Lg);
-      o.p = add(b.p, mul(w, tg));
+      var roh = (dx * dg[0] + dy * dg[1]) / Lg, lw = Math.sqrt(Lg), mt = feinTeiler(lw);
+      var a0 = gitterAnker(b.p, w), ak = (a0 === null) ? 0 : a0;
+      var tg = ak + Math.round((roh - ak) * mt) / mt;
+      if (a0 !== null){ var tk = ak + Math.round(roh - ak); if (Math.abs(roh - tk) * lw < 6) tg = tk; }
+      o.p = add(b.p, mul(w, rund(tg)));
       Z.ort = o.p;
       Z.info = (o.pName || T('Stützpunkt ', 'support point ')) + punktText(o.p);
       return;
@@ -1335,7 +1345,7 @@ function baue(host, opt){
     if (Z.modus === 'frei'){
       e = [stufe(dx / K(), s), stufe(-dy / K(), s), 0];
     } else if (Z.modus === 'ebene'){
-      e = inDerEbene(b, Z.start3, pos);
+      e = inDerEbene(b, Z.start3, pos, Z.rolle === 'p');
       if (!e) return;
     } else {
       var i = Z.modus, dr = Z.achsDir, L = dr[0] * dr[0] + dr[1] * dr[1];
@@ -1379,15 +1389,46 @@ function baue(host, opt){
       Koordinaten Vielfache der Schrittweite sind (u = (4|6|10) → (2|3|5)) */
   function gitterSchritt(u){
     var s = I.schritt || 1, m = u.map(function(x){ return x / s; });
-    if (!m.every(function(x){ return Math.abs(x - Math.round(x)) < 1e-9; })) return u;
+    if (!m.every(function(x){ return Math.abs(x - Math.round(x)) < 1e-9; })){
+      /* Brüche (z. B. nach dem Strecken: (3|1,5|3)): die kleinste
+         ganzzahlige Richtung, mal der Schrittweite → (2|1|2) */
+      var gz = schoen(m);
+      if (gz.every(function(x){ return Math.abs(x - Math.round(x)) < 1e-9; }) && !istNull(gz)) return gz.map(function(x){ return rund(x * s); });
+      return u;
+    }
     var g = 0;
     m.forEach(function(x){ g = ggT(g, Math.round(Math.abs(x))); });
     return (g > 1) ? mul(u, 1 / g) : u;
   }
+  /** Festgehalten: wie fein der Stützpunkt rückt - ein Bruchteil 1/m des
+      Gitterschritts (½, ¼, ⅕ oder ⅒), so dass ein Schritt im Bild noch gut
+      10 Pixel lang ist. So bleiben die Koordinaten lesbare Dezimalzahlen. */
+  function feinTeiler(px){
+    var m = 1;
+    [2, 4, 5, 10].forEach(function(k){ if (px / k >= 10) m = k; });
+    return m;
+  }
+  /** Gerade fest: der Parameter t in [0; 1), für den p + t·w ein Punkt des
+      Gitters ist - null, wenn die Gerade keinen Gitterpunkt trifft */
+  function gitterAnker(p, w){
+    var s = I.schritt || 1, i = [0, 1, 2].sort(function(a, b){ return Math.abs(w[b]) - Math.abs(w[a]); })[0];
+    if (Math.abs(w[i]) < EPS) return null;
+    var n = Math.ceil(Math.abs(w[i]) / s) + 1, g0 = Math.floor(p[i] / s);
+    for (var k = -n; k <= n; k++){
+      var t = ((g0 + k) * s - p[i]) / w[i];
+      t -= Math.floor(t);
+      if (t > 1 - 1e-9) t = 0;
+      var ok = [0, 1, 2].every(function(j){ var x = (p[j] + t * w[j]) / s; return Math.abs(x - Math.round(x)) < 1e-7; });
+      if (ok) return rund(t);
+    }
+    return null;
+  }
   /** Ebene fest: Bildpunkt → Verschiebung innerhalb der Ebene. Der Punkt
       rastet auf den Kreuzungen des Rasters ein, das auf der Ebene zu sehen
-      ist: zwei Koordinaten in Schritten, die dritte folgt aus der Gleichung. */
-  function inDerEbene(b, start, pos){
+      ist: zwei Koordinaten in Schritten, die dritte folgt aus der Gleichung.
+      fein (Stützpunkt): dazwischen geht es in feineren Schritten weiter -
+      nur nahe an einer Kreuzung rastet er dort ein. */
+  function inDerEbene(b, start, pos, fein){
     var C = CAM, n = b.n, den = dot(n, C.n);
     if (Math.abs(den) / (laenge(n) || 1) < 0.08) return null;    /* Ebene von der Kante gesehen */
     var X = MX + (pos[0] - I.W / 2 - I.pan[0]) / K(), Y = MY - (pos[1] - I.H / 2 - I.pan[1]) / K();
@@ -1395,9 +1436,22 @@ function baue(host, opt){
     var t = (b.d - dot(n, basisP)) / den, q = va(basisP, vm(C.n, t));
     var ord = [0, 1, 2].sort(function(i, j){ return Math.abs(n[i]) - Math.abs(n[j]); }), c = ord[2];
     if (Math.abs(n[c]) < EPS) return null;
-    var q2 = [0, 0, 0];
-    q2[ord[0]] = stufe(q[ord[0]], I.schritt); q2[ord[1]] = stufe(q[ord[1]], I.schritt);
-    q2[c] = rund((b.d - n[ord[0]] * q2[ord[0]] - n[ord[1]] * q2[ord[1]]) / n[c]);
+    var s = I.schritt;
+    var auf = function(x, y){
+      var r = [0, 0, 0]; r[ord[0]] = x; r[ord[1]] = y;
+      r[c] = rund((b.d - n[ord[0]] * x - n[ord[1]] * y) / n[c]);
+      return r;
+    };
+    var q2 = auf(stufe(q[ord[0]], s), stufe(q[ord[1]], s));
+    if (fein){
+      var A0 = S(q2);
+      if (Math.hypot(A0[0] - pos[0], A0[1] - pos[1]) >= 6){
+        var B1 = S(auf(q2[ord[0]] + s, q2[ord[1]])), B2 = S(auf(q2[ord[0]], q2[ord[1]] + s));
+        var px = Math.min(Math.hypot(B1[0] - A0[0], B1[1] - A0[1]), Math.hypot(B2[0] - A0[0], B2[1] - A0[1]));
+        var sf = s / feinTeiler(px);
+        q2 = auf(rund(stufe(q[ord[0]], sf)), rund(stufe(q[ord[1]], sf)));
+      }
+    }
     return sub(q2, start);
   }
   /** einen Vektor eines Objekts setzen und Abhängiges nachziehen;

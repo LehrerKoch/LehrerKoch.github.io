@@ -774,6 +774,8 @@
         /* Zu breite Formeln verkleinern - sonst ragen sie auf schmalen
            Bildschirmen heraus. */
         if (window.abFormelnPassen) abFormelnPassen(node);
+        /* ebenso ein Bild zum Schritt (z. B. ein Rechenschema) */
+        if (window.scaleToFit) [].forEach.call(node.querySelectorAll('.scale-el'), function(e){ scaleToFit(e); });
       }).catch(function(){});
     }
     /* Rueckmeldungen enthalten Formeln - ohne diesen Satz bliebe im Kasten
@@ -825,8 +827,13 @@
       /* Woran gerade gearbeitet wird, steht in jedem Schritt oben - sonst muss
          man zur Aufgabe zurückblättern. */
       var gl = s.gleichung || (typeof opt.gleichung === 'function' ? opt.gleichung(s, idx) : opt.gleichung);
+      /* s.bild: ein Bild zum Schritt (HTML oder Funktion) - etwa der bisher
+         geschriebene Stand einer Rechnung, in dem die gefragte Stelle
+         markiert ist. */
+      var bild = (typeof s.bild === 'function') ? s.bild(s, idx) : s.bild;
       box.innerHTML = '<div class="pg-schritt-kopf">' + (idx + 1) + '. ' + (s.titel || '') + '</div>'
                     + (gl ? '<div class="pg-schritt-gl">\\(' + gl + '\\)</div>' : '')
+                    + (bild ? '<div class="pg-schritt-bild">' + bild + '</div>' : '')
                     + (s.frage ? '<div class="pg-schritt-frage">' + s.frage + '</div>' : '');
       host.appendChild(box);
 

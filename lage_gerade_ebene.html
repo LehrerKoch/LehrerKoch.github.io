@@ -1780,7 +1780,24 @@ function buildPills(host, opts, obj, onChange){
   opts.forEach(o => {
     const b = el('button', { type: 'button', class: 'pill', data: { v: o.v } }, esc(W(o.t)));
     if (o.title) b.title = W(o.title);
+    /* Langes Drücken (oder Rechtsklick) wählt nur dieses Oval. */
+    let timer = null, lang = false;
+    const nurDieses = () => {
+      lang = true;
+      opts.forEach(x => { obj[x.v] = (x.v === o.v); });
+      paintPills(host, obj);
+      onChange();
+    };
+    b.addEventListener('pointerdown', ev => {
+      if (ev.button != null && ev.button !== 0) return;
+      lang = false;
+      timer = setTimeout(nurDieses, LONGPRESS_MS);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => b.addEventListener(e, () => clearTimeout(timer)));
+    b.addEventListener('contextmenu', ev => { ev.preventDefault(); clearTimeout(timer); nurDieses(); });
     b.addEventListener('click', () => {
+      clearTimeout(timer);
+      if (lang){ lang = false; return; }
       if (obj[o.v] && !opts.filter(x => x.v !== o.v).some(x => obj[x.v])) return;
       obj[o.v] = !obj[o.v];
       paintPills(host, obj);
@@ -4281,7 +4298,11 @@ function makeManual(id, v){ return genLGE(null, v.f || 'koo', v); }
         ev.preventDefault(); ev.stopPropagation();
         var ziel = document.getElementById('btnShare');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

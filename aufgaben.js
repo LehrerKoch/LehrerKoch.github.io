@@ -353,8 +353,11 @@
          mischen sich Gruppen mit Unterpunkten darunter, liesse sich die
          Leiste mit „nur dieser" gar nicht vollstaendig umschalten - es
          blieben die Gruppen stehen, und das sieht nach einem Fehler aus. */
+      /* Unterpunkte bei anderen Knöpfen stören nicht: Haben alle ein eigenes
+         Hauptkästchen, lässt sich die Leiste vollständig umschalten - die
+         Knöpfe mit Unterpunkten öffnen beim langen Druck weiter ihr Menü. */
       var leisteEinfach = arten.every(function(a){
-        return a.haupt && !(a.subs && a.subs.length) && !a.zusatzId && !a.menue;
+        return a.haupt && !a.zusatzId && !a.menue;
       });
       var nurDieserMoeglich = function(){
         return art.nurDieser !== false && leisteEinfach && !!art.haupt
@@ -856,7 +859,11 @@
      Jede Seite hat unten im Bereich schon einen Knopf, der einen Link auf
      genau diese Einstellungen kopiert. Das Zeichen oben drueckt ihn - so
      bleibt ueberall dasselbe im Link, und keine Seite braucht dafuer
-     eigenen Code. */
+     eigenen Code. Seiten ohne solchen Knopf nennen den Link selbst:
+       window.einstellungsLink = function(){ return urlSchreiben(false); };
+     Da der Knopf meist im zugeklappten Bereich liegt, saehe niemand seine
+     Rueckmeldung - darum meldet unten ein Toast (tlLinkKopiert in
+     theme-language.js), ob das Kopieren geklappt hat. */
   function einstShareKnopf(wo){
     return document.getElementById('btnShare')
         || (wo && wo.querySelector('.share-line .share-btn'))
@@ -869,9 +876,14 @@
       k.addEventListener('click', function(ev){
         /* Sonst klappt der ganze Bereich beim Druck auf das Zeichen um. */
         ev.preventDefault(); ev.stopPropagation();
-        var ziel = einstShareKnopf(k.closest('.einst'));
-        if (!ziel) return;
-        ziel.click();
+        var ziel = einstShareKnopf(k.closest('.einst')), tun = null;
+        if (ziel) tun = function(){ ziel.click(); };
+        else if (typeof window.einstellungsLink === 'function')
+          tun = function(){ abKopiere(window.einstellungsLink(), null); };
+        if (!tun) return;
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(tun, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else tun();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });
@@ -1159,6 +1171,94 @@
       document.fonts.ready.then(function(){ setTimeout(function(){ abFormelnPassen(document); }, 60); });
   } catch (e) {}
 
+  /* Ovale aus reinem HTML (label.pill mit einem Kästchen): langes Drücken
+     oder Rechtsklick wählt nur dieses Oval seiner Reihe. Die Seite erfährt
+     es über die gewohnten change-Ereignisse. */
+  (function(){
+    var timer = null, lang = null;
+    function kaestchen(l){ return l ? l.querySelector('input[type="checkbox"]') : null; }
+    function ovalVon(ev){
+      var l = ev.target && ev.target.closest ? ev.target.closest('label.pill') : null;
+      return (l && l.parentElement && l.parentElement.classList.contains('pills') && kaestchen(l)) ? l : null;
+    }
+    function nurDieses(l){
+      var ziel = kaestchen(l);
+      if (!ziel || ziel.disabled) return;
+      if (!ziel.checked){ ziel.checked = true; ziel.dispatchEvent(new Event('change', { bubbles: true })); }
+      Array.prototype.forEach.call(l.parentElement.querySelectorAll(':scope > label.pill input[type="checkbox"]'), function(i){
+        if (i !== ziel && i.checked && !i.disabled){ i.checked = false; i.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+    }
+    document.addEventListener('pointerdown', function(ev){
+      if (ev.button != null && ev.button !== 0) return;
+      var l = ovalVon(ev);
+      clearTimeout(timer); lang = null;
+      if (!l) return;
+      timer = setTimeout(function(){ lang = l; nurDieses(l); }, LANGDRUCK);
+    }, true);
+    ['pointerup', 'pointercancel'].forEach(function(e){
+      document.addEventListener(e, function(){ clearTimeout(timer); }, true);
+    });
+    document.addEventListener('pointerout', function(ev){
+      if (ovalVon(ev) && !(ev.relatedTarget && ev.target.closest('label.pill').contains(ev.relatedTarget))) clearTimeout(timer);
+    }, true);
+    /* Nach dem langen Druck kein Umschalten mehr durch den Klick */
+    document.addEventListener('click', function(ev){
+      if (!lang) return;
+      var l = ev.target && ev.target.closest ? ev.target.closest('label.pill') : null;
+      if (l === lang){ ev.preventDefault(); ev.stopPropagation(); }
+      lang = null;
+    }, true);
+    document.addEventListener('contextmenu', function(ev){
+      var l = ovalVon(ev);
+      if (!l) return;
+      ev.preventDefault(); clearTimeout(timer); nurDieses(l);
+    });
+  })();
+
+  /* Zweiter „Neue Aufgabe generieren"-Knopf ganz unten im Lösungsweg,
+     rechtsbündig - wer unten angekommen ist, muss nicht zurück nach oben.
+     Er drückt den Knopf oben (#genBtn). Seiten, die ihn selbst bauen
+     (.gen-unten), bleiben unberührt. Aussehen: .gen-unten in aufgaben.css. */
+  (function(){
+    function passend(d){
+      return d.open && d.matches('details.weg') && !d.parentElement.closest('details.weg')
+          && !d.closest('.qz, .qh-box, .hilfe, .pop');
+    }
+    function anhaengen(d){
+      if (!passend(d) || d.querySelector('.gen-unten')) return;
+      var oben = document.getElementById('genBtn');
+      if (!oben) return;
+      var r = document.createElement('div');
+      r.className = 'gen-unten';
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'gen-btn-unten';
+      ['data-de', 'data-en'].forEach(function(a){ if (oben.hasAttribute(a)) b.setAttribute(a, oben.getAttribute(a)); });
+      b.innerHTML = oben.innerHTML;
+      b.addEventListener('click', function(){ oben.click(); });
+      r.appendChild(b);
+      /* vor die Zuklapp-Leiste, sonst ans Ende */
+      var leiste = d.querySelector(':scope > .zuklapp-leiste');
+      d.insertBefore(r, leiste || null);
+    }
+    function alle(){
+      var l = document.querySelectorAll('details.weg[open]');
+      for (var i = 0; i < l.length; i++) anhaengen(l[i]);
+    }
+    var bald = null;
+    function baldAlle(){ if (bald) return; bald = setTimeout(function(){ bald = null; alle(); }, 30); }
+    document.addEventListener('toggle', function(ev){
+      if (ev.target && ev.target.tagName === 'DETAILS' && ev.target.open) baldAlle();
+    }, true);
+    function los(){
+      alle();
+      try { new MutationObserver(baldAlle).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los);
+    else los();
+  })();
+
   window.abGewicht = abGewicht;
   window.abZiehe = abZiehe;
   window.abReglerAbgleichen = abReglerAbgleichen;
@@ -1181,4 +1281,717 @@
   });
   window.addEventListener('tl-theme', function(){ setTimeout(abGliderAlle, 0); });
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(abGliderAlle); } catch (e) {}
+})();
+
+/* ═══ Erkundung: gemeinsame Bausteine ═════════════════════════════════════
+   Für Seiten mit Erkundungsmodus (Potenzgleichungen, Symmetrie,
+   Grenzverhalten …): Zeichnung als SVG, Beispielwahl mit Nummern, runder
+   Start-Knopf, Schieberegler mit Wert, Formeln, die beim Schieben sofort
+   mitlaufen, und ein Punkt, den man auf der x-Achse ziehen kann.
+   Aussehen: #erkInhalt, .erk-… und .fn-plot in aufgaben.css.
+   Fehlt diese Datei, bleibt die Seite beim Training. */
+(function(){
+  function tx(de, en){ return window.tlText ? window.tlText(de, en) : de; }
+  function en(){ return !!(window.tlSprache && window.tlSprache() === 'en'); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /** Dezimalzahl als Text mit höchstens st Nachkommastellen */
+  function dez(x, st){
+    if (!isFinite(x)) return '–';
+    var f = Math.pow(10, st == null ? 2 : st), r = Math.round(x * f) / f;
+    if (Math.abs(r) < 1e-12) r = 0;
+    var s = String(r);
+    if (/e/i.test(s)) s = r.toFixed(st == null ? 2 : st);
+    return en() ? s : s.replace('.', ',');
+  }
+  function texZahl(x, st){ return dez(x, st == null ? 4 : st).replace(',', '{,}'); }
+  /** Zahl an einer Achse: ab 100 000 mit Zehnerpotenz (3·10⁶), sonst wie dez */
+  function achsZahl(t){
+    var b = Math.abs(t);
+    if (b < 1e5) return dez(t, 2);
+    var e = Math.floor(Math.log10(b) + 1e-9), m = Math.round(t / Math.pow(10, e) * 100) / 100;
+    if (Math.abs(Math.abs(m) - 10) < 1e-9){ m = m / 10; e++; }
+    var hoch = String(e).split('').map(function(z){ return '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'.charAt(+z); }).join('');
+    return (Math.abs(m - 1) < 1e-9 ? '' : Math.abs(m + 1) < 1e-9 ? '-' : dez(m, 2) + '\u00b7') + '10' + hoch;
+  }
+  /** „= 1,5" oder „≈ 1,73" je nach Rundung */
+  function gleich(x, st){
+    var s = (st == null) ? 2 : st, f = Math.pow(10, s);
+    return (Math.abs(x * f - Math.round(x * f)) < 1e-6 ? ' = ' : ' \\approx ') + texZahl(x, s);
+  }
+  /** Polynom mit Dezimalzahlen (c aufsteigend) als TeX */
+  function polyTeX(c, v){
+    v = v || 'x';
+    var s = '';
+    for (var i = c.length - 1; i >= 0; i--){
+      var k = Math.round(c[i] * 1e4) / 1e4;
+      if (Math.abs(k) < 1e-12) continue;
+      var pot = i === 0 ? '' : (i === 1 ? v : v + '^{' + i + '}');
+      var zahl = (i > 0 && Math.abs(Math.abs(k) - 1) < 1e-12) ? '' : texZahl(Math.abs(k));
+      s += (s === '' ? (k < 0 ? '-' : '') : (k < 0 ? ' - ' : ' + ')) + zahl + pot;
+    }
+    return s || '0';
+  }
+  function pWert(c, x){ var s = 0; for (var i = c.length - 1; i >= 0; i--) s = s * x + (c[i] || 0); return s; }
+  /** Formel sofort setzen (synchron), sonst über MathJax nachholen.
+      Lädt MathJax dabei erst eine Erweiterung nach (Fehler mit e.retry), wird nichts
+      weiter gesetzt, bis sie da ist - MathJax 3.2 verschluckt sich sonst daran
+      (z. B. \color bleibt danach auf der ganzen Seite unbekannt). Seiten, deren
+      Erkundung \color nutzt, laden die Erweiterung deshalb gleich beim Start. */
+  var mjWarten = null;
+  function texSofort(ziel, tex){
+    if (!ziel || ziel._tex === tex) return;
+    ziel._tex = tex;
+    var M = window.MathJax;
+    var spaeter = function(){ if (ziel._tex === tex){ ziel._tex = null; texSofort(ziel, tex); } };
+    if (mjWarten){ mjWarten.then(spaeter); return; }
+    /* MathJax startet noch (lädt z. B. Erweiterungen): danach synchron setzen */
+    if (M && M.startup && M.startup.promise && !(typeof M.tex2chtml === 'function' && M.startup.document)){
+      M.startup.promise.then(spaeter, spaeter);
+      return;
+    }
+    if (M && typeof M.tex2chtml === 'function' && M.startup && M.startup.document){
+      try {
+        var n = M.tex2chtml(tex, { display: false });
+        ziel.innerHTML = '';
+        ziel.appendChild(n);
+        M.startup.document.clear();
+        M.startup.document.updateDocument();
+        if (window.scaleToFit && ziel.classList.contains('scale-el')) window.scaleToFit(ziel);
+        return;
+      } catch (e) {
+        if (e && e.retry && typeof e.retry.then === 'function'){
+          var fertig = function(){ mjWarten = null; };
+          mjWarten = e.retry.then(fertig, fertig);
+          mjWarten.then(spaeter);
+          return;
+        }
+      }
+    }
+    ziel.innerHTML = '\\(' + tex + '\\)';
+    if (M && M.typesetPromise) M.typesetPromise([ziel]).then(function(){
+      if (window.scaleToFit && ziel.classList.contains('scale-el')) window.scaleToFit(ziel);
+    }).catch(function(){});
+  }
+  /** mehrere kurze Formeln - dazwischen darf die Zeile umbrechen */
+  function texTeile(ziel, teile){
+    if (!ziel) return;
+    if (ziel._teile !== teile.length){
+      ziel.innerHTML = teile.map(function(){ return '<span class="erk-teil"></span>'; }).join(' ');
+      ziel._teile = teile.length;
+    }
+    Array.prototype.forEach.call(ziel.querySelectorAll('.erk-teil'), function(s, i){ texSofort(s, teile[i]); });
+  }
+  /** schöner Abstand der Gitterlinien */
+  function schritt(spanne){
+    var roh = spanne / 8, p = Math.pow(10, Math.floor(Math.log(roh) / Math.LN10)), q = roh / p;
+    return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10) * p;
+  }
+  var NR = 0;
+  /** Zeichnung: Gitter, Achsen, Kurven, Flächen, Strecken, Punkte, Namen.
+      opt.view = [xMin, xMax, yMin, yMax]; Kurven {f} oder {pts}, cls aus
+      aufgaben.css (fn-kurve, fn-schar, fn-tangente …). */
+  function plot(opt){
+    var v = opt.view, xMin = v[0], xMax = v[1], yLo = v[2], yHi = v[3];
+    var B = opt.breite || 480, H = opt.hoehe || 340, M = 28, id = 'abE' + (++NR);
+    var sx = function(x){ return M + (x - xMin) / (xMax - xMin) * (B - 2 * M); };
+    var sy = function(y){ return H - M - (y - yLo) / (yHi - yLo) * (H - 2 * M); };
+    var drin = function(y){ return isFinite(y) && y > yLo - 3 * (yHi - yLo) && y < yHi + 3 * (yHi - yLo); };
+    var pfad = function(liste){
+      var d = '', auf = false;
+      liste.forEach(function(p){
+        if (!p || !isFinite(p[0]) || !drin(p[1])){ auf = false; return; }
+        d += (auf ? 'L' : 'M') + sx(p[0]).toFixed(1) + ' ' + sy(p[1]).toFixed(1) + ' ';
+        auf = true;
+      });
+      return d;
+    };
+    var ticks = function(a, b){
+      var s = schritt(b - a), o = [];
+      for (var t = Math.ceil(a / s - 1e-9) * s; t <= b + 1e-9; t += s) o.push(Math.round(t * 1e9) / 1e9);
+      return { liste: o, s: s };
+    };
+    var tx0 = ticks(xMin, xMax), ty0 = ticks(yLo, yHi);
+    var svg = '<svg viewBox="0 0 ' + B + ' ' + H + '" class="fn-plot erk-plot" role="img" aria-label="' + esc(opt.label || tx('Skizze', 'Sketch')) + '">'
+      + '<defs><clipPath id="' + id + 'C"><rect x="' + M + '" y="' + M + '" width="' + (B - 2 * M) + '" height="' + (H - 2 * M) + '"/></clipPath></defs><g class="fn-gitter">';
+    tx0.liste.forEach(function(t){ if (Math.abs(t) > 1e-9) svg += '<line x1="' + sx(t).toFixed(1) + '" y1="' + M + '" x2="' + sx(t).toFixed(1) + '" y2="' + (H - M) + '"/>'; });
+    ty0.liste.forEach(function(t){ if (Math.abs(t) > 1e-9) svg += '<line x1="' + M + '" y1="' + sy(t).toFixed(1) + '" x2="' + (B - M) + '" y2="' + sy(t).toFixed(1) + '"/>'; });
+    svg += '</g>';
+    var xA = (yLo <= 0 && yHi >= 0), yA = (xMin <= 0 && xMax >= 0);
+    var y0 = Math.max(M, Math.min(H - M, sy(0))), x0 = Math.max(M, Math.min(B - M, sx(0)));
+    svg += '<g class="fn-achse">';
+    /* Achsen mit Pfeilspitze am positiven Ende */
+    if (xA) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M + 4) + '" y2="' + y0.toFixed(1) + '"/>'
+      + '<polygon points="' + (B - M + 11) + ',' + y0.toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 - 4.5).toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 + 4.5).toFixed(1) + '"/>';
+    if (yA) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + (M - 4) + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>'
+      + '<polygon points="' + x0.toFixed(1) + ',' + (M - 11) + ' ' + (x0 - 4.5).toFixed(1) + ',' + (M - 1) + ' ' + (x0 + 4.5).toFixed(1) + ',' + (M - 1) + '"/>';
+    svg += '</g><g class="fn-zahl">';
+    var ganz = function(t, s){ return s >= 1 ? true : Math.abs(t * 10 - Math.round(t * 10)) < 1e-9; };
+    var yT = xA ? (y0 + 13) : (H - M + 13), xT = yA ? (x0 - 5) : (M - 5);
+    tx0.liste.forEach(function(t){ if (Math.abs(t) > 1e-9 && ganz(t, tx0.s)) svg += '<text x="' + sx(t).toFixed(1) + '" y="' + yT.toFixed(1) + '" text-anchor="middle">' + achsZahl(t) + '</text>'; });
+    ty0.liste.forEach(function(t){ if (Math.abs(t) > 1e-9 && ganz(t, ty0.s)) svg += '<text x="' + xT.toFixed(1) + '" y="' + (sy(t) + 4).toFixed(1) + '" text-anchor="end">' + achsZahl(t) + '</text>'; });
+    /* Achsennamen neben den Pfeilspitzen; liegt eine Achse nicht im Ausschnitt, steht ihr Name am Rand */
+    /* opt.xNameRechts: Name rechts neben der Pfeilspitze (über der Achse ist dann Platz, z. B. für Pfeile am Rand) */
+    svg += (xA ? (opt.xNameRechts ? '<text x="' + (B - M + 14) + '" y="' + (y0 + 4).toFixed(1) + '" class="fn-achsname">'
+                                  : '<text x="' + (B - M + 6) + '" y="' + (y0 - 8).toFixed(1) + '" text-anchor="middle" class="fn-achsname">')
+               : '<text x="' + (B - M + 8) + '" y="' + (H - M + 4).toFixed(1) + '" class="fn-achsname">') + esc(opt.xName || 'x') + '</text>'
+         + (yA ? '<text x="' + (x0 + 9).toFixed(1) + '" y="' + (M - 2) + '" class="fn-achsname">'
+               : '<text x="' + (M + 5).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">') + esc(opt.yName || 'y') + '</text></g>';
+    svg += '<g clip-path="url(#' + id + 'C)">';
+    (opt.flaechen || []).forEach(function(fl){
+      svg += '<polygon class="' + (fl.cls || 'fn-flaeche') + '" points="' + fl.pts.map(function(p){ return sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1); }).join(' ') + '"/>';
+    });
+    (opt.kurven || []).forEach(function(k){
+      var pts = k.pts;
+      if (!pts){
+        pts = [];
+        var a = k.von != null ? Math.max(k.von, xMin) : xMin, b = k.bis != null ? Math.min(k.bis, xMax) : xMax, n = k.n || 400;
+        for (var i = 0; i <= n; i++){ var x = a + (b - a) * i / n; pts.push([x, k.f(x)]); }
+      }
+      var d = pfad(pts);
+      if (d) svg += '<path class="' + (k.cls || 'fn-kurve') + '" d="' + d + '"/>';
+    });
+    (opt.strecken || []).forEach(function(s){
+      svg += '<line class="' + (s.cls || 'fn-lot') + '" x1="' + sx(s.a[0]).toFixed(1) + '" y1="' + sy(s.a[1]).toFixed(1) + '" x2="' + sx(s.b[0]).toFixed(1) + '" y2="' + sy(s.b[1]).toFixed(1) + '"/>';
+    });
+    svg += '</g>';
+    (opt.pfeile || []).forEach(function(p){
+      /* kleiner Pfeil am Rand (Grenzverhalten): von a nach b in Pixeln der Zeichnung */
+      var ax = sx(p.a[0]), ay = sy(p.a[1]), bx = sx(p.b[0]), by = sy(p.b[1]);
+      var w = Math.atan2(by - ay, bx - ax), l = 9;
+      svg += '<g class="' + (p.cls || 'fn-pfeil') + '"><line x1="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + by.toFixed(1) + '"/>'
+        + '<polygon points="' + bx.toFixed(1) + ',' + by.toFixed(1) + ' ' + (bx - l * Math.cos(w - 0.45)).toFixed(1) + ',' + (by - l * Math.sin(w - 0.45)).toFixed(1) + ' '
+        + (bx - l * Math.cos(w + 0.45)).toFixed(1) + ',' + (by - l * Math.sin(w + 0.45)).toFixed(1) + '"/></g>';
+    });
+    (opt.punkte || []).forEach(function(p){
+      if (!isFinite(p.x) || !isFinite(p.y) || p.x < xMin || p.x > xMax || p.y < yLo || p.y > yHi) return;
+      svg += '<circle class="fn-pkt ' + (p.cls || 'fn-erg') + (p.ziehbar ? ' erk-ziehbar' : '') + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="' + (p.r || 5) + '"/>';
+      if (p.name){
+        var rechts = sx(p.x) < B - 60;
+        svg += '<text class="fn-pname ' + (p.cls || 'fn-erg') + '" x="' + (sx(p.x) + (rechts ? 8 : -8)).toFixed(1) + '" y="' + (sy(p.y) - 7).toFixed(1) + '" text-anchor="' + (rechts ? 'start' : 'end') + '">' + esc(p.name) + '</text>';
+      }
+    });
+    (opt.texte || []).forEach(function(t){
+      if (!isFinite(t.x) || !isFinite(t.y) || t.x < xMin || t.x > xMax || t.y < yLo || t.y > yHi) return;
+      svg += '<text class="' + (t.cls || 'fn-kname') + '" x="' + (sx(t.x) + (t.links ? -6 : 6)).toFixed(1) + '" y="' + (sy(t.y) - 6).toFixed(1) + '" text-anchor="' + (t.links ? 'end' : 'start') + '">' + esc(t.t) + '</text>';
+    });
+    return svg + '</svg>';
+  }
+  /** Wo im Bild ist x? (für das Ziehen) */
+  function xAusPixel(host, view, clientX){
+    var s = host.querySelector('svg');
+    if (!s) return null;
+    var r = s.getBoundingClientRect(), vb = s.viewBox.baseVal;
+    var B = vb && vb.width ? vb.width : 480, M = 28;
+    var px = (clientX - r.left) * (B / r.width);
+    return view[0] + (px - M) / (B - 2 * M) * (view[1] - view[0]);
+  }
+  /** Stelle auf der x-Achse ziehen: Zeiger im Bild bewegt sie mit.
+      opt: { view: () => [..], min, max, step, onX(x) } */
+  function ziehen(host, opt){
+    if (!host || host._ziehen) return;
+    host._ziehen = true;
+    var an = false;
+    var setze = function(ev){
+      var x = xAusPixel(host, opt.view(), ev.clientX);
+      if (x == null || !isFinite(x)) return;
+      var st = opt.step || 0.1;
+      x = Math.round(x / st) * st;
+      x = Math.max(opt.min, Math.min(opt.max, x));
+      opt.onX(Math.round(x * 1e6) / 1e6);
+    };
+    host.addEventListener('pointerdown', function(ev){
+      if (ev.button != null && ev.button !== 0) return;
+      an = true;
+      try { host.setPointerCapture(ev.pointerId); } catch (e) {}
+      setze(ev);
+      ev.preventDefault();
+    });
+    host.addEventListener('pointermove', function(ev){ if (an) setze(ev); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(n){ host.addEventListener(n, function(){ an = false; }); });
+    host.style.touchAction = 'pan-y';
+    host.classList.add('erk-ziehflaeche');
+  }
+  /** Beispielwahl: gleich große Nummern, darunter der Name; opt.zufall: Knopf „⟳ Zufall" */
+  function bspWahl(liste, aktiv, waehlen, opt){
+    opt = opt || {};
+    var w = document.createElement('div');
+    w.className = 'erk-bspwahl';
+    var lbl = document.createElement('span');
+    lbl.className = 'erk-bsp-lbl';
+    lbl.textContent = tx('Beispiel', 'Example');
+    w.appendChild(lbl);
+    var nr = document.createElement('span');
+    nr.className = 'erk-nr';
+    nr.setAttribute('role', 'group');
+    var name = function(x){ return typeof x.name === 'function' ? x.name() : x.name; };
+    liste.forEach(function(x, i){
+      var k = document.createElement('button');
+      k.type = 'button';
+      k.className = 'btn-secondary' + (x.id === aktiv ? ' on' : '');
+      k.textContent = String(i + 1);
+      k.title = name(x);
+      k.setAttribute('aria-pressed', x.id === aktiv ? 'true' : 'false');
+      k.addEventListener('click', function(){ waehlen(x); });
+      nr.appendChild(k);
+    });
+    w.appendChild(nr);
+    /* weitere Knöpfe: Zufall, Koeffizienten mit Reglern, eigene Funktion */
+    var extra = function(id, text, titel, fn, menue){
+      var z = document.createElement('button');
+      z.type = 'button';
+      z.className = 'btn-secondary erk-zufall' + (aktiv === id ? ' on' : '');
+      z.textContent = text;
+      z.title = titel;
+      z.setAttribute('aria-pressed', aktiv === id ? 'true' : 'false');
+      if (menue){
+        /* Die Fälle für den Zufall stecken im Knopf: langes Drücken,
+           Rechtsklick oder der Pfeil öffnen sie, ein kurzer Druck würfelt. */
+        var pfeil = document.createElement('span');
+        pfeil.className = 'arr';
+        pfeil.setAttribute('aria-hidden', 'true');
+        pfeil.textContent = '\u25BE';
+        z.appendChild(pfeil);
+        langOderKurz(z, function(ev){
+          if (ev && ev.target && ev.target.classList && ev.target.classList.contains('arr')) menue(z);
+          else fn();
+        }, function(){ menue(z); });
+      } else z.addEventListener('click', fn);
+      w.appendChild(z);
+    };
+    if (opt.zufall) extra('zufall', tx('⟳ Zufall', '⟳ Random'),
+      opt.faelle ? tx('eine zufällige Funktion - lang drücken: welche Fälle?', 'a random function - long press: which cases?') : tx('eine zufällige Funktion', 'a random function'),
+      opt.zufall, opt.faelle ? function(anker){ faelleMenue(anker, opt.faelle); } : null);
+    if (opt.regler) extra('regler', tx('Regler', 'Sliders'), tx('die Koeffizienten mit Schiebereglern einstellen', 'set the coefficients with sliders'), opt.regler);
+    if (opt.eigen) extra('eigen', tx('✎ Eigene', '✎ Your own'), opt.eigenTitel || tx('eine eigene Funktion eintippen', 'type in your own function'), opt.eigen);
+    var cap = document.createElement('div');
+    cap.className = 'erk-bsp-name';
+    var akt = liste.filter(function(x){ return x.id === aktiv; })[0];
+    cap.textContent = akt ? name(akt)
+      : aktiv === 'regler' ? (opt.reglerName || tx('Koeffizienten mit Reglern einstellen', 'coefficients set with sliders'))
+      : aktiv === 'eigen' ? (opt.eigenName || tx('eigene Funktion', 'your own function'))
+      : (opt.zufallName || tx('zufällige Funktion', 'random function'));
+    w.appendChild(cap);
+    return w;
+  }
+  /* Kurzer oder langer Druck (auch Rechtsklick) - wie bei den Kacheln */
+  var LANG_MS = 450;
+  function langOderKurz(knoten, kurz, lang){
+    var uhr = null, warLang = false, unten = false, sx = 0, sy = 0;
+    var stopp = function(){ if (uhr){ clearTimeout(uhr); uhr = null; } };
+    knoten.addEventListener('pointerdown', function(e){
+      if (e.button && e.button !== 0) return;
+      unten = true; warLang = false; sx = e.clientX; sy = e.clientY;
+      stopp();
+      uhr = setTimeout(function(){ uhr = null; warLang = true; lang(e); }, LANG_MS);
+    });
+    knoten.addEventListener('pointermove', function(e){ if (uhr && (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9)) stopp(); });
+    knoten.addEventListener('pointerup', function(e){
+      stopp();
+      if (!unten) return;
+      unten = false;
+      if (e.button && e.button !== 0) return;
+      if (!warLang) kurz(e);
+    });
+    knoten.addEventListener('pointercancel', function(){ stopp(); unten = false; });
+    knoten.addEventListener('pointerleave', function(){ stopp(); unten = false; });
+    knoten.addEventListener('contextmenu', function(e){ e.preventDefault(); stopp(); if (warLang) return; warLang = true; lang(e); });
+    /* Tastatur: ein click ohne Zeiger */
+    knoten.addEventListener('click', function(e){ if (e.detail === 0) kurz(e); });
+  }
+  /* Das kleine Fenster mit den Fällen für „Zufall“.
+     f: { titel, liste: [{ v, t }], an(v), setze(v, an), danach() } */
+  var FPOP = null, FHINTER = null;
+  function faelleZu(){
+    if (FPOP){ FPOP.remove(); FPOP = null; }
+    if (FHINTER){ FHINTER.remove(); FHINTER = null; }
+  }
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && FPOP) faelleZu(); });
+  window.addEventListener('resize', function(){ if (FPOP) faelleZu(); });
+  function faelleMenue(anker, f){
+    faelleZu();
+    FHINTER = document.createElement('div');
+    FHINTER.className = 'pop-back';
+    FHINTER.addEventListener('pointerdown', function(e){ e.preventDefault(); faelleZu(); });
+    document.body.appendChild(FHINTER);
+    var pop = FPOP = document.createElement('div');
+    pop.className = 'pop erk-faelle-pop';
+    pop.setAttribute('role', 'dialog');
+    var h = document.createElement('h4');
+    h.textContent = (typeof f.titel === 'function' ? f.titel() : f.titel) || tx('Fälle für „Zufall“', 'Cases for “Random”');
+    pop.appendChild(h);
+    var leiste = document.createElement('div');
+    leiste.className = 'pills';
+    pop.appendChild(leiste);
+    var anzahl = function(){ return f.liste.filter(function(g){ return f.an(g.v); }).length; };
+    var malen = function(){ Array.prototype.forEach.call(leiste.children, function(k){ k.classList.toggle('on', !!f.an(k.dataset.v)); }); };
+    f.liste.forEach(function(fall){
+      var k = document.createElement('button');
+      k.type = 'button';
+      k.className = 'pill';
+      k.dataset.v = fall.v;
+      k.innerHTML = (typeof fall.t === 'function') ? fall.t() : fall.t;
+      langOderKurz(k, function(){
+        /* mindestens ein Fall bleibt gewählt */
+        if (f.an(fall.v) && anzahl() === 1) return;
+        f.setze(fall.v, !f.an(fall.v));
+        malen();
+        if (f.danach) f.danach();
+      }, function(){
+        f.liste.forEach(function(g){ f.setze(g.v, g.v === fall.v); });
+        malen();
+        if (f.danach) f.danach();
+      });
+      leiste.appendChild(k);
+    });
+    var hinweis = document.createElement('div');
+    hinweis.className = 'pophint';
+    hinweis.textContent = tx('Langes Drücken: nur dieser Fall. Ein Fall bleibt immer gewählt.', 'Long press: only this case. At least one case stays selected.');
+    pop.appendChild(hinweis);
+    malen();
+    document.body.appendChild(pop);
+    var r = anker.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var x = r.left + window.scrollX, y = r.bottom + window.scrollY + 6;
+    x = Math.min(x, window.scrollX + document.documentElement.clientWidth - pw - 8);
+    x = Math.max(x, window.scrollX + 8);
+    if (r.bottom + ph + 10 > window.innerHeight && r.top - ph - 6 > 0) y = r.top + window.scrollY - ph - 6;
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+    if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([pop]).catch(function(){});
+  }
+  /** Polynom aus einer Eingabe: Summen, Produkte, Klammern, Potenzen mit
+      natürlichem Exponenten (^, ** oder hochgestellt), Dezimalkomma, Brüche
+      wie 1/2 x^2 und „f(x) =" davor. Rückgabe: Koeffizienten aufsteigend
+      (höchstens Grad 12) oder null, wenn es kein Polynom ist. */
+  function polyLesen(text, v){
+    v = String(v || 'x').toLowerCase();
+    var HOCH = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079';
+    var s = String(text == null ? '' : text).toLowerCase()
+      .replace(/\s+/g, '').replace(/[\u00b7\u22c5\u2219\u00d7]/g, '*').replace(/[\u2013\u2014\u2212]/g, '-')
+      .replace(/,/g, '.').replace(/\*\*/g, '^').replace(/[{]/g, '(').replace(/[}]/g, ')')
+      .replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+/g, function(m){ return '^' + m.split('').map(function(c){ return HOCH.indexOf(c); }).join(''); });
+    s = s.replace(/^[a-z][a-z0-9_]*\([a-z]\)=/, '').replace(/^y=/, '');
+    if (!s) return null;
+    var i = 0, MAX = 12;
+    var mal = function(a, b){
+      if (a.length + b.length - 2 > MAX) throw 0;
+      var r = [], k;
+      for (k = 0; k < a.length + b.length - 1; k++) r[k] = 0;
+      for (k = 0; k < a.length; k++) for (var l = 0; l < b.length; l++) r[k + l] += a[k] * b[l];
+      return r;
+    };
+    var plus = function(a, b, vz){
+      var r = [];
+      for (var k = 0; k < Math.max(a.length, b.length); k++) r[k] = (a[k] || 0) + vz * (b[k] || 0);
+      return r;
+    };
+    var konstant = function(a){ for (var k = 1; k < a.length; k++) if (Math.abs(a[k]) > 1e-12) return false; return true; };
+    var summe, faktor;
+    var produkt = function(){
+      var r = faktor();
+      while (i < s.length){
+        var c = s.charAt(i);
+        if (c === '*'){ i++; r = mal(r, faktor()); }
+        else if (c === '/'){
+          i++;
+          var d = faktor();
+          if (!konstant(d) || Math.abs(d[0]) < 1e-12) throw 0;
+          r = r.map(function(z){ return z / d[0]; });
+        }
+        else if (c === v || c === '(') r = mal(r, faktor());   /* 2x, x(x+1), (x-1)(x+2) */
+        else break;
+      }
+      return r;
+    };
+    faktor = function(){
+      var vz = 1;
+      while (s.charAt(i) === '+' || s.charAt(i) === '-'){ if (s.charAt(i) === '-') vz = -vz; i++; }
+      var b, c = s.charAt(i);
+      if (c === '('){
+        i++; b = summe();
+        if (s.charAt(i) !== ')') throw 0;
+        i++;
+      } else if (c === v){ i++; b = [0, 1]; }
+      else {
+        var m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+        if (!m) throw 0;
+        i += m[0].length; b = [parseFloat(m[0])];
+        /* gleich dahinter eine Ziffer nach x o. Ä. gibt es nicht: x2 ist kein Polynom */
+      }
+      if (s.charAt(i) === '^'){
+        i++;
+        var e = /^(\(\d+\)|\d+)/.exec(s.slice(i));
+        if (!e) throw 0;
+        i += e[0].length;
+        var n = parseInt(e[0].replace(/[()]/g, ''), 10);
+        if (!(n >= 0) || n * Math.max(1, b.length - 1) > MAX) throw 0;
+        var r = [1];
+        for (var k = 0; k < n; k++) r = mal(r, b);
+        b = r;
+      }
+      if (/[0-9.]/.test(s.charAt(i))) throw 0;
+      return vz < 0 ? b.map(function(z){ return -z; }) : b;
+    };
+    summe = function(){
+      var r = produkt();
+      while (s.charAt(i) === '+' || s.charAt(i) === '-'){
+        var vz = s.charAt(i) === '-' ? -1 : 1;
+        i++;
+        r = plus(r, produkt(), vz);
+      }
+      return r;
+    };
+    var P;
+    try { P = summe(); } catch (e) { return null; }
+    if (i !== s.length || !P || !P.every(isFinite)) return null;
+    P = P.map(function(z){ var r = Math.round(z * 1e9) / 1e9; return Math.abs(r) < 1e-12 ? 0 : r; });
+    while (P.length > 1 && P[P.length - 1] === 0) P.pop();
+    return P;
+  }
+  /** Polynom (aufsteigend) als Text zum Bearbeiten: x^3-2x+0,5 */
+  function polyText(P, v){
+    v = v || 'x';
+    var s = '';
+    for (var k = P.length - 1; k >= 0; k--){
+      var a = Math.round((P[k] || 0) * 1e6) / 1e6;
+      if (a === 0) continue;
+      var pot = k === 0 ? '' : (k === 1 ? v : v + '^' + k);
+      var z = (k > 0 && Math.abs(Math.abs(a) - 1) < 1e-12) ? '' : dez(Math.abs(a), 6);
+      s += (s === '' ? (a < 0 ? '-' : '') : (a < 0 ? '-' : '+')) + z + pot;
+    }
+    return s || '0';
+  }
+  /** übliche Spanne der Regler je Potenz: höhere Potenzen feiner */
+  function koefBereich(k){
+    return k <= 1 ? { min: -5, max: 5, step: 0.1 } : k === 2 ? { min: -3, max: 3, step: 0.1 }
+         : k === 3 ? { min: -2, max: 2, step: 0.05 } : k === 4 ? { min: -1, max: 1, step: 0.05 }
+         : k === 5 ? { min: -0.5, max: 0.5, step: 0.01 } : { min: -0.2, max: 0.2, step: 0.01 };
+  }
+  /** Schieberegler für die Koeffizienten eines Polynoms (aufsteigend), die
+      höchste Potenz zuerst. opt: { P, grad (mindestens so viele Regler),
+      name(k) → TeX, bereich(k) → {min, max, step}, onInput(P, k) }.
+      Die Werte rasten auf die Schrittweite ein; liegt einer außerhalb der
+      Spanne, wird sie erweitert. */
+  function koefRegler(opt){
+    var box = document.createElement('div');
+    box.className = 'erk-koef';
+    var P = (opt.P || [0]).slice(), n = Math.max(opt.grad || 0, P.length - 1), regs = [];
+    while (P.length <= n) P.push(0);
+    for (var k = n; k >= 0; k--){
+      (function(k){
+        var b = (opt.bereich || koefBereich)(k, n), st = b.step;
+        var w = Math.round(Math.round(P[k] / st) * st * 1e6) / 1e6;
+        P[k] = w;
+        var stellen = st >= 1 ? 0 : st >= 0.1 ? 1 : 2;
+        var r = regler({ name: opt.name ? opt.name(k) : 'a_{' + k + '}', min: Math.min(b.min, w), max: Math.max(b.max, w), step: st, wert: w, st: stellen,
+          aria: (opt.aria ? opt.aria(k) : tx('Koeffizient von x hoch ', 'coefficient of x to the power ') + k),
+          onInput: function(v){ P[k] = Math.round(v * 1e6) / 1e6; if (opt.onInput) opt.onInput(P.slice(), k); } });
+        regs[k] = r;
+        box.appendChild(r.row);
+      })(k);
+    }
+    return { el: box, P: function(){ return P.slice(); },
+             setze: function(k, v){ if (regs[k]){ P[k] = v; regs[k].setze(v); } } };
+  }
+  /** Eingabezeile für eine eigene Funktion oder Gleichung.
+      opt: { vor (TeX vor dem Feld), wert, platz, hinweis (HTML), lesen(text) → Ergebnis
+      oder { fehler: '…' }, onOk(ergebnis, text) } */
+  function eingabe(opt){
+    var w = document.createElement('div');
+    w.className = 'erk-eigen';
+    if (opt.hinweis){
+      var h = document.createElement('div');
+      h.className = 'mp-hinweis';
+      h.innerHTML = opt.hinweis;
+      w.appendChild(h);
+    }
+    var z = document.createElement('div');
+    z.className = 'mp-zeile';
+    if (opt.vor){
+      var vor = document.createElement('span');
+      vor.className = 'erk-eigen-vor';
+      z.appendChild(vor);
+      texSofort(vor, opt.vor);
+    }
+    var inp = document.createElement('input');
+    inp.type = 'text';
+    inp.setAttribute('autocomplete', 'off');
+    inp.setAttribute('autocapitalize', 'off');
+    inp.spellcheck = false;
+    inp.value = opt.wert || '';
+    if (opt.platz) inp.placeholder = opt.platz;
+    inp.setAttribute('aria-label', opt.aria || tx('eigene Funktion', 'your own function'));
+    z.appendChild(inp);
+    var k = document.createElement('button');
+    k.type = 'button';
+    k.textContent = tx('übernehmen', 'use it');
+    z.appendChild(k);
+    w.appendChild(z);
+    var m = document.createElement('div');
+    m.className = 'meld';
+    w.appendChild(m);
+    var los = function(){
+      var r = opt.lesen(inp.value);
+      if (!r || r.fehler){
+        m.className = 'meld err';
+        m.textContent = (r && r.fehler) || tx('Das konnte ich nicht lesen.', 'I could not read that.');
+        return;
+      }
+      m.className = 'meld'; m.textContent = '';
+      opt.onOk(r, inp.value);
+    };
+    k.addEventListener('click', los);
+    inp.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); los(); } });
+    return { el: w, feld: inp, meld: m };
+  }
+  var ICON = {
+    play: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.2 3.1v9.8L13.2 8z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="3.8" y="3.2" width="3" height="9.6" rx=".7" fill="currentColor"/><rect x="9.2" y="3.2" width="3" height="9.6" rx=".7" fill="currentColor"/></svg>'
+  };
+  function play(k, laeuft, name){
+    if (!k) return;
+    k.innerHTML = laeuft ? ICON.pause : ICON.play;
+    k.classList.toggle('laeuft', !!laeuft);
+    var t = laeuft ? tx('anhalten', 'pause') : tx(name + ' laufen lassen', 'let ' + name + ' run');
+    k.title = t;
+    k.setAttribute('aria-label', t);
+  }
+  /** Schieberegler mit Namen und Wert (als Formel), optional mit Start-Knopf.
+      opt: { name (TeX), min, max, step, wert, st (Stellen), onInput(v), onChange(v), lauf: true } */
+  function regler(opt){
+    var row = document.createElement('div');
+    row.className = 'erk-regler';
+    var knopf = null, uhr = null;
+    if (opt.lauf){
+      knopf = document.createElement('button');
+      knopf.type = 'button';
+      knopf.className = 'erk-play';
+      play(knopf, false, opt.name);
+      row.appendChild(knopf);
+    }
+    var wert = document.createElement('span');
+    wert.className = 'erk-wert';
+    row.appendChild(wert);
+    var sl = document.createElement('input');
+    sl.type = 'range'; sl.className = 'sl';
+    sl.min = opt.min; sl.max = opt.max; sl.step = opt.step || 0.1; sl.value = opt.wert;
+    sl.setAttribute('aria-label', opt.aria || opt.name);
+    row.appendChild(sl);
+    var zeigen = function(v){ texSofort(wert, opt.name + ' = ' + (opt.st != null ? texZahl(v, opt.st) : texZahl(v))); };
+    var stop = function(){ if (uhr){ clearInterval(uhr); uhr = null; } play(knopf, false, opt.name); };
+    sl.addEventListener('input', function(){ stop(); var v = parseFloat(sl.value); zeigen(v); if (opt.onInput) opt.onInput(v); });
+    sl.addEventListener('change', function(){ var v = parseFloat(sl.value); if (opt.onChange) opt.onChange(v); });
+    if (knopf) knopf.addEventListener('click', function(){
+      if (uhr){ stop(); if (opt.onChange) opt.onChange(parseFloat(sl.value)); return; }
+      var richtung = 1, st = parseFloat(sl.step) || 0.1, lo = parseFloat(sl.min), hi = parseFloat(sl.max);
+      play(knopf, true, opt.name);
+      uhr = setInterval(function(){
+        if (!document.body.contains(sl)){ stop(); return; }
+        var v = parseFloat(sl.value) + richtung * st;
+        if (v > hi + 1e-9){ richtung = -1; v = hi - st; }
+        if (v < lo - 1e-9){ richtung = 1; v = lo + st; }
+        v = Math.round(v / st) * st;
+        sl.value = v;
+        zeigen(v);
+        if (opt.onInput) opt.onInput(v);
+      }, opt.takt || 90);
+    });
+    zeigen(parseFloat(opt.wert));
+    return { row: row, sl: sl, stop: stop, setze: function(v){ sl.value = v; zeigen(v); } };
+  }
+  /** Schieberegler genau unter der x-Achse einer Zeichnung: Der Knopf steht
+      immer senkrecht unter der eingestellten Stelle. Start-Knopf und Wert
+      stehen darunter. opt wie bei regler, dazu view() - der Ausschnitt der
+      Zeichnung - sowie breite (480) und rand (28) des Bildes. */
+  var XDAUMEN = 18;                     /* Breite des Knopfs, siehe .erk-xsl in aufgaben.css */
+  function xRegler(opt){
+    var box = document.createElement('div');
+    box.className = 'erk-xregler';
+    var reihe = document.createElement('div');
+    reihe.className = 'erk-xreihe';
+    var sl = document.createElement('input');
+    sl.type = 'range'; sl.className = 'erk-xsl';
+    sl.min = opt.min; sl.max = opt.max; sl.step = opt.step || 0.1; sl.value = opt.wert;
+    sl.setAttribute('aria-label', opt.aria || opt.name);
+    reihe.appendChild(sl);
+    box.appendChild(reihe);
+    var unten = document.createElement('div');
+    unten.className = 'erk-regler erk-xwert';
+    var knopf = null, uhr = null;
+    if (opt.lauf){
+      knopf = document.createElement('button');
+      knopf.type = 'button';
+      knopf.className = 'erk-play';
+      play(knopf, false, opt.name);
+      unten.appendChild(knopf);
+    }
+    var wert = document.createElement('span');
+    wert.className = 'erk-wert';
+    unten.appendChild(wert);
+    box.appendChild(unten);
+    var ausrichten = function(){
+      var v = opt.view(), B = opt.breite || 480, M = (opt.rand != null) ? opt.rand : 28;
+      var lo = parseFloat(sl.min), hi = parseFloat(sl.max);
+      var pz = function(x){ return (M + (x - v[0]) / (v[1] - v[0]) * (B - 2 * M)) / B * 100; };
+      var a = pz(lo), b = pz(hi);
+      sl.style.left = 'calc(' + a.toFixed(4) + '% - ' + (XDAUMEN / 2) + 'px)';
+      sl.style.width = 'calc(' + (b - a).toFixed(4) + '% + ' + XDAUMEN + 'px)';
+    };
+    var fuellen = function(){
+      var lo = parseFloat(sl.min), hi = parseFloat(sl.max);
+      sl.style.setProperty('--p', ((parseFloat(sl.value) - lo) / ((hi - lo) || 1) * 100).toFixed(3) + '%');
+    };
+    var zeigen = function(v){ texSofort(wert, opt.name + ' = ' + (opt.st != null ? texZahl(v, opt.st) : texZahl(v))); fuellen(); };
+    var stop = function(){ if (uhr){ clearInterval(uhr); uhr = null; } play(knopf, false, opt.name); };
+    sl.addEventListener('input', function(){ stop(); var v = parseFloat(sl.value); zeigen(v); if (opt.onInput) opt.onInput(v); });
+    sl.addEventListener('change', function(){ var v = parseFloat(sl.value); if (opt.onChange) opt.onChange(v); });
+    if (knopf) knopf.addEventListener('click', function(){
+      if (uhr){ stop(); if (opt.onChange) opt.onChange(parseFloat(sl.value)); return; }
+      var richtung = 1, st = parseFloat(sl.step) || 0.1;
+      play(knopf, true, opt.name);
+      uhr = setInterval(function(){
+        if (!document.body.contains(sl)){ stop(); return; }
+        var lo = parseFloat(sl.min), hi = parseFloat(sl.max);
+        var v = parseFloat(sl.value) + richtung * st;
+        if (v > hi + 1e-9){ richtung = -1; v = hi - st; }
+        if (v < lo - 1e-9){ richtung = 1; v = lo + st; }
+        v = Math.round(v / st) * st;
+        sl.value = v;
+        zeigen(v);
+        if (opt.onInput) opt.onInput(v);
+      }, opt.takt || 90);
+    });
+    ausrichten();
+    zeigen(parseFloat(opt.wert));
+    return { row: box, sl: sl, stop: stop,
+      setze: function(v){ sl.value = v; zeigen(v); },
+      /* neue Grenzen oder ein neuer Ausschnitt */
+      ausrichten: function(lo, hi){ if (lo != null) sl.min = lo; if (hi != null) sl.max = hi; ausrichten(); fuellen(); } };
+  }
+  /** Erkundung | Training: Schalter zeigen und verdrahten.
+      opt: { erk: bool, onWechsel(erk) } - der Schalter #mode-switch steht im HTML. */
+  function modus(opt){
+    var host = document.getElementById('mode-switch');
+    if (!host) return;
+    var block = host.closest('.seg-block');
+    if (block) block.hidden = false;
+    var setze = function(erk, still){
+      Array.prototype.forEach.call(host.querySelectorAll('input'), function(r){ r.checked = (r.value === (erk ? 'erkundung' : 'training')); });
+      document.body.classList.toggle('erk-an', !!erk);
+      var e = document.getElementById('erkBox'), t = document.getElementById('trainingBereich');
+      if (e) e.hidden = !erk;
+      if (t) t.hidden = !!erk;
+      if (window.abGlider) setTimeout(function(){ window.abGlider(host); }, 0);
+      if (!still && opt.onWechsel) opt.onWechsel(!!erk);
+    };
+    Array.prototype.forEach.call(host.querySelectorAll('input'), function(r){
+      r.addEventListener('change', function(){ if (r.checked) setze(r.value === 'erkundung'); });
+    });
+    setze(!!opt.erk, true);
+    if (opt.erk && opt.onWechsel) opt.onWechsel(true);
+    return setze;
+  }
+  window.abErk = { tx: tx, dez: dez, texZahl: texZahl, gleich: gleich, polyTeX: polyTeX, pWert: pWert,
+    texSofort: texSofort, texTeile: texTeile, plot: plot, ziehen: ziehen, bspWahl: bspWahl, play: play,
+    regler: regler, xRegler: xRegler, modus: modus, esc: esc, polyLesen: polyLesen, polyText: polyText,
+    koefRegler: koefRegler, koefBereich: koefBereich, eingabe: eingabe };
 })();

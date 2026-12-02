@@ -130,10 +130,8 @@ svg.sketch{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
 
 .act-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .act-row.center{justify-content:center;}
-/* Hilfestellungen sind überall gelb und rund - wie der Hinweis-Knopf auf
-   den anderen Seiten. Die nächste Hilfestufe bleibt der leise Knopf darunter. */
-.btn-hint{background:var(--ab-ge-knopf,#E0A800);color:var(--ab-ge-schrift,#3a2c00);
-  border:none;border-radius:22px;padding:9px 18px;font-size:1em;font-weight:bold;}
+/* Der Hilfe-Knopf ist derselbe wie auf den anderen Seiten (.act-btn.hint aus
+   aufgaben.css). Die nächste Hilfestufe bleibt der leise Knopf darunter. */
 .btn-hint-next{background:#fff;color:var(--amber);border:1.5px solid var(--amber);
   font-weight:bold;}
 .btn-sol{background:#fff;color:var(--blue);border:1.5px solid var(--blue);font-weight:bold;}
@@ -152,6 +150,8 @@ html.dark button.unit-off{background:#242b33;color:#b6c0c9;border-color:#4a545e;
 .choice.ok{border-color:#2e7d32;background:#eafaec;}
 .choice.no{border-color:#c62828;background:#fdeaea;opacity:.7;}
 .steps .ln{padding:2px 0;}
+/* Lösungsweg linksbündig: MathJax setzt abgesetzte Formeln sonst in die Mitte */
+details.weg .steps mjx-container[display="true"]{ text-align:left !important; }
 
 .settings-flash{animation:flash 1.1s ease;}
 @keyframes flash{0%{box-shadow:0 0 0 0 rgba(76,175,80,.0);} 30%{box-shadow:0 0 0 4px rgba(76,175,80,.45);} 100%{box-shadow:0 0 0 0 rgba(76,175,80,0);}}
@@ -394,7 +394,6 @@ html.dark .unit-cell.sel{background:var(--accent);color:#14181c;border-color:var
 html.dark .result-msg.ok{color:#81c784;}
 html.dark .result-msg.no{color:#ef9a9a;}
 html.dark .result-msg.muted{color:#9aa5b1;}
-html.dark .btn-hint{background:var(--ab-ge-knopf,#E0A800);color:var(--ab-ge-schrift,#3a2c00);border:none;}
 html.dark .btn-hint-next{background:#1b2026;color:var(--amber);border-color:var(--amber);}
 html.dark .btn-sol{background:#1b2026;color:var(--blue);border-color:var(--blue);}
 html.dark .btn-ghost{background:#1b2026;color:#c3ccd4;border-color:var(--line);}
@@ -461,7 +460,7 @@ html.dark [style*="color:#7b8a7b"]{color:#9aa5b1 !important}
 
   <!-- ================= EINSTELLUNGEN ================= -->
   <details class="einst" id="teacherSettings">
-    <summary data-de="Einstellungen" data-en="Settings">Einstellungen</summary>
+    <summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
     <div id="teacherBody" style="margin-top:8px;"></div>
   </details>
 
@@ -2360,6 +2359,18 @@ function copyShareLink(){
 }
 function fallbackCopy(text,cb){ try{ const ta=el('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); cb&&cb(); }catch(e){ showToast(T('Kopieren nicht möglich','Could not copy')); } }
 let toastEl,toastT;
+/* Teilen-Zeichen im Summary der Einstellungen: kopiert wie „Einstellungen
+   teilen" den Link mit diesen Einstellungen (die Meldung kommt von dort). */
+(function(){
+  const k=document.querySelector('#teacherSettings > summary .einst-share');
+  if(!k) return;
+  k._abShare=true;
+  k.addEventListener('click',ev=>{
+    ev.preventDefault(); ev.stopPropagation();   // sonst klappt der Bereich um
+    copyShareLink();
+    k.classList.add('copied'); setTimeout(()=>k.classList.remove('copied'),1400);
+  });
+})();
 function showToast(msg){ if(!toastEl){toastEl=el('div','toast');document.body.appendChild(toastEl);} toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),1800); }
 
 function buildCategory(cat){
@@ -2637,14 +2648,15 @@ function renderTask(){
     let built=false;
     other.addEventListener('toggle',()=>{ if(other.open&&!built){ built=true;
       if(t.pres==='skizze') oc.innerHTML='<div class="geg-fit"><div class="geg-inner">'+tt.geg+'</div></div>'+(tt.ctx?'<p class="ctx">'+tt.ctx+'</p>':'');
-      else oc.appendChild(makeFig());
+      /* die Skizze steht mittig - wie in der Aufgabe selbst */
+      else { const fz=el('div','task-fig'); fz.appendChild(makeFig()); oc.appendChild(fz); }
       mj(oc).then(()=>fitGeg(oc)); } });
     card.appendChild(other);
   }
   card.appendChild(ans);
 
   const acts=el('div','act-row center');
-  const hint=el('button','btn-hint',T('💡 Hilfe','💡 Help')); hint.onclick=()=>showHelp(t,card);
+  const hint=el('button','act-btn hint',T('💡 Hilfe','💡 Help')); hint.onclick=()=>showHelp(t,card);
   acts.append(hint); card.appendChild(acts);
   card.appendChild(el('div','help-container'));
 
@@ -2831,8 +2843,9 @@ function buildSolution(t,box){
   else resLine = (t.volK!=null)
       ? '\\(V = '+texNum(t.volK)+'\\pi'+uRes(t.unit,'vol')+' \\approx '+texNum(t.volExact,2)+uRes(t.unit,'vol')+'\\)'
       : '\\(V = '+texNum(t.volExact,2)+uRes(t.unit,'vol')+'\\)';
-  box.appendChild(el('p','',resLine));
-  const wd=el('details','steps-details'); wd.appendChild(el('summary',null,T('Lösungsweg anzeigen','Show the worked solution')));
+  box.appendChild(el('p','sol-ergebnis',resLine));
+  /* Lösungsweg wie auf den übrigen Seiten (details.weg, Aussehen aus aufgaben.css) */
+  const wd=el('details','weg'); wd.appendChild(el('summary',null,T('Vollständiger Lösungsweg','Complete worked solution')));
   const steps=el('div','steps'); wd.appendChild(steps);
   wd.appendChild(genUnten());
   let built=false;

@@ -24,6 +24,7 @@
 //   var THEME_LANG_NO_THEME   = true;  // nur Sprach- und Melde-Knopf (Speziallook, z.B. ram_viewer)
 //   var THEME_LANG_NO_MELDEN  = true;  // ohne "Fehler melden"-Knopf
 //   var THEME_LANG_NO_BUTTONS = true;  // Logik ohne Knöpfe (Seite baut eigene Bedienelemente)
+//   var THEME_LANG_NO_ZUKLAPP = true;  // ohne Zuklapp-Leiste unten in offenen Bereichen
 //
 // FEHLER MELDEN (dritter Knopf ⚠ oben rechts):
 //   Öffnet das Mailprogramm mit vorbereitetem Text in der aktuellen
@@ -48,6 +49,14 @@
 //   tlSprache()                    → 'de' | 'en'
 //   tlDunkel()                     → true | false
 //   tlUebersetze(element?)         → data-de/-en unterhalb von element (neu) anwenden
+//
+// KURZE MELDUNG UNTEN (Toast, Aussehen: .tl-toast in aufgaben.css):
+//   tlToast('✓ Gespeichert')       → blendet die Meldung kurz unten ein
+//   tlToast('Ging nicht', 'fehler') → dasselbe in Rot
+//   tlLinkKopiert(tun, [de, en])    → tun() legt einen Link in die Zwischen-
+//      ablage (z.B. Druck auf einen Knopf im zugeklappten Bereich); danach
+//      meldet ein Toast, ob das Kopieren geklappt hat. Zeigt die Seite selbst
+//      schon eine Meldung (.toast.show), bleibt es bei dieser.
 //
 // DEZIMALZAHLEN:
 //   tlDezimal(3.5)          → "3,5"   (de)  bzw. "3.5"  (en)
@@ -521,4 +530,180 @@
   /* Die Seiten bauen ihre Kacheln und Chips neu - danach noch einmal. */
   window.tlHasMalen = malen;
   window.addEventListener('tl-sprache', baldMalen);
+})();
+
+/* ═══ Zuklapp-Leiste ═════════════════════════════════════════════════════
+   Am Ende aufgeklappter Bereiche - Einstellungen, Lösung, Lösungsweg - steht
+   eine schmale, leise Leiste, die den Bereich wieder zuklappt; man muss dafür
+   nicht erst zurück nach oben. Aussehen: .zuklapp-leiste in aufgaben.css
+   (hier nur ein schlichter Ersatz, falls die Datei fehlt).
+   Abschalten: var THEME_LANG_NO_ZUKLAPP = true; vor dem Laden dieser Datei. */
+(function(){
+  if (window.THEME_LANG_NO_ZUKLAPP) return;
+  var ARTEN = [
+    ['details.einst', 'Einstellungen einklappen', 'Collapse the settings'],
+    ['details.loesung', 'Lösung einklappen', 'Hide the answer'],
+    ['details.weg', 'Lösungsweg einklappen', 'Collapse the worked solution'],
+    ['details.steps-details', 'Lösungsweg einklappen', 'Collapse the worked solution']
+  ];
+  var SEL = ARTEN.map(function(a){ return a[0]; }).join(', ');
+  function deutsch(){ try { return (localStorage.getItem('matheToolsLang') || 'de') !== 'en'; } catch (e) { return true; } }
+  function artVon(d){ for (var i = 0; i < ARTEN.length; i++) if (d.matches(ARTEN[i][0])) return ARTEN[i]; return null; }
+  function neueLeiste(d){
+    var a = artVon(d).slice();
+    /* eigene Beschriftung: <details … data-zuklapp-de="Skizze einklappen" data-zuklapp-en="…"> */
+    if (d.getAttribute('data-zuklapp-de')) a[1] = d.getAttribute('data-zuklapp-de');
+    if (d.getAttribute('data-zuklapp-en')) a[2] = d.getAttribute('data-zuklapp-en');
+    var l = document.createElement('div');
+    l.className = 'zuklapp-leiste';
+    l.setAttribute('role', 'button');
+    l.setAttribute('tabindex', '0');
+    l.setAttribute('data-de', '▲ ' + a[1]);
+    l.setAttribute('data-en', '▲ ' + a[2]);
+    l.textContent = '▲ ' + (deutsch() ? a[1] : a[2]);
+    function zu(){
+      d.open = false;
+      /* Der Kopf des Bereichs soll danach zu sehen sein. */
+      var s = d.querySelector(':scope > summary');
+      if (s){
+        var r = s.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) s.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    l.addEventListener('click', zu);
+    l.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); zu(); }
+    });
+    return l;
+  }
+  /* Die Leiste steht immer ganz unten - auch wenn die Seite danach noch etwas anhängt. */
+  function pruefen(d){
+    if (!d.open || !d.matches(SEL)) return;
+    var da = d.querySelector(':scope > .zuklapp-leiste');
+    if (da && d.lastElementChild === da) return;
+    d.appendChild(da || neueLeiste(d));
+  }
+  function alle(){
+    var liste = document.querySelectorAll(SEL);
+    for (var i = 0; i < liste.length; i++) if (liste[i].open) pruefen(liste[i]);
+  }
+  var bald = null;
+  function baldAlle(){
+    if (bald) return;
+    bald = (window.requestAnimationFrame || setTimeout)(function(){ bald = null; alle(); });
+  }
+  document.addEventListener('toggle', function(ev){
+    var d = ev.target;
+    if (d && d.tagName === 'DETAILS' && d.open) setTimeout(function(){ pruefen(d); }, 0);
+  }, true);
+  function start(){
+    try {
+      var st = document.createElement('style');
+      st.textContent = ':where(.zuklapp-leiste){display:block;margin-top:10px;padding:4px 0 2px;'
+        + 'border-top:1px solid rgba(128,128,128,.28);color:#7a8590;font-size:.74em;letter-spacing:.04em;'
+        + 'text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none}';
+      document.head.insertBefore(st, document.head.firstChild);
+    } catch (e) {}
+    alle();
+    try { new MutationObserver(baldAlle).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+
+/* ═══ Kurze Meldung unten (Toast) ════════════════════════════════════════
+   tlToast(text, art) und tlLinkKopiert(tun, texte) - siehe Kopf der Datei.
+   Aussehen: .tl-toast in aufgaben.css (hier nur ein schlichter Ersatz,
+   falls die Datei fehlt). */
+(function(){
+  var el = null, uhr = null, stilDa = false;
+  function tx(de, en){ return window.tlText ? window.tlText(de, en) : de; }
+  function ersatzStil(){
+    if (stilDa) return;
+    stilDa = true;
+    try {
+      var st = document.createElement('style');
+      st.textContent = ':where(.tl-toast){position:fixed;left:50%;bottom:26px;transform:translateX(-50%);'
+        + 'z-index:10000;background:#256b2a;color:#fff;padding:9px 16px;border-radius:20px;font-size:.9em;'
+        + 'opacity:0;pointer-events:none;transition:opacity .2s}'
+        + ':where(.tl-toast.zeigen){opacity:.96}:where(.tl-toast.fehler){background:#a83232}';
+      document.head.insertBefore(st, document.head.firstChild);
+    } catch (e) {}
+  }
+  function toast(text, art){
+    ersatzStil();
+    if (!el){
+      el = document.createElement('div');
+      el.className = 'tl-toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.toggle('fehler', art === 'fehler');
+    el.classList.remove('zeigen');
+    void el.offsetWidth;            /* neu einblenden, auch wenn sie noch steht */
+    el.classList.add('zeigen');
+    clearTimeout(uhr);
+    uhr = setTimeout(function(){ el.classList.remove('zeigen'); }, art === 'fehler' ? 2600 : 1900);
+  }
+  /* Hat die Seite gerade selbst eine Meldung eingeblendet? */
+  function seitenToast(){
+    var t = document.querySelectorAll('.toast.show, #toast.show');
+    for (var i = 0; i < t.length; i++) if (t[i] !== el) return true;
+    return false;
+  }
+  function eigen(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
+  /* Während tun() läuft, wird mitgeschrieben, ob die Seite etwas in die
+     Zwischenablage legt (navigator.clipboard.writeText bzw. der Ersatz über
+     document.execCommand('copy')) - und wie das ausgeht. */
+  function linkKopiert(tun, texte){
+    var gut = texte || ['✓ Link kopiert', '✓ Link copied'];
+    var cb = navigator.clipboard, wAlt = null, wEigen = false, wErg = null;
+    var eAlt = document.execCommand, eEigen = eigen(document, 'execCommand'), eErg = null, eAn = false;
+    try {
+      if (cb && typeof cb.writeText === 'function'){
+        wAlt = cb.writeText; wEigen = eigen(cb, 'writeText');
+        cb.writeText = function(){ var r = wAlt.apply(cb, arguments); if (!wErg) wErg = r; return r; };
+      }
+    } catch (e) { wAlt = null; }
+    try {
+      if (typeof eAlt === 'function'){
+        document.execCommand = function(befehl){
+          var r = eAlt.apply(document, arguments);
+          if (String(befehl).toLowerCase() === 'copy') eErg = !!r;
+          return r;
+        };
+        eAn = true;
+      }
+    } catch (e) {}
+    function wegW(){
+      if (!wAlt) return;
+      try { if (wEigen) cb.writeText = wAlt; else delete cb.writeText; } catch (e) {}
+      wAlt = null;
+    }
+    function wegE(){
+      if (!eAn) return;
+      eAn = false;
+      try { if (eEigen) document.execCommand = eAlt; else delete document.execCommand; } catch (e) {}
+    }
+    function melden(ok){
+      if (ok === null || seitenToast()) return;
+      if (ok) toast(tx(gut[0], gut[1]));
+      else toast(tx('Kopieren nicht möglich', 'Copying is not possible'), 'fehler');
+    }
+    try { tun(); }
+    finally { wegW(); }
+    if (wErg && typeof wErg.then === 'function'){
+      /* Bei einer Absage greift die Seite oft noch auf execCommand zurück -
+         das wird abgewartet. */
+      wErg.then(function(){ wegE(); melden(true); },
+                function(){ setTimeout(function(){ wegE(); melden(eErg === true); }, 0); });
+    } else {
+      wegE();
+      melden(eErg);
+    }
+  }
+  window.tlToast = toast;
+  window.tlLinkKopiert = linkKopiert;
 })();

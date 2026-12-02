@@ -1488,7 +1488,7 @@ function kreuzLink(a, b){
    Gegebene Werte stehen als konkrete Zahlen da, alles andere verweist über den
    Namen darauf. Die Hilfsvektoren zeichnen wir selbst, damit Stütz- und
    Richtungsvektor genau die Rollen der Aufgabe zeigen. */
-const VC = { pkt: '#1565c0', hilf: '#1565c0', obj: '#2e7d32', zweit: '#ef6c00', erg: '#c62828' };
+const VC = { pkt: '#1565c0', hilf: '#1565c0', obj: '#2e7d32', zweit: '#ef6c00', erg: '#c62828', aux: '#7b1fa2' };
 const VIS_PKT  = c2 => ({ farbe: c2 || VC.pkt, stufe: 1 });
 const VIS_ORT  = c2 => ({ farbe: c2 || VC.hilf, strich: 'gepunktet' });
 const VIS_RICH = c2 => ({ farbe: c2 || VC.hilf, strich: 'durchgezogen', stufe: 2 });
@@ -1499,6 +1499,15 @@ const VIS_OBJ  = c2 => ({ farbe: c2 || VC.obj, hilfsvektoren: 'alle' });
 const VIS_EB   = c2 => ({ farbe: c2 || VC.obj, hilfsvektoren: 'alle', ebene: 'Quadrat' });
 
 function vPunkt(n, p, c2){ return VIS.punkt(n, p, VIS_PKT(c2)); }
+/* Hilfsobjekte eines Lösungsweges (Hilfsebene, Lotgerade, Lotfußpunkt,
+   Hilfspunkte) - lila, die Lotgerade gestrichelt. Jeder Lösungsweg zeigt in
+   der Visualisierung nur seine eigenen; ein Weg mit Formel keine. */
+function vHilfsebene(name, n, d){ return VIS.ebeneKoord(name, n, d, { farbe: VC.aux, hilfsvektoren: 'aus', ebene: 'Quadrat' }); }
+function vLotgerade(name, p, r){ return VIS.gerade(name, p, r, { farbe: VC.aux, hilfsvektoren: 'aus', strich: 'gestrichelt' }); }
+function vHilfspunkt(name, p){ return vPunkt(name, p, VC.aux); }
+/** einem Lösungsweg seine Objekte für die Visualisierung geben:
+    die gegebenen Objekte und dazu die Hilfsobjekte dieses Weges */
+function mitVis(weg, basis, extra){ weg.vis = basis.concat(extra || []); return weg; }
 /** Ortsvektor eines benannten Punktes */
 function vOrt(ptName, c2){ return 'O' + ptName + ' = Vektor(' + ptName + ')' + VIS.opt(VIS_ORT(c2)); }
 /** Vektor mit konkreten Zahlen, angetragen an einen benannten Punkt */
@@ -1612,9 +1621,12 @@ function extLinks(visLines, extra, parWert){
   liste.forEach(x => {
     if (x && x.href) h += '<a class="alt" href="' + esc(x.href) + '" target="_blank" rel="noopener">' + esc(x.text) + '</a>';
   });
-  h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
+  /* Der Hinweis gehört zum Visualisierungs-Link - ohne ihn (etwa bei
+     Vektoren in der Ebene) steht er auch nicht da. */
+  if (hatVis) h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
     'opens the objects of this task on the visualisation page') + '</span>';
   d.innerHTML = h;
+  if (!h) d.hidden = true;
   return d;
 }
 
@@ -2722,7 +2734,7 @@ function solutionArea(z){
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
      zeigt die Zeichenseite genau diesen Weg. */
-  const v0 = WEGWAHL.klick ? TASK.variants[varIdx] : null;   /* Links wie zuletzt gewählt */
+  const v0 = TASK.variants[varIdx] || null;   /* Links zum gezeigten Lösungsweg (mit seinen Hilfsobjekten) */
   /* Seiten mit Funktionsgraphen zeichnen hier eine Skizze; die Seiten der
      analytischen Geometrie kennen zeichnungBlock() nicht und verlinken wie
      bisher ins 3D-Koordinatensystem. */
@@ -4316,8 +4328,8 @@ function bsHilfsebene(p, u, A, nameA, gName){
 }
 /** Lotgerade durch einen Punkt senkrecht zu einer Ebene (Koordinatenform
     n·x = d) - liefert den Lotfußpunkt in der Ebene. */
-function bsLotgerade(n, d, A, nameA, eName, sym){
-  nameA = nameA || 'A'; eName = eName || 'E'; sym = sym || par();
+function bsLotgerade(n, d, A, nameA, eName, sym, fName){
+  nameA = nameA || 'A'; eName = eName || 'E'; sym = sym || par(); fName = fName || 'F';
   const nA = snap(V.dot(n, A)), nn = snap(V.dot(n, n));
   const t = snap((d - nA) / nn), F = V.add(A, V.mul(n, t));
   const zeilen = [einsetzZeile(n, A, n, d, sym)].concat(aufloesZeilen(nA, nn, d, t, sym));
@@ -4336,7 +4348,7 @@ function bsLotgerade(n, d, A, nameA, eName, sym){
         mehrzeilig2(zeilen)),
       step(T('Lotfußpunkt', 'Foot of the perpendicular'),
         T('Den Parameterwert in die Gleichung von \\(l\\) einsetzen:', 'Substitute the parameter value into the equation of \\(l\\).'),
-        TX.arrow('OF') + ' = ' + TX.vec(A) + ' + ' + paren(t) + '\\cdot ' + TX.vec(n) + ' = ' + TX.vec(F))
+        TX.arrow('O' + fName) + ' = ' + TX.vec(A) + ' + ' + paren(t) + '\\cdot ' + TX.vec(n) + ' = ' + TX.vec(F))
     ],
     hilfe: [
       hWahl(T('Welche Hilfsgerade führt zum Lotfußpunkt in \\(' + eName + '\\)?', 'Which auxiliary line leads to the foot of the perpendicular in \\(' + eName + '\\)?'),
@@ -4359,11 +4371,11 @@ function bsLotgerade(n, d, A, nameA, eName, sym){
                  + '\\), und löse nach \\(' + sym + '\\) auf.',
                  'Substitute the coordinates of the points of \\(l\\) into the equation of \\(' + eName + '\\), which gives \\(' + zeilen[0]
                  + '\\), and solve for \\(' + sym + '\\).') }),
-      hPunkt(T('Wie lautet der Lotfußpunkt \\(F\\)?', 'What is the foot of the perpendicular \\(F\\)?'), 'F', F,
+      hPunkt(T('Wie lautet der Lotfußpunkt \\(' + fName + '\\)?', 'What is the foot of the perpendicular \\(' + fName + '\\)?'), fName, F,
         { sub: T('Setze \\(' + sym + ' = ' + numTeX(t) + '\\) in die Gleichung der Lotgeraden ein.',
                  'Substitute \\(' + sym + ' = ' + numTeX(t) + '\\) into the equation of the perpendicular line.'),
-          erk: T('\\(F\\) ist der Punkt von \\(' + eName + '\\), der \\(' + nameA + '\\) am nächsten liegt.',
-                 '\\(F\\) is the point of \\(' + eName + '\\) closest to \\(' + nameA + '\\).') })
+          erk: T('\\(' + fName + '\\) ist der Punkt von \\(' + eName + '\\), der \\(' + nameA + '\\) am nächsten liegt.',
+                 '\\(' + fName + '\\) is the point of \\(' + eName + '\\) closest to \\(' + nameA + '\\).') })
     ]
   };
 }
@@ -4478,6 +4490,71 @@ function bsFormelPG(p, u, X, nameX, dName, L){
   };
 }
 /** Abstand windschiefer Geraden: d = |(q − p)·n| / |n| mit n = u × v */
+/** Windschiefe Geraden über die Lotfußpunkte: G auf g und H auf h werden so
+    bestimmt, dass ihr Verbindungsvektor auf beiden Richtungsvektoren senkrecht
+    steht - die Länge von GH ist der Abstand. */
+function bsLotfussWind(p, u, q, v, L){
+  const r = par(), s = par2(), PQ = V.sub(q, p);
+  const uu = snap(V.dot(u, u)), uv = snap(V.dot(u, v)), vv = snap(V.dot(v, v));
+  const cu = snap(V.dot(PQ, u)), cv = snap(V.dot(PQ, v));
+  /* (PQ + s·v − r·u)∘u = 0  ⇔  uu·r − uv·s = PQ∘u      (Zeile I')
+     (PQ + s·v − r·u)∘v = 0  ⇔  uv·r − vv·s = PQ∘v      (Zeile II') */
+  const lsg = solve2(uu, -uv, cu, uv, -vv, cv);
+  const G = V.add(p, V.mul(u, lsg.t)), H = V.add(q, V.mul(v, lsg.s));
+  const komp = i => {
+    let t = eq0(PQ[i]) ? '' : numTeX(PQ[i]);
+    t += varTerm(v[i], s, t === '');
+    t += varTerm(-u[i], r, t === '');
+    return t || '0';
+  };
+  const GHallg = '\\begin{pmatrix}' + [0, 1, 2].map(komp).join('\\\\') + '\\end{pmatrix}';
+  /* GH∘w ausmultipliziert: (…)·w₁ + (…)·w₂ + (…)·w₃ = c + a·s + b·r = 0 */
+  const skal = (w, c, a, b, wName) => {
+    let summe = eq0(c) ? '' : numTeX(c);
+    summe += varTerm(a, s, summe === '');
+    summe += varTerm(b, r, summe === '');
+    const kl = t => (/\s[+-]\s/.test(t) || t.charAt(0) === '-') ? '\\left(' + t + '\\right)' : t;
+    return TX.arrow('GH') + SP() + wName + ' = ' + [0, 1, 2].map(i => kl(komp(i)) + '\\cdot ' + paren(w[i])).join(' + ')
+      + ' = ' + (summe || '0') + ' = 0';
+  };
+  const GHn = TX.arrow('GH');
+  const abst = bsPunktAbstand(G, H, GHn, 'd(g;h)', L);
+  return {
+    G: G, H: H,
+    steps: [
+      step(T('Allgemeine Punkte auf beiden Geraden', 'General points on both lines'),
+        T('Ein Punkt \\(G\\) von \\(g\\) und ein Punkt \\(H\\) von \\(h\\) hängen von ihrem Parameter ab, ihr Verbindungsvektor ist „Spitze minus Fuß“:',
+          'A point \\(G\\) of \\(g\\) and a point \\(H\\) of \\(h\\) depend on their parameters; their connecting vector is “tip minus tail”:'),
+        GHn + ' = ' + TX.vec(q) + ' + ' + s + '\\cdot ' + TX.vec(v) + ' - \\left(' + TX.vec(p) + ' + ' + r + '\\cdot ' + TX.vec(u) + '\\right) = ' + GHallg),
+      step(T('Lotfußpunkte: senkrecht auf beiden Geraden', 'Feet of the perpendicular: perpendicular to both lines'),
+        T('Für die beiden Lotfußpunkte steht \\(' + GHn + '\\) auf \\(\\vec{u}\\) und auf \\(\\vec{v}\\) senkrecht, beide Skalarprodukte sind 0:',
+          'For the two feet of the perpendicular, \\(' + GHn + '\\) is perpendicular to \\(\\vec{u}\\) and to \\(\\vec{v}\\), so both dot products are 0:'),
+        mehrzeilig2([skal(u, cu, uv, -uu, '\\vec{u}'), skal(v, cv, vv, -uv, '\\vec{v}')])),
+      step(T('Gleichungssystem', 'System of equations'),
+        T('Nach \\(' + r + '\\) und \\(' + s + '\\) sortiert:', 'Sorted by \\(' + r + '\\) and \\(' + s + '\\):'),
+        sysTeX([r, s], [{ coef: [uu, -uv], rhs: cu }, { coef: [uv, -vv], rhs: cv }], ['I\'', 'II\'']))
+    ].concat(lsg.steps, [
+      step(T('Lotfußpunkte berechnen', 'Calculate the feet of the perpendicular'),
+        T('Die Parameter in die Geradengleichungen einsetzen:', 'Substitute the parameters into the equations of the lines:'),
+        mehrzeilig2([TX.arrow('OG') + ' = ' + TX.vec(p) + ' + ' + paren(lsg.t) + '\\cdot ' + TX.vec(u) + ' = ' + TX.vec(G),
+                     TX.arrow('OH') + ' = ' + TX.vec(q) + ' + ' + paren(lsg.s) + '\\cdot ' + TX.vec(v) + ' = ' + TX.vec(H)]))
+    ], abst.steps),
+    hilfe: [hWahl(T('Was gilt für die Verbindungsstrecke der beiden Lotfußpunkte?', 'What holds for the segment joining the two feet of the perpendicular?'),
+        dreheOpts([{ v: 'senk', t: T('Sie steht auf beiden Geraden senkrecht.', 'It is perpendicular to both lines.') },
+         { v: 'par', t: T('Sie ist parallel zu einer der beiden Geraden.', 'It is parallel to one of the two lines.') },
+         { v: 'stuetz', t: T('Sie verbindet die beiden Stützpunkte.', 'It joins the two base points.') }], p.concat(u, v)),
+        'senk',
+        { par: T('Dann wäre sie nicht der kürzeste Weg zwischen den Geraden.', 'Then it would not be the shortest path between the lines.'),
+          stuetz: T('Die Stützpunkte sind im Allgemeinen nicht die nächsten Punkte der beiden Geraden.', 'The base points are usually not the closest points of the two lines.') },
+        { antwort: T('senkrecht auf beiden Geraden', 'perpendicular to both lines'),
+          erk: T('Also \\(' + GHn + SP() + '\\vec{u} = 0\\) und \\(' + GHn + SP() + '\\vec{v} = 0\\).', 'So \\(' + GHn + SP() + '\\vec{u} = 0\\) and \\(' + GHn + SP() + '\\vec{v} = 0\\).') }),
+      hZahl(T('Welchen Wert hat \\(' + r + '\\)?', 'What is the value of \\(' + r + '\\)?'), r, lsg.t,
+        { sub: T('Löse das Gleichungssystem aus den beiden Skalarprodukten.', 'Solve the system given by the two dot products.') }),
+      hZahl(T('Welchen Wert hat \\(' + s + '\\)?', 'What is the value of \\(' + s + '\\)?'), s, lsg.s,
+        { sub: T('Den Wert von \\(' + r + '\\) in eine der beiden Zeilen einsetzen.', 'Substitute the value of \\(' + r + '\\) into one of the two rows.') })
+    ].concat(abst.hilfe)
+  };
+}
 function bsFormelWind(p, u, q, v, L){
   const n = V.cross(u, v), PQ = V.sub(q, p), sp = snap(V.dot(PQ, n)), Ln = betrag(n);
   const qp = '\\left(\\vec{q}-\\vec{p}\\right)';
@@ -4728,7 +4805,7 @@ function genPP(m){
       stageVecA(T('Berechne zuerst \\(' + TX.arrow('AB') + '\\).', 'First calculate \\(' + TX.arrow('AB') + '\\).'), TX.arrow('AB'), AB),
       stageAbstand(T('Wie groß ist der Abstand?', 'What is the distance?'), L)
     ],
-    sol: '\\[d(A;B) = \\left|' + TX.arrow('AB') + '\\right| = ' + L.tex + '\\]',
+    sol: '\\[d(A;B) = ' + L.tex + '\\]',
     variants: [{
       label: T('Verbindungsvektor und Betrag', 'Connecting vector and magnitude'),
       steps: [
@@ -4769,10 +4846,12 @@ function genPgLot(m){
     sol: '\\[' + ptTeX('F', F) + ',\\qquad d(A;g) = ' + L.tex + '\\]',
     variants: (function(){
       const he = bsHilfsebene(p, u, A, 'A', 'g');
+      const basis = [vPunkt('P', p), vVek('u', 'P', u), vGerade('g', 'P', 'u'), vPunkt('A', A)];
       return [
-        wegAus(T('über eine Hilfsebene', 'Via an auxiliary plane'),
-          [he, bsPunktAbstand(he.F, A, TX.arrow('FA'), 'd(A;g)', L)]),
-        wegAus(T('mit der Formel', 'With the formula'), [bsFormelPG(p, u, A, 'A', 'd(A;g)', L)])
+        mitVis(wegAus(T('über eine Hilfsebene', 'Via an auxiliary plane'),
+          [he, bsPunktAbstand(he.F, A, TX.arrow('FA'), 'd(A;g)', L)]), basis,
+          [vHilfsebene('H', u, snap(V.dot(u, A))), vPunkt('F', F, VC.erg), vVekPP('FA', 'F', 'A', VC.erg)]),
+        mitVis(wegAus(T('mit der Formel', 'With the formula'), [bsFormelPG(p, u, A, 'A', 'd(A;g)', L)]), basis)
       ];
     })(),
     note: T('Der Lotfußpunkt ist der Punkt von \\(g\\), der \\(A\\) am nächsten liegt.',
@@ -4885,10 +4964,12 @@ function genGgPar(m){
                   '\\(P\\) and \\(Q\\) are usually not opposite each other, their distance is mostly larger.') },
           { antwort: T('Abstand von \\(Q\\) zu \\(g\\)', 'distance from \\(Q\\) to \\(g\\)') })]
       };
+      const basis = visZweiGeradenKurz(p, u, q, v);
       return [
-        wegAus(T('Punkt von \\(h\\), dann Hilfsebene', 'Point of \\(h\\), then auxiliary plane'),
-          [ansatz, he, bsPunktAbstand(he.F, q, TX.arrow('FQ'), 'd(g;h)', L)]),
-        wegAus(T('mit der Formel', 'With the formula'), [bsFormelPG(p, u, q, 'Q', 'd(g;h)', L)])
+        mitVis(wegAus(T('Punkt von \\(h\\), dann Hilfsebene', 'Point of \\(h\\), then auxiliary plane'),
+          [ansatz, he, bsPunktAbstand(he.F, q, TX.arrow('FQ'), 'd(g;h)', L)]), basis,
+          [vHilfsebene('H', u, snap(V.dot(u, q))), vHilfspunkt('F', he.F), vVekPP('FQ', 'F', 'Q', VC.erg)]),
+        mitVis(wegAus(T('mit der Formel', 'With the formula'), [bsFormelPG(p, u, q, 'Q', 'd(g;h)', L)]), basis)
       ];
     })(),
     note: T('Bei parallelen Geraden ist der Abstand überall gleich, der Startpunkt ist frei wählbar.',
@@ -4911,7 +4992,9 @@ function genGgWind(m){
       const nr = V.reduce(n0).v;
       if (V.dot(nr, nr) > 60) continue;              /* sonst wird der Abstand riesig */
       p = randPoint();
-      q = V.add(V.add(p, V.mul(u, paramGanz())), V.mul(nr, pick([1, -1])));
+      /* Die Lotfußpunkte sind dann G = P + k·u und H = Q + m·v - keiner von
+         beiden fällt mit einem Stützpunkt zusammen. */
+      q = V.add(V.add(V.add(p, V.mul(u, paramGanz())), V.mul(v, -pick([1, -1, 2, -2]))), V.mul(nr, pick([1, -1])));
       if (!eq0(V.dot(n0, V.sub(q, p)))) break;
     }
   }
@@ -4934,19 +5017,23 @@ function genGgWind(m){
         { sub: T('\\(d = \\frac{\\left|\\left(\\vec{q}-\\vec{p}\\right)\\circ\\vec{n}\\right|}{\\left|\\vec{n}\\right|}\\)',
                  '\\(d = \\frac{\\left|\\left(\\vec{q}-\\vec{p}\\right)\\circ\\vec{n}\\right|}{\\left|\\vec{n}\\right|}\\)') })
     ],
-    sol: '\\[d(g;h) = \\frac{\\left|\\left(\\vec{q}-\\vec{p}\\right)' + SP() + '\\vec{n}\\right|}{\\left|\\vec{n}\\right|} = '
-      + (Ln.exakt === '1' ? '\\left|' + numTeX(sp) + '\\right|' : '\\frac{\\left|' + numTeX(sp) + '\\right|}{' + Ln.exakt + '}')
-      + ' = ' + L.tex + '\\]',
+    sol: '\\[d(g;h) = ' + L.tex + '\\]',
     variants: (function(){
       const hw = bsHilfsebeneWind(p, u, v);
       const lot = bsLotgerade(hw.n, hw.d, q, 'Q', 'E', par3());
       const erg = { steps: [step(T('Ergebnis', 'Result'), '', 'd(g;h) = d(Q;E) = ' + L.tex)] };
+      const lf = bsLotfussWind(p, u, q, v, L);
+      const basis = visZweiGeradenKurz(p, u, q, v);
       return [
-        wegAus(T('Hilfsebene, dann Lotgerade', 'Auxiliary plane, then perpendicular line'),
-          [hw, lot, bsPunktAbstand(q, lot.F, TX.arrow('QF'), 'd(g;h)', L)]),
-        wegAus(T('Hilfsebene, dann Hessesche Normalform', 'Auxiliary plane, then Hesse normal form'),
-          [hw, bsHNF(hw.n, hw.d, q, 'Q', 'E', { ohneN: true, L: L }), erg]),
-        wegAus(T('mit der Formel', 'With the formula'), [bsFormelWind(p, u, q, v, L)])
+        mitVis(wegAus(T('Hilfsebene, dann Lotgerade', 'Auxiliary plane, then perpendicular line'),
+          [hw, lot, bsPunktAbstand(q, lot.F, TX.arrow('QF'), 'd(g;h)', L)]), basis,
+          [vHilfsebene('E', hw.n, hw.d), vLotgerade('l', q, hw.n), vHilfspunkt('F', lot.F), vVekPP('QF', 'Q', 'F', VC.erg)]),
+        mitVis(wegAus(T('Hilfsebene, dann Hessesche Normalform', 'Auxiliary plane, then Hesse normal form'),
+          [hw, bsHNF(hw.n, hw.d, q, 'Q', 'E', { ohneN: true, L: L }), erg]), basis,
+          [vHilfsebene('E', hw.n, hw.d)]),
+        mitVis(wegAus(T('über die Lotfußpunkte', 'Via the feet of the perpendicular'), [lf]), basis,
+          [vHilfspunkt('G', lf.G), vHilfspunkt('H', lf.H), vVekPP('GH', 'G', 'H', VC.erg)]),
+        mitVis(wegAus(T('mit der Formel', 'With the formula'), [bsFormelWind(p, u, q, v, L)]), basis)
       ];
     })(),
     note: T('Windschiefe Geraden haben genau ein gemeinsames Lot, seine Länge ist der Abstand.',
@@ -5002,10 +5089,12 @@ function genPeLot(m){
     sol: '\\[' + ptTeX('F', F) + ',\\qquad d(A;E) = ' + L.tex + '\\]',
     variants: (function(){
       const lot = bsLotgerade(n, d, A, 'A', 'E');
+      const basis = [visPlaneKoo('E', n, d), vPunkt('A', A)];
       return [
-        wegAus(T('über die Lotgerade', 'Via the perpendicular line'),
-          [lot, bsPunktAbstand(A, lot.F, TX.arrow('AF'), 'd(A;E)', L)]),
-        wegAus(T('mit der Hesseschen Normalform', 'With the Hesse normal form'), [bsHNF(n, d, A, 'A', 'E', { L: L })])
+        mitVis(wegAus(T('über die Lotgerade', 'Via the perpendicular line'),
+          [lot, bsPunktAbstand(A, lot.F, TX.arrow('AF'), 'd(A;E)', L)]), basis,
+          [vLotgerade('l', A, n), vPunkt('F', F, VC.erg), vVekPP('AF', 'A', 'F', VC.erg)]),
+        mitVis(wegAus(T('mit der Hesseschen Normalform', 'With the Hesse normal form'), [bsHNF(n, d, A, 'A', 'E', { L: L })]), basis)
       ];
     })(),
     note: T('Der Lotfußpunkt ist der Punkt der Ebene, der \\(A\\) am nächsten liegt.',
@@ -5053,16 +5142,18 @@ function genGePar(m){
       stageAbstand(T('Wie groß ist der Abstand?', 'What is the distance?'), L,
         { sub: T('Den Aufpunkt in die Hessesche Normalform einsetzen.', 'Substitute the base point into the Hesse normal form.') })
     ],
-    sol: '\\[d(g;E) = \\frac{\\left|' + numTeX(zaehler) + '\\right|}{' + Ln.exakt + '} = ' + L.tex + '\\]',
+    sol: '\\[d(g;E) = ' + L.tex + '\\]',
     variants: (function(){
       const pk = bsPunktDerGeraden(n, u, p);
       const lot = bsLotgerade(n, d, p, 'P', 'E', par2());
       const erg = { steps: [step(T('Ergebnis', 'Result'), '', 'd(g;E) = d(P;E) = ' + L.tex)] };
+      const basis = [visPlaneKoo('E', n, d), vPunkt('P', p), vVek('u', 'P', u), vGerade('g', 'P', 'u')];
       return [
-        wegAus(T('Punkt der Geraden, dann Lotgerade', 'Point of the line, then perpendicular line'),
-          [pk, lot, bsPunktAbstand(p, lot.F, TX.arrow('PF'), 'd(g;E)', L)]),
-        wegAus(T('Punkt der Geraden, dann Hessesche Normalform', 'Point of the line, then Hesse normal form'),
-          [pk, bsHNF(n, d, p, 'P', 'E', { L: L }), erg])
+        mitVis(wegAus(T('Punkt der Geraden, dann Lotgerade', 'Point of the line, then perpendicular line'),
+          [pk, lot, bsPunktAbstand(p, lot.F, TX.arrow('PF'), 'd(g;E)', L)]), basis,
+          [vLotgerade('l', p, n), vHilfspunkt('F', lot.F), vVekPP('PF', 'P', 'F', VC.erg)]),
+        mitVis(wegAus(T('Punkt der Geraden, dann Hessesche Normalform', 'Point of the line, then Hesse normal form'),
+          [pk, bsHNF(n, d, p, 'P', 'E', { L: L }), erg]), basis)
       ];
     })(),
     note: T('Liegt die Gerade nicht parallel zur Ebene, schneidet sie diese, dann ist der Abstand 0.',
@@ -5109,17 +5200,19 @@ function genGeEE(m){
         { sub: T('Diesen Punkt in die Hessesche Normalform der anderen Ebene einsetzen.',
                  'Substitute this point into the Hesse normal form of the other plane.') })
     ],
-    sol: '\\[d(E;F) = \\frac{\\left|' + numTeX(zaehler) + '\\right|}{' + Ln.exakt + '} = ' + L.tex + '\\]',
+    sol: '\\[d(E;F) = ' + L.tex + '\\]',
     variants: (function(){
       const pf = bsPunktVonF(n2, d2, lam);
-      const lot = bsLotgerade(n, d1, pf.Q, 'Q', 'E');
+      const lot = bsLotgerade(n, d1, pf.Q, 'Q', 'E', null, 'L');
       const erg = { steps: [step(T('Ergebnis', 'Result'), '', 'd(E;F) = d(Q;E) = ' + L.tex)] };
+      const basis = [visPlaneKoo('E', n, d1), visPlaneKoo('F', n2, d2)];
       return [
-        wegAus(T('Punkt von \\(F\\), dann Lotgerade', 'Point of \\(F\\), then perpendicular line'),
-          [pf, lot, bsPunktAbstand(pf.Q, lot.F, TX.arrow('QF'), 'd(E;F)', L)]),
-        wegAus(T('Punkt von \\(F\\), dann Hessesche Normalform', 'Point of \\(F\\), then Hesse normal form'),
-          [pf, bsHNF(n, d1, pf.Q, 'Q', 'E', { L: L }), erg]),
-        wegAus(T('mit der Formel', 'With the formula'), [bsFormelEE(n, d1, n2, d2, L)])
+        mitVis(wegAus(T('Punkt von \\(F\\), dann Lotgerade', 'Point of \\(F\\), then perpendicular line'),
+          [pf, lot, bsPunktAbstand(pf.Q, lot.F, TX.arrow('QL'), 'd(E;F)', L)]), basis,
+          [vHilfspunkt('Q', pf.Q), vLotgerade('l', pf.Q, n), vHilfspunkt('L', lot.F), vVekPP('QL', 'Q', 'L', VC.erg)]),
+        mitVis(wegAus(T('Punkt von \\(F\\), dann Hessesche Normalform', 'Point of \\(F\\), then Hesse normal form'),
+          [pf, bsHNF(n, d1, pf.Q, 'Q', 'E', { L: L }), erg]), basis, [vHilfspunkt('Q', pf.Q)]),
+        mitVis(wegAus(T('mit der Formel', 'With the formula'), [bsFormelEE(n, d1, n2, d2, L)]), basis)
       ];
     })(),
     note: T('Zwei parallele Ebenen haben überall denselben Abstand, welchen Punkt man nimmt, ist gleichgültig.',
@@ -5330,9 +5423,12 @@ function genSpiegPE(m){
     sol: '\\[' + ptTeX('F', s.F) + ',\\qquad ' + ptTeX('A\'', s.bild) + '\\]',
     variants: (function(){
       const lot = bsLotgerade(n, d, A, 'A', 'E');
+      const basis = [visPlaneKoo('E', n, d), vPunkt('A', A)];
       return [
-        wegAus(T('über die Lotgerade', 'Via the perpendicular line'), [lot, bsSpiegelpunkt(lot.F, A)]),
-        wegAus(T('mit dem doppelten Parameter', 'With twice the parameter'), [bsSpiegelDoppelt(n, d, A)])
+        mitVis(wegAus(T('über die Lotgerade', 'Via the perpendicular line'), [lot, bsSpiegelpunkt(lot.F, A)]), basis,
+          [vLotgerade('l', A, n), vHilfspunkt('F', s.F), vPunkt('A\'', s.bild, VC.erg)]),
+        mitVis(wegAus(T('mit dem doppelten Parameter', 'With twice the parameter'), [bsSpiegelDoppelt(n, d, A)]), basis,
+          [vLotgerade('l', A, n), vPunkt('A\'', s.bild, VC.erg)])
       ];
     })(),
     note: T('Punkt und Spiegelpunkt liegen auf derselben Lotgeraden, aber auf verschiedenen Seiten der Ebene.',
@@ -5366,9 +5462,12 @@ function genSpiegPG(m){
     variants: (function(){
       const he = bsHilfsebene(p, u, A, 'A', 'g');
       const fo = bsFormelLotPG(p, u, A);
+      const basis = [vPunkt('P', p), vVek('u', 'P', u), vGerade('g', 'P', 'u'), vPunkt('A', A)];
       return [
-        wegAus(T('über eine Hilfsebene', 'Via an auxiliary plane'), [he, bsSpiegelpunkt(he.F, A)]),
-        wegAus(T('mit der Formel', 'With the formula'), [fo, bsSpiegelpunkt(fo.F, A)])
+        mitVis(wegAus(T('über eine Hilfsebene', 'Via an auxiliary plane'), [he, bsSpiegelpunkt(he.F, A)]), basis,
+          [vHilfsebene('H', u, snap(V.dot(u, A))), vHilfspunkt('F', s.F), vPunkt('A\'', s.bild, VC.erg)]),
+        mitVis(wegAus(T('mit der Formel', 'With the formula'), [fo, bsSpiegelpunkt(fo.F, A)]), basis,
+          [vHilfspunkt('F', s.F), vPunkt('A\'', s.bild, VC.erg)])
       ];
     })(),
     note: T('Die Gerade ist die Mittelsenkrechte der Strecke \\(\\overline{AA\'}\\).',
@@ -5485,7 +5584,8 @@ function genSpiegGG(m){
             'A reflection in a line is a rotation through \\(180^\\circ\\), lines stay lines.'),
     vis: [vPunkt('A', A1), vVek('u', 'A', u), vGerade('g', 'A', 'u'),
           vPunkt('Q', q, VC.zweit), vVek('v', 'Q', v, VC.zweit), vGerade('h', 'Q', 'v', VC.zweit),
-          vPunkt('A2', B1, VC.erg), vVek('u2', 'A2', u2, VC.erg), vGerade('g2', 'A2', 'u2', VC.erg)]
+          vHilfspunkt('B', A2), vHilfspunkt('F_A', s1.F),
+          vPunkt('A\'', B1, VC.erg), vPunkt('B\'', B2, VC.erg), vVek('u2', 'A\'', u2, VC.erg), vGerade('g\'', 'A\'', 'u2', VC.erg)]
   };
 }
 
@@ -5550,6 +5650,7 @@ function genSpiegGE(m){
     note: T('Bild- und Originalgerade schneiden sich in der Ebene, dort liegt der gemeinsame Punkt.',
             'The image and the original meet in the plane; that is where they have a common point.'),
     vis: [visPlaneKoo('E', n, d), vPunkt('P', p), vVek('u', 'P', u), vGerade('g', 'P', 'u'),
+          vLotgerade('l', p, n), vHilfspunkt('F', sp.F),
           vPunkt('P\'', sp.bild, VC.erg), vVek('u2', 'P\'', u2, VC.erg), vGerade('g\'', 'P\'', 'u2', VC.erg)]
   };
 }
@@ -5579,7 +5680,7 @@ function genSpiegEP(m){
        zum Weg dorthin und steht im Quiz als Hilfestellung. */
     stages: [stageEbeneKoo(T('Wie lautet die Bildebene?', 'What is the image plane?'), n, d2, 'E\'')],
     sol: '\\[' + planeKooTeX('E\'', n, d2) + '\\]',
-    variants: [{
+    variants: [mitVis({
       label: T('über den Normalenvektor', 'Via the normal vector'),
       steps: [
         step(T('Normalenvektor bleibt', 'The normal vector stays'),
@@ -5606,7 +5707,8 @@ function genSpiegEP(m){
         hZahl(T('Welche rechte Seite hat die Bildebene?', 'What is the right-hand side of the image plane?'), einsetzPunkt(n, Pb), d2,
           { kurz: 'd\'', sub: T('\\(P\'\\) in die linke Seite der Gleichung einsetzen.', 'Substitute \\(P\'\\) into the left-hand side of the equation.') })
       ]
-    }, {
+    }, [visPlaneKoo('E', n, d), vPunkt('Z', Z, VC.zweit)],
+       [vHilfspunkt('P', Pk), vPunkt('P\'', Pb, VC.erg), visPlaneKoo('E\'', n, d2, VC.erg)]), mitVis({
       label: T('mit dem Abstand', 'Via the distance'),
       steps: [
         step(T('Abstand von \\(Z\\)', 'Distance from \\(Z\\)'),
@@ -5627,7 +5729,8 @@ function genSpiegEP(m){
           { kurz: 'd\'', sub: T('\\(Z\\) liegt in der Mitte: \\(d\' = 2\\cdot\\left(\\vec{n}' + SP() + TX.arrow('OZ') + '\\right) - d\\).',
                                  '\\(Z\\) is the midpoint: \\(d\' = 2\\cdot\\left(\\vec{n}' + SP() + TX.arrow('OZ') + '\\right) - d\\).') })
       ]
-    }],
+    }, [visPlaneKoo('E', n, d), vPunkt('Z', Z, VC.zweit)],
+       [vHilfspunkt('Z\'', Zs.bild), visPlaneKoo('E\'', n, d2, VC.erg)])],
     note: T('Bildebene und Ausgangsebene sind parallel, \\(Z\\) liegt genau in der Mitte zwischen ihnen.',
             'The image plane and the original are parallel, \\(Z\\) lies exactly halfway between them.'),
     vis: [visPlaneKoo('E', n, d), vPunkt('Z', Z, VC.zweit)]
@@ -5696,7 +5799,8 @@ function genSpiegEG(m){
     }],
     note: T('Die Spiegelung an einer Geraden ist eine Drehung um \\(180^\\circ\\) um diese Gerade.',
             'Reflecting in a line is a rotation through \\(180^\\circ\\) about that line.'),
-    vis: [visPlaneKoo('E', n, d), vPunkt('P', p), vVek('u', 'P', u), vGerade('g', 'P', 'u')]
+    vis: [visPlaneKoo('E', n, d), vPunkt('Q', p), vVek('u', 'Q', u), vGerade('g', 'Q', 'u'),
+          vHilfspunkt('P', P0), vHilfspunkt('F', s0.F), vPunkt('P\'', P2, VC.erg), visPlaneKoo('E\'', n2, d2, VC.erg)]
   };
 }
 
@@ -6101,7 +6205,11 @@ Object.assign(WB, {
         var ziel = document.getElementById('btnShare')
           || document.querySelector('.einst .share-line .share-btn');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

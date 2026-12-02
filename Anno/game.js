@@ -520,7 +520,9 @@ function init() {
 
         container.appendChild(btn);
     });
-    // updateLobbyCount();
+    /* Die Kartenanzahl gleich beim Öffnen zeigen - nicht erst, wenn ein Tag
+       umgeschaltet wurde (updateMode läuft hier ohne updateURL). */
+    updateLobbyCount();
 }
 
 function startNewGame() {

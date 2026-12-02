@@ -14,7 +14,10 @@
 <script src="theme-language.js" defer></script>
 <script>
 MathJax = {
-  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }
+  /* color und boldsymbol gleich beim Start laden: Die Erkundung setzt farbige, fette
+     Formeln sofort - müsste MathJax sie erst dann nachladen, verschluckt es sich daran. */
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], packages: { '[+]': ['color', 'boldsymbol'] } },
+  loader: { load: ['[tex]/color', '[tex]/boldsymbol'] }
 };
 </script>
 <!-- Nur TeX-Eingabe (tex-chtml): Mit der MathML-Eingabe (tex-mml-chtml) wurde beim Neusetzen
@@ -393,7 +396,7 @@ function mjStart(fn){
 </header>
 
 <details class="einst" id="settingsDetails">
-<summary data-de="Einstellungen" data-en="Settings">Einstellungen</summary>
+<summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
 <div class="settings-grid">
 
 <div class="form-block">
@@ -465,6 +468,20 @@ function mjStart(fn){
 </details>
 
 
+<!-- ═══ Erkundung | Training ═══════════════════════════════════════════
+     Der Schalter erscheint, sobald aufgaben.js die Bausteine der Erkundung
+     geladen hat. -->
+<div class="seg-block" hidden><div id="mode-switch" class="seg-switch" role="radiogroup" aria-label="Ansicht" data-de-aria-label="Ansicht" data-en-aria-label="View">
+  <input type="radio" name="modus" id="modusErk" value="erkundung"><label for="modusErk" data-de="Erkundung" data-en="Exploration">Erkundung</label>
+  <input type="radio" name="modus" id="modusTrain" value="training" checked><label for="modusTrain" data-de="Training" data-en="Practice">Training</label>
+  <span class="seg-glider"></span>
+</div></div>
+<div id="erkBox" hidden>
+  <p class="erk-einleitung" data-de="Wähle ein Beispiel, lass eine zufällige Funktion erzeugen, stelle die Koeffizienten mit Reglern ein oder tippe eine eigene Funktion ein. Zieh dann den Ausschnitt immer weiter auf: Die e-Funktion setzt sich gegen jedes Polynom durch. Die roten Pfeile neben dem Bild zeigen, wohin der Graph läuft." data-en="Choose an example, create a random function, set the coefficients with sliders or type in your own function. Then keep widening the window: the exponential beats every polynomial. The red arrows next to the picture show where the graph is heading.">Wähle ein Beispiel, lass eine zufällige Funktion erzeugen, stelle die Koeffizienten mit Reglern ein oder tippe eine eigene Funktion ein. Zieh dann den Ausschnitt immer weiter auf: Die e-Funktion setzt sich gegen jedes Polynom durch. Die roten Pfeile neben dem Bild zeigen, wohin der Graph läuft.</p>
+  <div id="erkInhalt"></div>
+</div>
+
+<div id="trainingBereich">
 <!-- ═══ Schalter über der Aufgabe ═══════════════════════════ -->
 <div id="topControls">
   <div class="tc-item">
@@ -580,6 +597,8 @@ function mjStart(fn){
 </details>
 
 </details>
+
+</div><!-- /trainingBereich -->
 <script>
 /* Dezimaltrennzeichen: Komma im Deutschen ({,} in LaTeX), Punkt im Englischen.
    Faellt ohne theme-language.js auf die deutsche Schreibweise zurueck. */
@@ -746,7 +765,7 @@ function aufgabeAnzeigen(){
 function eTermTeX(p, g){
   if(p.deg === 0){
     const C = p.lead;
-    const prefactor = (C === 1) ? '' : (C === -1) ? '-' : C + '\\,';
+    const prefactor = (C === 1) ? '' : (C === -1) ? '-' : eZahlTeX(C) + '\\,';
     return `${prefactor}e^{${g.f}}`;
   }
   return `e^{${g.f}}\\cdot\\left(${p.f}\\right)`;
@@ -1046,7 +1065,7 @@ function showFactorArgument() {
       let cStr;
       if(C === 1) cStr = '1';
       else if(C === -1) cStr = '-1';
-      else cStr = String(C);
+      else cStr = eZahlTeX(C);
       kern = `\\underbrace{${cStr}}_{\\displaystyle ${cSign}} \\cdot \\underbrace{e^{${g.f}}}_{\\displaystyle \\to ${expBeh}}`;
     } else {
       kern = `\\underbrace{e^{${g.f}}}_{\\displaystyle \\to ${expBeh}} 
@@ -1216,6 +1235,14 @@ function saveSettingsToURL(){
 
   window.history.replaceState({}, '', url);
 }
+/* Für das Teilen-Zeichen im Summary der Einstellungen (aufgaben.js):
+   Link mit genau diesen Einstellungen, ohne die aktuelle Aufgabe. */
+window.einstellungsLink = function(){
+  saveSettingsToURL();
+  const u = new URL(location.href);
+  u.searchParams.delete('t');
+  return u.toString();
+};
 
 // URL-Parameter laden
 function loadSettingsFromURL(){
@@ -1525,15 +1552,17 @@ function skizzenWahl(Lk, Rk){
   return mischen(raus);
 }
 /* Polynome als Text (höchste Potenz zuerst). */
+/** Dezimalzahl für eine Formel: im Deutschen mit Komma (0{,}5) */
+function eZahlTeX(k){ const s = String(k); return T('de', 'en') === 'de' ? s.replace('.', '{,}') : s; }
 function polyText(c){
   const deg = c.length - 1;
   let s = '';
   c.forEach(function(k, idx){
     const p = deg - idx; if (k === 0) return;
     let term;
-    if (p === 0) term = '' + k;
-    else if (p === 1) term = (k === 1 ? '' : k === -1 ? '-' : k) + 'x';
-    else term = (k === 1 ? '' : k === -1 ? '-' : k) + 'x^' + p;
+    if (p === 0) term = eZahlTeX(k);
+    else if (p === 1) term = (k === 1 ? '' : k === -1 ? '-' : eZahlTeX(k)) + 'x';
+    else term = (k === 1 ? '' : k === -1 ? '-' : eZahlTeX(k)) + 'x^' + p;
     s += (String(term).charAt(0) === '-' ? term : '+' + term);
   });
   return s.replace(/^\+/, '') || '0';
@@ -2506,6 +2535,317 @@ document.addEventListener('DOMContentLoaded', function(){
   const ein = document.getElementById('eigeneEingabe');
   if (ein) ein.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') eigeneUebernehmen(); });
 });
+</script>
+<script>
+/* ═══ Erkundung: Grenzverhalten am Graphen ════════════════════════════════
+   Beispiele, zufällige Funktionen f(x) = e^{g(x)}·p(x) aus den gewählten
+   Fällen für den Exponenten (Faktor und inneres Polynom wie in den
+   Einstellungen) und ein Ausschnitt, den man immer weiter aufzieht. Rote
+   Pfeile neben dem Bild zeigen, wohin der Graph läuft - waagerecht heißt:
+   gegen 0, also an die x-Achse. Bausteine aus aufgaben.js (abErk); fehlt die
+   Datei, bleibt die Seite beim Training. */
+var EV = { bsp: 'e1', p: [1], g: [1, 0], zoom: 0, fest: false, faelle: { ex: true, emx: true, poly: true }, eigTxt: null };
+var EV_AN = false, EV_TEXTUHR = null, EV_URLUHR = null;
+var EV_ZOOM = [1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15];
+var EV_BSP = [
+  { id: 'e1', p: [1], g: [1, 0], zoom: 3, name: function(){ return T('Wachstum: rechts gegen +∞, links gegen 0', 'Growth: +∞ on the right, 0 on the left'); } },
+  { id: 'e2', p: [-2], g: [-1, 0], zoom: 3, name: function(){ return T('Gespiegelter Exponent und negativer Faktor', 'Reflected exponent and negative factor'); } },
+  { id: 'e3', p: [1, 0], g: [1, 0], zoom: 4, name: function(){ return T('Die e-Funktion setzt sich gegen x durch', 'The exponential beats x'); } },
+  { id: 'e4', p: [1, 0, -3], g: [-1, 0], zoom: 5, name: function(){ return T('Polynom mal e⁻ˣ: links +∞, rechts gegen 0', 'Polynomial times e⁻ˣ: +∞ on the left, 0 on the right'); } },
+  { id: 'e5', p: [1], g: [-1, 0, 1], zoom: 3, name: function(){ return T('Inneres Polynom: auf beiden Seiten gegen 0', 'Inner polynomial: 0 on both sides'); } }
+];
+var EV_FAELLE = [
+  { v: 'ex', t: function(){ return 'eˣ'; } },
+  { v: 'emx', t: function(){ return 'e⁻ˣ'; } },
+  { v: 'poly', t: function(){ return T('inneres Polynom', 'inner polynomial'); } }
+];
+function evAufgabe(){ return { p: polyAus(EV.p.slice()), g: polyAus(EV.g.slice()) }; }
+function evWert(x){
+  var pa = aufsteigend(EV.p), ga = aufsteigend(EV.g);
+  return Math.exp(Math.min(700, pWertA(ga, x))) * pWertA(pa, x);
+}
+/** Ausschnitt: x von -X bis X, y so, dass der ganze Graph darin Platz hat */
+function evView(X){
+  var lo = 0, hi = 0;
+  for (var i = 0; i <= 400; i++){
+    var y = evWert(-X + 2 * X * i / 400);
+    if (isFinite(y) && Math.abs(y) < 1e300){ if (y < lo) lo = y; if (y > hi) hi = y; }
+  }
+  var pad = (hi - lo) * 0.08 || 1;
+  return [-X, X, lo - pad, hi + pad];
+}
+/** „= 3" oder „≈ 1,2·10⁵" - große Zahlen mit Zehnerpotenz */
+function evGleich(y){
+  if (!isFinite(y) || Math.abs(y) >= 1e300) return y > 0 ? ' > 10^{300}' : ' < -10^{300}';
+  var b = Math.abs(y);
+  if (b >= 1e5 || (b > 0 && b < 0.001)){
+    var e = Math.floor(Math.log10(b)), m = y / Math.pow(10, e);
+    if (Math.abs(Math.abs(m) - 10) < 0.005){ m = m / 10; e++; }
+    return ' \\approx ' + window.abErk.texZahl(m, 2) + '\\cdot 10^{' + e + '}';
+  }
+  return window.abErk.gleich(y, 2);
+}
+function evZoomFuer(){
+  var o = graphFenster(evAufgabe()), w = Math.max(Math.abs(o.xMin), Math.abs(o.xMax));
+  for (var k = 1; k < EV_ZOOM.length; k++) if (EV_ZOOM[k] >= w) return k;
+  return EV_ZOOM.length - 1;
+}
+function evZeichnen(){
+  var E = window.abErk, box = document.getElementById('erkInhalt');
+  if (!E || !box) return;
+  var t = evAufgabe(), X = EV_ZOOM[EV.zoom], v = evView(X);
+  var Lk = feinVon(t, 'left'), Rk = feinVon(t, 'right');
+  E.texSofort(box.querySelector('.erk-allg .scale-el'), '\\boldsymbol{f(x) = ' + evTermTeXFarbig(t.p, t.g) + '}');
+  E.texSofort(box.querySelector('.erk-jetzt .scale-el'), 'f(-' + E.texZahl(X) + ')' + evGleich(evWert(-X)) + ',\\qquad f(' + E.texZahl(X) + ')' + evGleich(evWert(X)));
+  E.texSofort(box.querySelector('.erk-zoom .erk-wert'), '|x| \\le ' + E.texZahl(X));
+  var sl = box.querySelector('.erk-zoom .sl');
+  if (sl && String(sl.value) !== String(EV.zoom)) sl.value = EV.zoom;
+  /* Pfeile neben dem Bild: senkrecht für ±∞, waagerecht an der x-Achse für 0 */
+  var k = 2 * X / 424, hy = v[3] - v[2], ky = hy / 284;
+  var pfeil = function(seite, wert){
+    var s = seite < 0 ? -1 : 1, x = (s < 0 ? v[0] : v[1]) + s * 15 * k;
+    if (wert === 'p') return { a: [x, v[2] + 0.55 * hy], b: [x, v[2] + 0.93 * hy] };
+    if (wert === 'n') return { a: [x, v[2] + 0.45 * hy], b: [x, v[2] + 0.07 * hy] };
+    /* etwas Abstand zur x-Achse, damit sich der Pfeil nicht mit ihrer Pfeilspitze überlagert */
+    var y = (wert === '0p' ? 11 : -11) * ky;
+    var x0 = (s < 0 ? v[0] : v[1]) + s * 3 * k;
+    return { a: [x0, y], b: [x0 + s * 22 * k, y] };
+  };
+  box.querySelector('.erk-bild').innerHTML = E.plot({ view: v, label: T('Graph und sein Verhalten am Rand', 'Graph and its behaviour at the edges'),
+    kurven: [{ f: evWert, cls: 'fn-kurve', n: 700 }], pfeile: [pfeil(-1, Lk), pfeil(1, Rk)], xNameRechts: Rk.charAt(0) === '0' });
+  /* Texte nur neu setzen, wenn sich daran etwas ändert */
+  var key = [EV.p.join(','), EV.g.join(','), schreibweise(), hk('ohnePlus'), hk('distinguishZero'), T('de', 'en'), evFarben().a].join('|');
+  if (box._textKey === key) return;
+  /* beim Schieben an den Reglern die Texte erst setzen, wenn der Regler kurz ruht */
+  if (EV.bsp === 'regler' && !evZeichnen.jetzt){
+    clearTimeout(EV_TEXTUHR);
+    EV_TEXTUHR = setTimeout(function(){ evZeichnen.jetzt = true; try { evZeichnen(); } finally { evZeichnen.jetzt = false; } }, 250);
+    return;
+  }
+  box._textKey = key;
+  var info = box.querySelector('.erk-info');
+  var gz = function(s){ return randZeichen(t.g, s) > 0 ? '+\\infty' : '0'; };
+  var pz = function(s){ return randZeichen(t.p, s) > 0 ? T('positiv', 'positive') : T('negativ', 'negative'); };
+  var FF = evFarben();
+  info.querySelector('.ev-exp').innerHTML = '\\(e^{\\color{' + FF.g + '}{' + t.g.f + '}}\\)' + T(' geht links gegen ', ' tends to ') + '\\(' + U(gz(-1)) + '\\)'
+    + T(', rechts gegen ', ' on the left and to ') + '\\(' + U(gz(1)) + '\\)' + T('', ' on the right');
+  info.querySelector('.ev-fak').innerHTML = (t.p.deg === 0 && t.p.lead === 1)
+    ? T('keiner (also 1), positiv', 'none (that is 1), positive')
+    : (t.p.deg === 0)
+    ? '\\({\\color{' + FF.a + '}{' + eZahlTeX(t.p.lead) + '}}\\)' + T(' ist ', ' is ') + pz(1)
+    : '\\(' + evFaktorTeX(t.p) + '\\)' + T(' ist links ', ' is ') + pz(-1) + T(', rechts ', ' on the left and ') + pz(1) + T('', ' on the right');
+  info.querySelector('.ev-lim').innerHTML = gwPaar(zeigeWert(Lk), zeigeWert(Rk));
+  info.querySelector('.erk-legende').textContent = T('rote Pfeile: dorthin läuft der Graph; waagerecht heißt: gegen 0, also an die x-Achse',
+                                                     'red arrows: where the graph is heading; horizontal means: towards 0, i.e. onto the x-axis');
+  info.querySelector('.erk-text').innerHTML = T('Die e-Funktion setzt sich gegen jedes Polynom durch. Geht der Exponent gegen \\(+\\infty\\), wächst \\(e^{g(x)}\\) schneller als jede Potenz, und das Vorzeichen des Faktors entscheidet zwischen \\(+\\infty\\) und \\(-\\infty\\). Geht der Exponent gegen \\(-\\infty\\), geht \\(e^{g(x)}\\) so schnell gegen 0, dass auch das Produkt gegen 0 geht.',
+                                                'The exponential beats every polynomial. If the exponent tends to \\(+\\infty\\), \\(e^{g(x)}\\) grows faster than any power, and the sign of the factor decides between \\(+\\infty\\) and \\(-\\infty\\). If the exponent tends to \\(-\\infty\\), \\(e^{g(x)}\\) tends to 0 so fast that the product tends to 0 as well.');
+  if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([info]).catch(function(){});
+}
+/** Farben für die Begründung: der Exponent blau, der höchste Summand des Faktors rot */
+function evFarben(){ var d = (typeof tlDunkel === 'function') && tlDunkel(); return { a: d ? '#ef8e8e' : '#c62828', g: d ? '#7fb6ff' : '#1565c0' }; }
+/** der Faktor p (polyAus) als Formel, sein höchster Summand rot */
+function evFaktorTeX(p){
+  var F = evFarben(), c = p.coeffs, deg = c.length - 1, s = '';
+  c.forEach(function(k, idx){
+    var e = deg - idx;
+    if (k === 0) return;
+    var term = ((e > 0 && Math.abs(k) === 1) ? '' : eZahlTeX(Math.abs(k))) + (e === 0 ? '' : e === 1 ? 'x' : 'x^{' + e + '}');
+    if (idx === 0) s += '{\\color{' + F.a + '}{' + (k < 0 ? '-' : '') + term + '}}';
+    else s += (k < 0 ? ' - ' : ' + ') + term;
+  });
+  return s || '0';
+}
+/** f(x) = e^{g(x)}·p(x) mit farbigem Exponenten und Faktor */
+function evTermTeXFarbig(p, g){
+  var F = evFarben(), ex = 'e^{\\color{' + F.g + '}{' + g.f + '}}';
+  if (p.deg === 0){
+    var C = p.lead;
+    if (C === 1) return ex;
+    return '{\\color{' + F.a + '}{' + (C === -1 ? '-' : eZahlTeX(C)) + '}}' + (C === -1 ? '' : '\\,') + ex;
+  }
+  return ex + '\\cdot\\left(' + evFaktorTeX(p) + '\\right)';
+}
+/** die aktuelle Funktion als Text zum Bearbeiten: (x^2-3)·e^(-x) */
+function evText(){
+  var E = window.abErk, pT = E.polyText(EV.p.slice().reverse()), gT = E.polyText(EV.g.slice().reverse());
+  var terme = EV.p.filter(function(z){ return Math.abs(z) > 1e-12; }).length;
+  return (pT === '1' ? '' : pT === '-1' ? '-' : terme > 1 ? '(' + pT + ')·' : pT + '·') + 'e^(' + gT + ')';
+}
+function evUrlBald(){ clearTimeout(EV_URLUHR); EV_URLUHR = setTimeout(evUrl, 300); }
+function evFaelleMalen(host){
+  Array.prototype.forEach.call(host.querySelectorAll('.pill'), function(k){ k.classList.toggle('on', !!EV.faelle[k.dataset.v]); });
+}
+function evUrl(){
+  try {
+    var p = new URLSearchParams(location.search);
+    ['m', 'eb', 'ep', 'eg', 'ez', 'ef', 'el'].forEach(function(k){ p.delete(k); });
+    if (EV_AN){
+      p.set('m', 'e');
+      p.set('eb', EV.bsp);
+      if (EV.bsp === 'zufall' || EV.bsp === 'regler' || EV.bsp === 'eigen'){ p.set('ep', EV.p.join(',')); p.set('eg', EV.g.join(',')); }
+      p.set('ez', EV.zoom);
+      p.set('ef', EV_FAELLE.map(function(f){ return EV.faelle[f.v] ? '1' : '0'; }).join(''));
+      if (EV.fest) p.set('el', '1');
+    }
+    var q = p.toString();
+    history.replaceState({}, '', location.pathname + (q ? '?' + q : ''));
+  } catch (e) {}
+}
+var EV_LAUF = null;
+function evLaufStop(knopf){
+  if (EV_LAUF){ clearInterval(EV_LAUF); EV_LAUF = null; }
+  if (knopf && window.abErk) window.abErk.play(knopf, false, T('Zoom', 'zoom'));
+}
+function evAufbauen(){
+  var E = window.abErk, box = document.getElementById('erkInhalt');
+  if (!E || !box) return;
+  evLaufStop();
+  box.innerHTML = '';
+  box._textKey = null;
+  box.appendChild(E.bspWahl(EV_BSP, EV.bsp, function(x){ EV.bsp = x.id; EV.p = x.p.slice(); EV.g = x.g.slice(); if (!EV.fest) EV.zoom = 0; evAufbauen(); evUrl(); },
+    { zufall: function(){
+        var an = EV_FAELLE.filter(function(f){ return EV.faelle[f.v]; }).map(function(f){ return f.v; });
+        var fall = an[Math.floor(Math.random() * an.length)] || 'ex';
+        var p = polyMitGrad(gradZiehen(P_GRADE, 0));
+        var g = fall === 'ex' ? polyAus([1, 0]) : fall === 'emx' ? polyAus([-1, 0]) : polyMitGrad(Math.max(1, gradZiehen(G_GRADE, 1)));
+        EV.bsp = 'zufall'; EV.p = p.coeffs.slice(); EV.g = g.coeffs.slice(); if (!EV.fest) EV.zoom = 0;
+        evAufbauen(); evUrl();
+      }, zufallName: T('zufällige Funktion aus den gewählten Fällen', 'random function from the chosen cases'),
+      /* die Fälle für „Zufall“ stecken im Zufall-Knopf (lang drücken, Rechtsklick oder ▾) */
+      faelle: { titel: T('Exponent bei „Zufall“', 'Exponent for “Random”'),
+        liste: EV_FAELLE.map(function(f){ return { v: f.v, t: f.t }; }),
+        an: function(v){ return !!EV.faelle[v]; }, setze: function(v, w){ EV.faelle[v] = !!w; }, danach: evUrl },
+      /* Regler und eigene Funktion beginnen mit der Funktion, die gerade zu sehen ist */
+      regler: function(){ if (EV.bsp === 'regler') return; EV.bsp = 'regler'; evAufbauen(); evUrl(); },
+      reglerName: T('Regler: f(x) = (a₂x² + a₁x + a₀) · e^(b₂x² + b₁x + b₀)', 'Sliders: f(x) = (a₂x² + a₁x + a₀) · e^(b₂x² + b₁x + b₀)'),
+      eigen: function(){ if (EV.bsp === 'eigen') return; EV.bsp = 'eigen'; EV.eigTxt = null; evAufbauen(); evUrl(); } }));
+  if (EV.bsp === 'regler'){
+    /* Faktor p (a₂, a₁, a₀) und Exponent g (b₂, b₁, b₀); die Felder EV.p, EV.g stehen absteigend */
+    var auf = function(c){ return c.slice().reverse(); };
+    var ab = function(c){ var d = c.slice(); while (d.length > 1 && Math.abs(d[d.length - 1]) < 1e-12) d.pop(); return d.reverse(); };
+    var krP = E.koefRegler({ P: auf(EV.p), grad: 2, name: function(k){ return 'a_{' + k + '}'; },
+      onInput: function(P, k){
+        /* der Faktor 0 ließe nur die Nullfunktion übrig - der Regler springt über die 0 */
+        if (!P.some(function(z){ return Math.abs(z) > 1e-12; })){ var st = E.koefBereich(k).step, alt = auf(EV.p); P[k] = (alt[k] || 0) < 0 ? -st : st; krP.setze(k, P[k]); }
+        EV.p = ab(P); evZeichnen(); evUrlBald();
+      } });
+    var gBereich = function(k){ return k >= 2 ? { min: -1, max: 1, step: 0.1 } : { min: -2, max: 2, step: 0.1 }; };
+    var krG = E.koefRegler({ P: auf(EV.g), grad: 2, name: function(k){ return 'b_{' + k + '}'; }, bereich: gBereich,
+      aria: function(k){ return T('Koeffizient von x hoch ' + k + ' im Exponenten', 'coefficient of x to the power ' + k + ' in the exponent'); },
+      onInput: function(P, k){
+        /* ohne x im Exponenten wäre e^(…) nur eine Zahl - der Regler springt über die 0 */
+        if (!P.slice(1).some(function(z){ return Math.abs(z) > 1e-12; })){ var st = gBereich(k).step, alt = auf(EV.g); P[k] = (alt[k] || 0) < 0 ? -st : st; krG.setze(k, P[k]); }
+        EV.g = ab(P); evZeichnen(); evUrlBald();
+      } });
+    EV.p = ab(krP.P()); EV.g = ab(krG.P());
+    if (!EV.p.some(function(z){ return Math.abs(z) > 1e-12; })){ EV.p = [1]; krP.setze(0, 1); }
+    if (EV.g.length < 2){ EV.g = [1, auf(EV.g)[0] || 0]; krG.setze(1, 1); }
+    box.appendChild(krP.el);
+    box.appendChild(krG.el);
+  } else if (EV.bsp === 'eigen'){
+    box.appendChild(E.eingabe({ vor: 'f(x) =', wert: EV.eigTxt != null ? EV.eigTxt : evText(), platz: '(x-2)·e^(-x)',
+      hinweis: T('Ein Polynom mal einer e-Funktion eintippen, z. B. (x-2)·e^(-x), 3e^(x^2) oder x^2·e^(0,5x). Exponenten mit ^, den Exponenten der e-Funktion am besten in Klammern.',
+                 'Type a polynomial times an exponential, e.g. (x-2)·e^(-x), 3e^(x^2) or x^2·e^(0.5x). Exponents with ^, the exponent of e best in brackets.'),
+      lesen: function(t){
+        var r = eigeneLesen(t);
+        if (r && !r.fehler && (r.p.coeffs.length > 5 || r.g.coeffs.length > 5)) return { fehler: T('Bitte Polynome höchstens vom Grad 4.', 'Please polynomials of degree 4 at most.') };
+        return r;
+      },
+      onOk: function(r, t){ EV.p = r.p.coeffs.slice(); EV.g = r.g.coeffs.slice(); EV.eigTxt = t; if (!EV.fest) EV.zoom = 0; evAufbauen(); evUrl(); } }).el);
+  }
+  /* Oben steht nur die Funktionsgleichung - Regler und Rechnung unter der Zeichnung */
+  var kopf = document.createElement('div');
+  kopf.className = 'erk-formel stark';
+  kopf.innerHTML = '<div class="erk-allg"><div class="scale-wrapper"><div class="scale-el"></div></div></div>';
+  box.appendChild(kopf);
+  var bild = document.createElement('div');
+  bild.className = 'fn-bild erk-bild';
+  box.appendChild(bild);
+  /* Ausschnitt: Start-Knopf, Wert und Schieberegler über feste Stufen */
+  var reg = document.createElement('div');
+  reg.className = 'erk-regler erk-zoom';
+  var knopf = document.createElement('button');
+  knopf.type = 'button'; knopf.className = 'erk-play';
+  E.play(knopf, false, T('Zoom', 'zoom'));
+  reg.appendChild(knopf);
+  var wert = document.createElement('span');
+  wert.className = 'erk-wert';
+  reg.appendChild(wert);
+  var sl = document.createElement('input');
+  sl.type = 'range'; sl.className = 'sl'; sl.min = 0; sl.max = EV_ZOOM.length - 1; sl.step = 1; sl.value = EV.zoom;
+  sl.setAttribute('aria-label', T('Ausschnitt', 'Window'));
+  reg.appendChild(sl);
+  /* Schloss: hält den Ausschnitt fest, wenn das Beispiel wechselt (sonst
+     beginnt jedes Beispiel beim kleinsten Ausschnitt) */
+  var schloss = document.createElement('button');
+  schloss.type = 'button'; schloss.className = 'erk-schloss';
+  var schlossMalen = function(){
+    schloss.classList.toggle('zu', !!EV.fest);
+    schloss.textContent = EV.fest ? '\uD83D\uDD12' : '\uD83D\uDD13';
+    schloss.setAttribute('aria-pressed', EV.fest ? 'true' : 'false');
+    schloss.title = EV.fest ? T('Ausschnitt fest: bleibt beim Wechsel des Beispiels. Klick: wieder lösen.', 'Window held: it stays when the example changes. Click: release.')
+                           : T('Klick: Ausschnitt festhalten, auch wenn das Beispiel wechselt.', 'Click: hold the window, even when the example changes.');
+    schloss.setAttribute('aria-label', schloss.title);
+  };
+  schlossMalen();
+  schloss.addEventListener('click', function(){ EV.fest = !EV.fest; schlossMalen(); evUrl(); });
+  reg.appendChild(schloss);
+  box.appendChild(reg);
+  var rechnung = document.createElement('div');
+  rechnung.className = 'erk-formel stark erk-unten';
+  rechnung.innerHTML = '<div class="erk-jetzt"><div class="scale-wrapper"><div class="scale-el"></div></div></div>';
+  box.appendChild(rechnung);
+  sl.addEventListener('input', function(){ evLaufStop(knopf); EV.zoom = parseInt(sl.value, 10); evZeichnen(); });
+  sl.addEventListener('change', evUrl);
+  knopf.addEventListener('click', function(){
+    if (EV_LAUF){ evLaufStop(knopf); evUrl(); return; }
+    var richtung = EV.zoom >= EV_ZOOM.length - 1 ? -1 : 1;
+    E.play(knopf, true, T('Zoom', 'zoom'));
+    EV_LAUF = setInterval(function(){
+      if (!EV_AN || !document.body.contains(sl)){ evLaufStop(knopf); return; }
+      var z = EV.zoom + richtung;
+      if (z > EV_ZOOM.length - 1){ richtung = -1; z = EV_ZOOM.length - 2; }
+      if (z < 0){ richtung = 1; z = 1; }
+      EV.zoom = z; evZeichnen();
+    }, 450);
+  });
+  var info = document.createElement('div');
+  info.className = 'erk-info';
+  info.innerHTML = '<div class="erk-zeile"><span class="erk-lbl">' + T('Exponent', 'Exponent') + '</span><span class="ev-exp"></span></div>'
+    + '<div class="erk-zeile"><span class="erk-lbl">' + T('Faktor', 'Factor') + '</span><span class="ev-fak"></span></div>'
+    + '<div class="erk-zeile"><span class="erk-lbl">' + T('Grenzverhalten', 'End behaviour') + '</span><span class="ev-lim"></span></div>'
+    + '<p class="erk-legende"></p><p class="erk-text"></p>';
+  box.appendChild(info);
+  evZeichnen();
+}
+function evStart(){
+  if (!window.abErk) return;
+  var p = new URLSearchParams(location.search);
+  var b = EV_BSP.filter(function(x){ return x.id === p.get('eb'); })[0];
+  var zahlen = function(k){ var c = String(p.get(k) || '').split(',').map(parseFloat); return (c.length >= 1 && c.length <= 5 && c.every(function(z){ return isFinite(z) && Math.abs(z) < 100; }) && c[0] !== 0) ? c : null; };
+  var cp = zahlen('ep'), cg = zahlen('eg');
+  if (/^(zufall|regler|eigen)$/.test(p.get('eb') || '') && cp && cg && cg.length >= 2){
+    EV.bsp = p.get('eb'); EV.p = cp; EV.g = cg;
+  } else if (b){ EV.bsp = b.id; EV.p = b.p.slice(); EV.g = b.g.slice(); }
+  var z = parseInt(p.get('ez'), 10);
+  if (isFinite(z)) EV.zoom = Math.max(0, Math.min(EV_ZOOM.length - 1, z));
+  EV.fest = p.get('el') === '1';
+  var ef = p.get('ef');
+  if (ef && /^[01]{3}$/.test(ef) && ef.indexOf('1') >= 0) EV_FAELLE.forEach(function(f, i){ EV.faelle[f.v] = ef.charAt(i) === '1'; });
+  window.abErk.modus({ erk: p.get('m') === 'e', onWechsel: function(an){
+    EV_AN = an;
+    if (an) evAufbauen(); else evLaufStop();
+    evUrl();
+  } });
+  /* Schreibweise geändert: Anzeige neu */
+  var einst = document.getElementById('settingsDetails');
+  if (einst) einst.addEventListener('change', function(){ if (EV_AN) setTimeout(evZeichnen, 0); });
+  window.addEventListener('load', function(){ if (EV_AN){ var box = document.getElementById('erkInhalt'); if (box) box._textKey = null; evZeichnen(); } });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', evStart);
+else evStart();
+window.addEventListener('tl-sprache', function(){ if (EV_AN) evAufbauen(); });
+window.addEventListener('tl-theme', function(){ if (EV_AN) evZeichnen(); });
 </script>
 </body>
 </html>

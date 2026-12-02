@@ -1775,7 +1775,24 @@ function buildPills(host, opts, obj, onChange){
   opts.forEach(o => {
     const b = el('button', { type: 'button', class: 'pill', data: { v: o.v } }, esc(W(o.t)));
     if (o.title) b.title = W(o.title);
+    /* Langes Drücken (oder Rechtsklick) wählt nur dieses Oval. */
+    let timer = null, lang = false;
+    const nurDieses = () => {
+      lang = true;
+      opts.forEach(x => { obj[x.v] = (x.v === o.v); });
+      paintPills(host, obj);
+      onChange();
+    };
+    b.addEventListener('pointerdown', ev => {
+      if (ev.button != null && ev.button !== 0) return;
+      lang = false;
+      timer = setTimeout(nurDieses, LONGPRESS_MS);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => b.addEventListener(e, () => clearTimeout(timer)));
+    b.addEventListener('contextmenu', ev => { ev.preventDefault(); clearTimeout(timer); nurDieses(); });
     b.addEventListener('click', () => {
+      clearTimeout(timer);
+      if (lang){ lang = false; return; }
       if (obj[o.v] && !opts.filter(x => x.v !== o.v).some(x => obj[x.v])) return;
       obj[o.v] = !obj[o.v];
       paintPills(host, obj);
@@ -3716,46 +3733,38 @@ function mkWindschief(){
 const MK = { schneidend: mkSchneidend, parallel: mkParallel, windschief: mkWindschief, identisch: mkIdentisch };
 
 /* ---------- Lösungsweg: paralleler Zweig ---------- */
+/** Sind b und a Vielfache (b = k·a)? Ansatz und darunter Zeile für Zeile,
+    in Spalten ausgerichtet: „I: 6 = k·2 ⇒ k = 3" */
+function vielfachTeX(an, bn, a, b){
+  const zeilen = [0, 1, 2].map(i => {
+    const kopf = '\\text{' + ROM[i] + ':} & ' + numTeX(b[i]) + ' & = & k\\cdot ' + paren(a[i]);
+    if (!eq0(a[i])) return kopf + ' & \\Rightarrow & k = ' + numTeX(snap(b[i] / a[i]));
+    if (!eq0(b[i])) return kopf + ' & & \\text{' + T('geht nicht', 'impossible') + '}';
+    return kopf + ' & & \\text{' + T('für jedes ', 'for every ') + '}k';
+  });
+  return '\\begin{array}{c}' + bn + ' = k\\cdot ' + an + '\\quad\\Longleftrightarrow\\quad ' + TX.vec(b) + ' = k\\cdot ' + TX.vec(a)
+    + '\\\\[8pt]\\begin{array}{r@{\\quad}r@{\;}c@{\;}l@{\\quad}c@{\\quad}l}' + zeilen.join('\\\\[3pt]') + '\\end{array}\\end{array}';
+}
 function dirCompareStep(g, h, k){
   return step(T('Richtungsvektoren vergleichen', 'Compare the direction vectors'),
-    T('Zuerst prüft man, ob die Richtungsvektoren Vielfache voneinander sind:', 'First check whether the direction vectors are multiples of each other:'),
-    TX.vec(h.u) + ' = ' + paren(k) + '\\cdot ' + TX.vec(g.u)
-    , T('Die Richtungsvektoren sind also Vielfache voneinander.', 'So the direction vectors are multiples of each other.'));
-}
-/** Text unter der k-Tabelle */
-function hinweises(liste, verschieden){
-  const t = liste.slice();
-  if (verschieden) t.push(T('Die Zeilen liefern verschiedene Werte für \\(k\\).', 'The rows give different values of \\(k\\).'));
-  t.push(T('Die Richtungsvektoren sind also keine Vielfachen voneinander, die Geraden sind nicht parallel.', 'So the direction vectors are not multiples of each other; the lines are not parallel.'));
-  return t.join(' ');
+    T('Zuerst prüft man, ob die Richtungsvektoren Vielfache voneinander sind. Zeile für Zeile:', 'First check whether the direction vectors are multiples of each other. Row by row:'),
+    vielfachTeX('\\vec{u}_g', '\\vec{u}_h', g.u, h.u),
+    T('Mit \\(k = ' + numTeX(k) + '\\) passen alle drei Zeilen: Die Richtungsvektoren sind also Vielfache voneinander.',
+      'With \\(k = ' + numTeX(k) + '\\) all three rows fit: so the direction vectors are multiples of each other.'));
 }
 function dirDifferSteps(g, h){
-  const st = [
+  const ks = [0, 1, 2].filter(i => !eq0(g.u[i])).map(i => snap(h.u[i] / g.u[i]));
+  const verschieden = ks.some(x => !eqN(x, ks[0]));
+  const unmoeglich = [0, 1, 2].some(i => eq0(g.u[i]) && !eq0(h.u[i]));
+  let schluss = '';
+  if (unmoeglich) schluss += T('Eine Zeile kann kein \\(k\\) erfüllen. ', 'One row cannot be satisfied by any \\(k\\). ');
+  if (verschieden) schluss += T('Die Zeilen liefern verschiedene Werte für \\(k\\). ', 'The rows give different values of \\(k\\). ');
+  schluss += T('Die Richtungsvektoren sind also keine Vielfachen voneinander, die Geraden sind nicht parallel.', 'So the direction vectors are not multiples of each other; the lines are not parallel.');
+  return [
     step(T('Ansatz für die Parallelität', 'Testing for parallelism'), T('Zwei Geraden sind genau dann parallel, wenn ihre Richtungsvektoren ', 'Two lines are parallel exactly when their direction vectors ')
-      + T('Vielfache voneinander sind. Es müsste also ein \\(k\\) geben mit', 'are multiples of each other. So there would have to be a \\(k\\) with'),
-      TX.vec(h.u) + ' = k\\cdot ' + TX.vec(g.u)),
-    step(T('Zeilenweise aufschreiben', 'Write it row by row'), T('Das sind drei Bedingungen, die alle dasselbe \\(k\\) liefern müssten:', 'These are three conditions that would all have to give the same \\(k\\).'),
-      eqPairTeX(ROM, [], ['k'], [0, 1, 2].map(i => ({ lc: h.u[i], rc: 0, r: [g.u[i]] }))))
+      + T('Vielfache voneinander sind. Es müsste also ein \\(k\\) geben, das alle drei Zeilen erfüllt:', 'are multiples of each other. So there would have to be a \\(k\\) that satisfies all three rows:'),
+      vielfachTeX('\\vec{u}_g', '\\vec{u}_h', g.u, h.u), schluss)
   ];
-  /* nur Zeilen mit einem echten Bruch kommen in die Tabelle; Zeilen mit einer
-     Null im Richtungsvektor werden darunter im Text erklärt */
-  const zeilen = [], hinweise = [];
-  [0, 1, 2].forEach(i => {
-    if (eq0(g.u[i])){
-      hinweise.push(eq0(h.u[i])
-        ? T('In Zeile ', 'In row ') + ROM[i] + T(' steht in beiden Vektoren eine \\(0\\), diese Zeile ist für jedes \\(k\\) erfüllt.', ', both vectors have a \\(0\\); this row holds for every \\(k\\).')
-        : T('In Zeile ', 'In row ') + ROM[i] + T(' steht bei \\(\\vec{u}_g\\) eine \\(0\\), bei \\(\\vec{u}_h\\) aber \\(', ', \\(\\vec{u}_g\\) has a \\(0\\), but \\(\\vec{u}_h\\) has \\(')
-          + numTeX(h.u[i]) + T('\\), das kann kein \\(k\\) erfüllen.', '\\), no \\(k\\) can satisfy this.'));
-      return;
-    }
-    const k2 = snap(h.u[i] / g.u[i]);
-    zeilen.push('k_{' + ROM[i] + '} &=& \\frac{' + numTeX(h.u[i]) + '}{' + numTeX(g.u[i]) + '} &=& ' + numTeX(k2));
-  });
-  const verschieden = zeilen.length > 1;
-  st.push(step(T('Jede Zeile einzeln nach \\(k\\) auflösen', 'Solve each row for \\(k\\) separately'), '',
-    zeilen.length ? '\\begin{array}{r c l c l}' + zeilen.join(' \\\\ ') + '\\end{array}' : '',
-    hinweises(hinweise, verschieden)));
-  return st;
 }
 
 /** Punktprobe: liegt der Stützpunkt von B auf der Geraden A? */
@@ -4296,7 +4305,11 @@ function makeManual(id, v){
         ev.preventDefault(); ev.stopPropagation();
         var ziel = document.getElementById('btnShare');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

@@ -13,6 +13,11 @@
 <script src="scale.js" defer></script>
 <script src="aufgaben.js" defer></script>
 <script src="polynome.js" defer></script>
+<script>
+/* color und boldsymbol gleich beim Start laden: Die Erkundung setzt farbige, fette Formeln
+   sofort - müsste MathJax sie erst dann nachladen, verschluckt es sich daran. */
+window.MathJax = { tex: { packages: { '[+]': ['color', 'boldsymbol'] } }, loader: { load: ['[tex]/color', '[tex]/boldsymbol'] } };
+</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <script>
 /* Faellt ohne theme-language.js auf Deutsch zurueck. */
@@ -146,6 +151,20 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
   </div>
 </details>
 
+<!-- ═══ Erkundung | Training ═══════════════════════════════════════════
+     Der Schalter erscheint, sobald aufgaben.js die Bausteine der Erkundung
+     geladen hat. -->
+<div class="seg-block" hidden><div id="mode-switch" class="seg-switch" role="radiogroup" aria-label="Ansicht" data-de-aria-label="Ansicht" data-en-aria-label="View">
+  <input type="radio" name="modus" id="modusErk" value="erkundung"><label for="modusErk" data-de="Erkundung" data-en="Exploration">Erkundung</label>
+  <input type="radio" name="modus" id="modusTrain" value="training" checked><label for="modusTrain" data-de="Training" data-en="Practice">Training</label>
+  <span class="seg-glider"></span>
+</div></div>
+<div id="erkBox" hidden>
+  <p class="erk-einleitung" data-de="Wähle ein Beispiel, tippe eine eigene Gleichung ein oder verändere a, n, d und c mit den Schiebereglern. Die Lösungen von a·xⁿ + d = c sind die Stellen, an denen der Graph von f(x) = a·xⁿ + d die Gerade y = c schneidet." data-en="Choose an example, type in your own equation or change a, n, d and c with the sliders. The solutions of a·xⁿ + d = c are the places where the graph of f(x) = a·xⁿ + d meets the line y = c.">Wähle ein Beispiel, tippe eine eigene Gleichung ein oder verändere a, n, d und c mit den Schiebereglern. Die Lösungen von a·xⁿ + d = c sind die Stellen, an denen der Graph von f(x) = a·xⁿ + d die Gerade y = c schneidet.</p>
+  <div id="erkInhalt"></div>
+</div>
+
+<div id="trainingBereich">
 <!-- ═══ Schalter über der Aufgabe ═══════════════════════════════════════ -->
 <div id="topControls">
   <div class="tc-item">
@@ -218,6 +237,8 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
     <div id="weg"></div>
   </details>
 </details>
+
+</div><!-- /trainingBereich -->
 
 <div id="lobby-spacer"></div>
 <footer class="site-footer">
@@ -471,6 +492,8 @@ function urlSchreiben(mitAufgabe){
   }
   /* Regler, die anders stehen, als die Stufe sie stellt, gehören in den Link. */
   if (window.abReglerSchreiben && typeof STUFEN !== 'undefined') abReglerSchreiben(p, (STUFEN[s.diff] || {}).regler);
+  /* In der Erkundung stehen deren Werte mit im Link. */
+  if (typeof erkUrl === 'function') erkUrl(p);
   var qs = p.toString();
   var url = location.origin + location.pathname + (qs ? '?' + qs : '');
   /* Ein fester Seed gehoert mit in den Link - sonst wuerfelt die
@@ -1590,6 +1613,209 @@ window.fehlerKontext = function(){
   var aufgabe = el ? ((typeof tlFormelText === 'function') ? tlFormelText(el) : el.innerText) : '';
   return [A ? A.stil : '', aufgabe].filter(Boolean).join(' \u00b7 ');
 };
+</script>
+<script>
+/* ═══ Erkundung: Graph von f(x) = a·xⁿ + d und die Gerade y = c ═══════════
+   Die Lösungen von a·xⁿ + d = c sind die Stellen, an denen sich Graph und
+   Gerade schneiden. Bausteine: abErk in aufgaben.js - ohne die Datei bleibt
+   die Seite beim Training. */
+var ERK = { a: 1, n: 2, d: 0, c: 4, bsp: 'b1', eigTxt: null };
+var ERK_AN = false;
+var ERK_BSP = [
+  { id: 'b1', a: 1, n: 2, d: 0, c: 4, name: function(){ return T('Gerader Exponent: zwei Lösungen', 'Even exponent: two solutions'); } },
+  { id: 'b2', a: 1, n: 3, d: 0, c: -8, name: function(){ return T('Ungerader Exponent: genau eine Lösung', 'Odd exponent: exactly one solution'); } },
+  { id: 'b3', a: 1, n: 4, d: 0, c: -1, name: function(){ return T('Gerader Exponent: keine Lösung', 'Even exponent: no solution'); } },
+  { id: 'b4', a: 2, n: 3, d: 1, c: 17, name: function(){ return T('Mit Vorfaktor und Verschiebung', 'With a factor and a shift'); } },
+  { id: 'b5', a: -1, n: 4, d: 5, c: 1, name: function(){ return T('Negativer Vorfaktor', 'Negative factor'); } },
+  { id: 'b6', a: 0.5, n: 2, d: -2, c: 0, name: function(){ return T('Nullstellen: rechts steht 0', 'Zeros: the right-hand side is 0'); } }
+];
+var ERK_VIEW = [-4.2, 4.2, -12, 12];
+/** Ausschnitt für eine eigene Gleichung: Lösungen, Gerade und Verschiebung im Bild */
+function erkViewEigen(){
+  var X = 4.2, Y = 12;
+  erkLoesungen().forEach(function(x){ X = Math.max(X, Math.abs(x) * 1.25); });
+  Y = Math.max(Y, Math.abs(ERK.c) * 1.25, Math.abs(ERK.d) * 1.25);
+  return [-Math.ceil(X), Math.ceil(X), -Math.ceil(Y), Math.ceil(Y)];
+}
+/** die Gleichung als Text zum Bearbeiten: 2x^3+1=17 */
+function erkGlText(){
+  var E = abErk, P = [ERK.d];
+  for (var k = 1; k < ERK.n; k++) P.push(0);
+  P.push(ERK.a);
+  return E.polyText(P) + '=' + E.dez(ERK.c, 4);
+}
+/** eine eingetippte Gleichung a·xⁿ + d = c lesen (pgLeseGleichung aus polynome.js) */
+function erkGlLesen(t){
+  var BSP = T('Beispiel: 2x^3+1=17', 'Example: 2x^3+1=17');
+  var g = window.pgLeseGleichung ? pgLeseGleichung(t) : null;
+  if (!g) return { fehler: T('Das konnte ich nicht lesen. ', 'I could not read that. ') + BSP };
+  var L = g.links, R = g.rechts, hoch = {};
+  [L, R].forEach(function(S){ Object.keys(S).forEach(function(e){ if (+e > 0 && Math.abs(S[e]) > 1e-12) hoch[e] = true; }); });
+  var liste = Object.keys(hoch).map(Number);
+  if (liste.length !== 1) return { fehler: (liste.length ? T('Hier geht es um Gleichungen mit genau einer Potenz von x. ', 'This is about equations with exactly one power of x. ')
+                                                        : T('In der Gleichung muss x vorkommen. ', 'The equation has to contain x. ')) + BSP };
+  var n = liste[0], a = (L[n] || 0) - (R[n] || 0), d = L[0] || 0, c = R[0] || 0;
+  if (n > 6) return { fehler: T('Bitte höchstens x^6.', 'Please x^6 at most.') };
+  /* steht die Potenz nur rechts, werden die Seiten getauscht */
+  if (!(Math.abs(L[n] || 0) > 1e-12)){ a = R[n]; d = R[0] || 0; c = L[0] || 0; }
+  if (Math.abs(a) < 1e-12) return { fehler: T('Die Potenz von x hebt sich weg - dann ist es keine Potenzgleichung.', 'The power of x cancels out, so it is not a power equation.') };
+  return { a: a, n: n, d: d, c: c };
+}
+/** Lösungen von a·xⁿ + d = c (aufsteigend) */
+function erkLoesungen(){
+  var q = (ERK.c - ERK.d) / ERK.a, n = ERK.n;
+  if (n % 2 === 0){
+    if (q < -1e-12) return [];
+    if (Math.abs(q) < 1e-12) return [0];
+    var r = Math.pow(q, 1 / n);
+    return [-r, r];
+  }
+  return [Math.sign(q) * Math.pow(Math.abs(q), 1 / n)];
+}
+/* Farben der Erkundung: der Exponent n (gerade oder ungerade?) orange, die Gerade y = c blau wie im Bild */
+function erkFarben(){ var d = (typeof tlDunkel === 'function') && tlDunkel(); return { n: d ? '#ffb27f' : '#c05a00', c: d ? '#7fb3f0' : '#1565c0' }; }
+function erkPotTeX(n){ return n === 1 ? 'x' : 'x^{\\color{' + erkFarben().n + '}{' + n + '}}'; }
+/** a·xⁿ + d als Formel */
+function erkTermTeX(){
+  var E = abErk, a = ERK.a, s = (a === 1) ? '' : (a === -1) ? '-' : E.texZahl(a) + (Math.abs(a) < 1 ? '\\,' : '');
+  s += erkPotTeX(ERK.n);
+  if (Math.abs(ERK.d) > 1e-12) s += (ERK.d < 0 ? ' - ' : ' + ') + E.texZahl(Math.abs(ERK.d));
+  return s;
+}
+function erkZeichnen(){
+  var E = window.abErk, box = document.getElementById('erkInhalt');
+  if (!E || !box) return;
+  var L = erkLoesungen(), q = (ERK.c - ERK.d) / ERK.a, n = ERK.n;
+  /* oben: was gezeichnet ist; darunter: die Gleichung und wie man sie umstellt */
+  E.texSofort(box.querySelector('.erk-allg .scale-el'), '\\boldsymbol{f(x) = ' + erkTermTeX() + '},\\quad {\\color{' + erkFarben().c + '}{\\boldsymbol{y = ' + E.texZahl(ERK.c) + '}}}');
+  var zaehler = (Math.abs(ERK.d) < 1e-12) ? E.texZahl(ERK.c) : E.texZahl(ERK.c) + (ERK.d < 0 ? ' + ' : ' - ') + E.texZahl(Math.abs(ERK.d));
+  var mitte = (ERK.a === 1) ? ((Math.abs(ERK.d) < 1e-12) ? '' : ' = ' + zaehler) : ' = \\frac{' + zaehler + '}{' + E.texZahl(ERK.a) + '}';
+  var gl = erkTermTeX() + ' = ' + E.texZahl(ERK.c);
+  var einfach = (ERK.a === 1 && Math.abs(ERK.d) < 1e-12);
+  E.texSofort(box.querySelector('.erk-jetzt .scale-el'), einfach ? gl : gl + '\\quad\\Leftrightarrow\\quad ' + erkPotTeX(n) + mitte + E.gleich(q, 3));
+  var punkte = L.map(function(x, i){ return { x: x, y: ERK.c, name: L.length > 1 ? 'x' + (i + 1) : 'x', cls: 'fn-erg' }; });
+  var lote = L.map(function(x){ return { a: [x, 0], b: [x, ERK.c], cls: 'fn-lot' }; });
+  box.querySelector('.erk-bild').innerHTML = E.plot({ view: ERK_VIEW, label: T('Graph und Gerade', 'Graph and line'),
+    kurven: [{ f: function(x){ return ERK.a * Math.pow(x, n) + ERK.d; }, cls: 'fn-kurve', n: 500 },
+             { f: function(){ return ERK.c; }, cls: 'fn-gerade', n: 2 }],
+    strecken: lote, punkte: punkte });
+  /* Lösungen und Begründung */
+  var teile, satz;
+  if (!L.length){
+    teile = [T('\\text{keine Lösung}', '\\text{no solution}')];
+    satz = T('Der Exponent ist gerade - eine gerade Potenz ist nie negativ. Rechts steht aber eine negative Zahl.',
+             'The exponent is even, and an even power is never negative. But the right-hand side is negative.');
+  } else if (n % 2 === 0 && L.length === 2){
+    var w = (n === 2) ? '\\sqrt{' + E.texZahl(q, 3) + '}' : '\\sqrt[' + n + ']{' + E.texZahl(q, 3) + '}';
+    var genau = Math.abs(L[1] * 100 - Math.round(L[1] * 100)) < 1e-6;
+    teile = ['x_{1,2} = \\pm' + w, (genau ? '= \\pm' : '\\approx \\pm') + E.texZahl(L[1], 2)];
+    satz = T('Gerader Exponent und positive rechte Seite: zwei Lösungen, die sich nur im Vorzeichen unterscheiden.',
+             'Even exponent and a positive right-hand side: two solutions that differ only in sign.');
+  } else if (Math.abs(L[0]) < 1e-12){
+    teile = ['x = 0'];
+    satz = T('Rechts steht 0 - dann ist x = 0 die einzige Lösung.', 'The right-hand side is 0, so x = 0 is the only solution.');
+  } else {
+    var w1 = (n === 1) ? E.texZahl(q, 3) : (q < 0 ? '-' : '') + '\\sqrt[' + n + ']{' + E.texZahl(Math.abs(q), 3) + '}';
+    teile = ['x = ' + w1, E.gleich(L[0]).trim()];
+    satz = T('Ungerader Exponent: genau eine Lösung - sie hat dasselbe Vorzeichen wie die rechte Seite.',
+             'Odd exponent: exactly one solution, with the same sign as the right-hand side.');
+  }
+  E.texTeile(box.querySelector('.erk-zahlen'), teile);
+  var anz = box.querySelector('.erk-anzahl');
+  if (anz) anz.textContent = T(['keine Lösung', 'eine Lösung', 'zwei Lösungen'][L.length], ['no solution', 'one solution', 'two solutions'][L.length]);
+  var st = box.querySelector('.erk-text');
+  if (st) st.textContent = satz;
+  try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
+}
+var ERK_REGLER = {};
+function erkAufbauen(){
+  var E = window.abErk, box = document.getElementById('erkInhalt');
+  if (!E || !box) return;
+  box.innerHTML = '';
+  ERK_VIEW = (ERK.bsp === 'eigen') ? erkViewEigen() : [-4.2, 4.2, -12, 12];
+  box.appendChild(E.bspWahl(ERK_BSP, ERK.bsp, function(x){
+    ERK.bsp = x.id; ERK.a = x.a; ERK.n = x.n; ERK.d = x.d; ERK.c = x.c;
+    erkAufbauen();
+  }, { zufall: function(){
+    ERK.bsp = 'zufall';
+    ERK.a = [-3, -2, -1, -0.5, 0.5, 1, 1, 2, 3][Math.floor(Math.random() * 9)];
+    ERK.n = 2 + Math.floor(Math.random() * 5);
+    ERK.d = Math.round((Math.random() * 12 - 6) * 2) / 2;
+    ERK.c = Math.round((Math.random() * 18 - 8) * 2) / 2;
+    erkAufbauen();
+  },
+    /* eigene Gleichung: beginnt mit der Gleichung, die gerade zu sehen ist */
+    eigen: function(){ if (ERK.bsp === 'eigen') return; ERK.bsp = 'eigen'; ERK.eigTxt = null; erkAufbauen(); },
+    eigenTitel: T('eine eigene Gleichung eintippen', 'type in your own equation'),
+    eigenName: T('eigene Gleichung', 'your own equation') }));
+  if (ERK.bsp === 'eigen'){
+    box.appendChild(E.eingabe({ wert: ERK.eigTxt != null ? ERK.eigTxt : erkGlText(), platz: '2x^3+1=17',
+      aria: T('eigene Gleichung', 'your own equation'),
+      hinweis: T('Eine Gleichung mit genau einer Potenz von x eintippen, z. B. 2x^3+1=17, x^4=16 oder 0,5x^2-2=0. Exponenten mit ^ oder als ², ³, …',
+                 'Type an equation with exactly one power of x, e.g. 2x^3+1=17, x^4=16 or 0.5x^2-2=0. Exponents with ^ or as ², ³, …'),
+      lesen: erkGlLesen,
+      onOk: function(r, t){ ERK.a = r.a; ERK.n = r.n; ERK.d = r.d; ERK.c = r.c; ERK.eigTxt = t; erkAufbauen(); } }).el);
+  }
+  /* Oben steht nur die Gleichung - Regler und Rechnung unter der Zeichnung */
+  var kopf = document.createElement('div');
+  kopf.className = 'erk-formel stark';
+  kopf.innerHTML = '<div class="erk-allg"><div class="scale-wrapper"><div class="scale-el"></div></div></div>';
+  box.appendChild(kopf);
+  var bild = document.createElement('div');
+  bild.className = 'fn-bild erk-bild';
+  box.appendChild(bild);
+  var neu = function(k){ return function(v){
+    /* a = 0 ergäbe keine Potenzgleichung - der Regler springt darüber hinweg */
+    if (k === 'a' && Math.abs(v) < 1e-9){ v = (ERK.a < 0) ? 0.5 : -0.5; ERK_REGLER.a.setze(v); }
+    ERK[k] = v;
+    erkZeichnen();
+  }; };
+  /* eine eigene Gleichung darf über die üblichen Spannen hinausgehen - die Regler reichen dann weiter */
+  var st = function(v){ return Math.abs(v * 2 - Math.round(v * 2)) < 1e-9 ? 1 : 2; };
+  var lo = function(v, m){ return Math.min(m, Math.floor(v * 2) / 2); }, hi = function(v, m){ return Math.max(m, Math.ceil(v * 2) / 2); };
+  ERK_REGLER = {
+    a: E.regler({ name: 'a', min: lo(ERK.a, -3), max: hi(ERK.a, 3), step: 0.5, wert: ERK.a, st: st(ERK.a), onInput: neu('a') }),
+    n: E.regler({ name: 'n', min: 1, max: 6, step: 1, wert: ERK.n, st: 0, onInput: neu('n') }),
+    d: E.regler({ name: 'd', min: lo(ERK.d, -6), max: hi(ERK.d, 6), step: 0.5, wert: ERK.d, st: st(ERK.d), onInput: neu('d') }),
+    c: E.regler({ name: 'c', min: lo(ERK.c, -8), max: hi(ERK.c, 10), step: 0.5, wert: ERK.c, st: st(ERK.c), onInput: neu('c'), lauf: true })
+  };
+  ['a', 'n', 'd', 'c'].forEach(function(k){ box.appendChild(ERK_REGLER[k].row); });
+  var rechnung = document.createElement('div');
+  rechnung.className = 'erk-formel stark erk-unten';
+  rechnung.innerHTML = '<div class="erk-jetzt"><div class="scale-wrapper"><div class="scale-el"></div></div></div>';
+  box.appendChild(rechnung);
+  var info = document.createElement('div');
+  info.className = 'erk-info';
+  info.innerHTML = '<div class="erk-zeile"><span class="erk-lbl">' + T('Lösungen', 'Solutions') + '</span><span class="erk-zahlen"></span></div>'
+    + '<div class="erk-zeile"><span class="erk-lbl">' + T('Anzahl', 'Number') + '</span><span class="erk-anzahl"></span></div>'
+    + '<p class="erk-text"></p>';
+  box.appendChild(info);
+  erkZeichnen();
+}
+/* in die Adresszeile (urlSchreiben ruft das auf) */
+function erkUrl(p){
+  if (!ERK_AN) return;
+  p.set('m', 'e');
+  p.set('ea', ERK.a); p.set('en', ERK.n); p.set('ed', ERK.d); p.set('ec', ERK.c);
+  if (ERK.bsp !== 'b1') p.set('eb', ERK.bsp);
+}
+function erkStart(){
+  if (!window.abErk) return;
+  var p = new URLSearchParams(location.search);
+  var zahl = function(k, d){ var v = parseFloat(p.get(k)); return isFinite(v) ? v : d; };
+  ERK.a = zahl('ea', 1) || 1; ERK.n = Math.max(1, Math.min(6, Math.round(zahl('en', 2))));
+  ERK.d = zahl('ed', 0); ERK.c = zahl('ec', 4);
+  ERK.bsp = p.get('eb') || 'b1';
+  abErk.modus({ erk: p.get('m') === 'e', onWechsel: function(an){
+    ERK_AN = an;
+    if (an) erkAufbauen();
+    try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
+  } });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', erkStart);
+else erkStart();
+window.addEventListener('tl-sprache', function(){ if (ERK_AN) erkAufbauen(); });
+window.addEventListener('tl-theme', function(){ if (ERK_AN) erkZeichnen(); });
 </script>
 </body>
 </html>

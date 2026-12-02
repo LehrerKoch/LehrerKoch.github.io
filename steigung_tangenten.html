@@ -12,7 +12,10 @@
   <script>
   /* enableMenu:false nimmt den Formeln den Tab-Fokus – sonst landet man beim
      Durchtabben der Eingabefelder zwischendurch auf einer Formel. */
-  window.MathJax = { options: { enableMenu: false } };
+  /* color und boldsymbol gleich beim Start laden: Die Erkundung setzt farbige, fette
+     Formeln sofort - müsste MathJax sie erst dann nachladen, verschluckt es sich daran. */
+  window.MathJax = { options: { enableMenu: false },
+    tex: { packages: { '[+]': ['color', 'boldsymbol'] } }, loader: { load: ['[tex]/color', '[tex]/boldsymbol'] } };
 </script>
 <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   <script>try{var t=localStorage.getItem('matheToolsTheme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
@@ -509,6 +512,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 .fn-plot{ width:100%; height:auto; display:block; }
 .fn-plot .fn-gitter line{ stroke:#d7e2d7; stroke-width:1; }
 .fn-plot .fn-achse line{ stroke:#9aa59a; stroke-width:1.6; }
+.fn-plot .fn-achse polygon{ fill:#9aa59a; stroke:none; }
 .fn-plot .fn-zahl text{ font:12px Calibri,sans-serif; fill:#667; }
 .fn-plot .fn-achsname{ font:italic 13px Calibri,sans-serif; fill:#667; }
 .fn-plot .fn-kurve{ fill:none; stroke:#2e7d32; stroke-width:2.4; }
@@ -527,6 +531,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 .fn-hinweis{ text-align:center; font-size:.78em; color:#667; margin:3px 0 0; }
 html.dark .fn-plot .fn-gitter line{ stroke:#2d3a2f; }
 html.dark .fn-plot .fn-achse line{ stroke:#6b7a6b; }
+html.dark .fn-plot .fn-achse polygon{ fill:#6b7a6b; }
 html.dark .fn-plot .fn-zahl text, html.dark .fn-plot .fn-achsname{ fill:#9aa5b1; }
 html.dark .fn-plot .fn-kurve{ stroke:#7cc47f; }
 html.dark .fn-plot .fn-tangente{ stroke:#ef8e8e; }
@@ -603,7 +608,11 @@ html.dark .lst-keine.on{ background:#4a9a4a; border-color:#4a9a4a; color:#fff; }
   </div>
 </details>
 
-<div id="modeRow"><div class="seg-switch" id="segMode"></div></div>
+<div id="ansichtRow"><div class="seg-switch" id="segAnsicht"></div></div>
+<div id="erkBox" hidden>
+  <p class="erk-einleitung" data-de="Wähle ein Beispiel, lass eine zufällige Funktion erzeugen, stelle die Koeffizienten mit Reglern ein oder tippe eine eigene Funktion ein. Verschiebe die Stelle x₀ mit dem Schieberegler (oder ziehe im Bild): Die Tangente berührt den Graphen im Punkt P und hat dort dieselbe Steigung wie der Graph." data-en="Choose an example, create a random function, set the coefficients with sliders or type in your own function. Move the position x₀ with the slider (or drag in the picture): the tangent touches the graph at the point P and has the same gradient there as the graph.">Wähle ein Beispiel, lass eine zufällige Funktion erzeugen, stelle die Koeffizienten mit Reglern ein oder tippe eine eigene Funktion ein. Verschiebe die Stelle x₀ mit dem Schieberegler (oder ziehe im Bild): Die Tangente berührt den Graphen im Punkt P und hat dort dieselbe Steigung wie der Graph.</p>
+  <div id="erkInhalt"></div>
+</div>
 <div id="manualBox"></div>
 
 <div id="topControls">
@@ -622,7 +631,7 @@ html.dark .lst-keine.on{ background:#4a9a4a; border-color:#4a9a4a; color:#fff; }
   </div>
 </div>
 
-<div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+<div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button><button id="manualBtn" class="btn-secondary" type="button" title="Eigene Aufgabe" data-de-title="Eigene Aufgabe" data-en-title="Your own task" aria-expanded="false" data-de='&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span>' data-en='&#9998;<span class="mb-text">&nbsp;Your own task</span>'>&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span></button></div>
 
 <div class="task" id="task"></div>
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
@@ -1129,7 +1138,7 @@ const TX = {
 function ptTeX(name, p){
   /* Zeichenketten (z. B. Platzhalter wie x oder a) werden unverändert übernommen */
   const teil = p.map(x => (typeof x === 'string') ? x : numTeX(x));
-  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,|\\,') + ')';
+  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,\\mathpunct{|}') + ')';
 }
 function lineTeX(name, p, u, ps){
   return (name ? name + ':\\;' : '') + xsym() + ' = ' + TX.vec(p) + ' + ' + (ps || par()) + '\\cdot ' + TX.vec(u);
@@ -1743,9 +1752,12 @@ function extLinks(visLines, extra, parWert){
   liste.forEach(x => {
     if (x && x.href) h += '<a class="alt" href="' + esc(x.href) + '" target="_blank" rel="noopener">' + esc(x.text) + '</a>';
   });
-  h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
+  /* Der Hinweis gehört zum Visualisierungs-Link - ohne ihn (etwa bei
+     Vektoren in der Ebene) steht er auch nicht da. */
+  if (hatVis) h += '<span class="d">' + T('öffnet die Objekte dieser Aufgabe auf der Visualisierungs-Seite',
     'opens the objects of this task on the visualisation page') + '</span>';
   d.innerHTML = h;
+  if (!h) d.hidden = true;
   return d;
 }
 
@@ -2825,7 +2837,7 @@ function solutionArea(z){
   const box = el('div', { class: 'wegbox' });
   let varIdx = (WEGWAHL.v < TASK.variants.length) ? WEGWAHL.v : 0, zeigeLinks = null;
   if (TASK.variants.length > 1){
-    w.appendChild(el('p', { class: 'wegsel' }, T('Es gibt mehrere Wege, hier kannst du umschalten:', 'There are several ways, switch between them here:')));
+    w.appendChild(el('p', { class: 'wegsel' }, TASK.wahlText || T('Es gibt mehrere Wege, hier kannst du umschalten:', 'There are several ways, switch between them here:')));
     const sw = el('div', { class: 'varsw' });
     TASK.variants.forEach((v, i) => {
       const b = el('button', { type: 'button', data: { i: i } }, v.label);
@@ -3020,13 +3032,14 @@ function termLesen(txt, vsym){
 }
 function manualEntry(id){ return (typeof MANUAL === 'undefined') ? null : MANUAL.find(x => x.id === id); }
 const MODES = [{ v: 'auto', t: 'Zufällige Aufgabe' }, { v: 'manuell', t: 'Eigene Aufgabe' }];
+/* Die eigene Aufgabe klappt der Knopf „✎ Eigene Aufgabe" neben „Neue Aufgabe
+   generieren" auf - wie auf den Vektor-Seiten, statt eines zweiten Schalters. */
 function paintMode(){
   const eigen = (S.mode === 'manuell');
   const box = $('#manualBox');
   if (box) box.style.display = eigen ? '' : 'none';
-  /* Aufgabentypen und Schwierigkeit ergeben nur bei zufälligen Aufgaben Sinn */
-  const top = $('#topControls');
-  if (top) top.style.display = eigen ? 'none' : '';
+  const mb = $('#manualBtn');
+  if (mb){ mb.classList.toggle('on', eigen); mb.setAttribute('aria-expanded', eigen ? 'true' : 'false'); }
 }
 function buildManualPanel(){
   const host = $('#manualBox');
@@ -3348,7 +3361,7 @@ function neuBeschriften(){
 }
 window.addEventListener('tl-sprache', () => safe(neuBeschriften));
 /* Farbwechsel: nur die Aufgabe (Gleichheits-/Ungleichheitszeichen in den Proben sind eingefärbt) */
-window.addEventListener('tl-theme', () => safe(aufgabeNeu));
+window.addEventListener('tl-theme', () => { safe(aufgabeNeu); if (S.erk) safe(erkAktualisieren); });
 
 /* Fehler melden: Aufgabentyp, Seed bzw. eigene Werte und die Aufgabe als TeX */
 window.fehlerKontext = function(){
@@ -3507,7 +3520,8 @@ function seedVerdrahten(){
 }
 function nextTask(seed){
   MANCUR = null;
-  if (S.mode === 'manuell'){ S.mode = 'auto'; safe(paintMode); safe(() => paintSegSwitch($('#segMode'), () => S.mode)); }
+  if (S.mode === 'manuell') S.mode = 'auto';
+  safe(paintMode);
   TASKSEED = (seed == null) ? (seedFestAn() ? seedFestNaechste() : newSeed()) : seed;
   setSeed(TASKSEED);
   merkeEinstellungen(); wegwahlNeu(); TASKFEHLER = null;
@@ -3596,11 +3610,13 @@ function initPage(hookExtra){
     typenVonHand = false;              /* ab jetzt bestimmt wieder die Stufe */
     resetControls(); buildSettings(); paintSegSwitch($('#segDiff'), () => S.diff); save(); nextTask();
   });
-  buildSegSwitch($('#segMode'), 'mode', MODES, () => S.mode, v => {
-    S.mode = v;
-    paintMode();
-    save();
-    if (v === 'auto') nextTask();
+  /* „✎ Eigene Aufgabe" klappt die Eingabe auf und wieder zu; eine schon
+     übernommene eigene Aufgabe bleibt dabei stehen. */
+  const offenAusLink = (S.mode === 'manuell');
+  const mb = $('#manualBtn');
+  if (mb) mb.addEventListener('click', () => {
+    S.mode = (S.mode === 'manuell') ? 'auto' : 'manuell';
+    paintMode(); save();
   });
   buildManualPanel();
   seedVerdrahten(); seedAusURL();  /* vor der ersten Aufgabe, damit sie schon dazugehört */
@@ -3612,9 +3628,10 @@ function initPage(hookExtra){
       const s0 = _seed;
       const t = makeManual(o.id, o.v);
       if (t){
-        MANCUR = o; TASK = t; S.mode = 'manuell'; MANSEED = s0;
+        /* alte Links tragen dazu mo=manuell (Eingabe offen) - ohne bleibt sie zu */
+        MANCUR = o; TASK = t; S.mode = offenAusLink ? 'manuell' : 'auto'; MANSEED = s0;
         merkeEinstellungen(); wegwahlNeu();
-        buildManualPanel(); paintSegSwitch($('#segMode'), () => S.mode); render();
+        buildManualPanel(); render();
         GESTARTET = true;
         return;
       }
@@ -3622,6 +3639,8 @@ function initPage(hookExtra){
   }
   const sd = q.get('sd');
   nextTask(sd != null ? (parseInt(sd, 10) >>> 0) : null);
+  /* die Eingabe der eigenen Aufgabe war offen: wieder öffnen */
+  if (offenAusLink){ S.mode = 'manuell'; safe(paintMode); safe(save); }
   GESTARTET = true;
 }
 function boot(hookExtra){
@@ -3877,7 +3896,7 @@ function dName(name, n, sym){
 function dAn(name, n, x){ return (n ? strichName(name, n) : name) + '\\left(' + numTeX(x) + '\\right)'; }
 /** Punkt "P(2|-3)" */
 function pktTeX(name, x, y){
-  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,';
+  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}';
   return (name ? name : '') + '\\left(' + numTeX(x) + tr + numTeX(y) + '\\right)';
 }
 /** Geradengleichung "y = 2x - 1" bzw. mit Namen "t(x) = 2x - 1" */
@@ -4210,8 +4229,11 @@ function funSkizze(opt){
   const xAchseDa = (yLo <= 0 && yHi >= 0), yAchseDa = (xMin <= 0 && xMax >= 0);
   const y0 = Math.max(M, Math.min(H - M, sy(0))), x0 = Math.max(M, Math.min(B - M, sx(0)));
   svg += '<g class="fn-achse">';
-  if (xAchseDa) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M) + '" y2="' + y0.toFixed(1) + '"/>';
-  if (yAchseDa) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + M + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>';
+  /* Achsen mit Pfeilspitze am positiven Ende */
+  if (xAchseDa) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M + 4) + '" y2="' + y0.toFixed(1) + '"/>'
+    + '<polygon points="' + (B - M + 11) + ',' + y0.toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 - 4.5).toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 + 4.5).toFixed(1) + '"/>';
+  if (yAchseDa) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + (M - 4) + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>'
+    + '<polygon points="' + x0.toFixed(1) + ',' + (M - 11) + ' ' + (x0 - 4.5).toFixed(1) + ',' + (M - 1) + ' ' + (x0 + 4.5).toFixed(1) + ',' + (M - 1) + '"/>';
   svg += '</g><g class="fn-zahl">';
   const yText = xAchseDa ? (y0 + 13) : (H - M + 13);
   ticks(xMin, xMax).forEach(t => {
@@ -4223,8 +4245,11 @@ function funSkizze(opt){
     if (eq0(t) || !eq0(t - Math.round(t))) return;
     svg += '<text x="' + xText.toFixed(1) + '" y="' + (sy(t) + 4).toFixed(1) + '" text-anchor="end">' + Math.round(t) + '</text>';
   });
-  svg += '<text x="' + (B - M + 8) + '" y="' + (xAchseDa ? (y0 + 4) : (H - M + 4)).toFixed(1) + '" class="fn-achsname">' + xv() + '</text>'
-       + '<text x="' + (yAchseDa ? (x0 + 5) : (M + 5)).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">y</text>';
+  /* Achsennamen neben den Pfeilspitzen; liegt eine Achse nicht im Ausschnitt, steht ihr Name am Rand */
+  svg += (xAchseDa ? '<text x="' + (B - M + 6) + '" y="' + (y0 - 8).toFixed(1) + '" text-anchor="middle" class="fn-achsname">'
+                   : '<text x="' + (B - M + 8) + '" y="' + (H - M + 4).toFixed(1) + '" class="fn-achsname">') + xv() + '</text>'
+       + (yAchseDa ? '<text x="' + (x0 + 9).toFixed(1) + '" y="' + (M - 2) + '" class="fn-achsname">'
+                   : '<text x="' + (M + 5).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">') + 'y</text>';
   svg += '</g>';
   /* Lote */
   lote.forEach(x => {
@@ -4882,7 +4907,7 @@ function stagePunkte(title, punkte, opt){
       const sort = g.werte.slice().sort((a, b) => a.x - b.x);
       if (sort.length === soll.length && sort.every((p, i) => passt(p.x, soll[i].x) && passt(p.y, soll[i].y)))
         return { ok: true, answer: '\\(' + soll.map(p => '\\left(' + numTeX(p.x)
-          + (tr() === ';' ? ';' : '\\,|\\,') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
+          + (tr() === ';' ? ';' : '\\,\\mathpunct{|}') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
       /* erst die Stellen, dann die Werte prüfen - das gibt die bessere Rückmeldung */
       const xs = sort.map(p => p.x), sollX = soll.map(p => p.x);
       if (xs.length !== sollX.length || !xs.every((x, i) => passt(x, sollX[i])))
@@ -5016,7 +5041,11 @@ const TYPES = [
 ];
 
 /* ---------- Zustand ---------- */
-const DEF = Object.assign({}, NUMDEF, ANADEF, {
+/* Die Erkundung steht mit im Zustand - so ist auch sie im Link. */
+const ERKDEF = { erk: false, eb: 't1', ex: 1, ep: '', edr: true, enor: false, eabl: false };
+const ERKMAP = { erk: { q: 'em', t: 'b' }, eb: { q: 'eb', t: 's' }, ex: { q: 'ex', t: 'n' }, ep: { q: 'ep', t: 's' },
+                 edr: { q: 'ed', t: 'b' }, enor: { q: 'en', t: 'b' }, eabl: { q: 'eg', t: 'b' } };
+const DEF = Object.assign({}, NUMDEF, ANADEF, ERKDEF, {
   on:  { abl: true, mitt: true, tan: true, nor: true, graf: true, verst: true },
   sub: { abl:  { mx: true, vz: true, stelle: true, wink: true },
          mitt: { sek: true, gl: true },
@@ -5025,7 +5054,7 @@ const DEF = Object.assign({}, NUMDEF, ANADEF, {
          graf: { les: true, vz: true },
          verst:{ frage: true } }
 });
-const PMAP = Object.assign({}, NUMMAP, ANAMAP, { on: { q: 'on', t: 'j' }, sub: { q: 'sb', t: 'j' } });
+const PMAP = Object.assign({}, NUMMAP, ANAMAP, ERKMAP, { on: { q: 'on', t: 'j' }, sub: { q: 'sb', t: 'j' } });
 let S = leseZustand(DEF, PMAP);
 if (!typenVonHand) typenNachStufe(S.diff);
 
@@ -5739,64 +5768,120 @@ function genVorz(m0){
 }
 
 
-/* --- Tangente von einem Punkt außerhalb des Graphen --- */
+/* --- Tangente von einem Punkt außerhalb des Graphen ---
+   Nur quadratische Funktionen: Der Ansatz führt dann auf eine quadratische
+   Gleichung für die Berührstelle, die sich mit Schulmitteln lösen lässt. Von
+   einem Punkt außerhalb der Parabel gibt es zwei Tangenten. Im Lösungsweg
+   wählt man aus, mit welcher Berührstelle man weiterrechnet; bei der Eingabe
+   zählt jede der beiden. */
 function genTanAus(m0){
-  let P, x0, Q;
-  for (let i = 0; i < 60; i++){
-    P = m0 ? koeffVon(m0) : funSchoen();
-    x0 = m0 ? m0.x0 : randStelle();
-    const t0 = tangenteAn(P, x0);
-    /* ein Punkt auf der Tangente, aber nicht auf dem Graphen */
-    const dx = m0 ? (m0.dx || 2) : pick([-3, -2, 2, 3]);
-    const qx = snap(x0 + dx), qy = snap(t0.m * qx + t0.b);
-    if (!m0 && eqN(pWert(P, qx), qy)) continue;      /* läge auf dem Graphen */
-    if (!m0 && (!Number.isInteger(qx) || !Number.isInteger(qy))) continue;
-    Q = [qx, qy];
-    break;
+  let P, x1, x2;
+  if (m0){
+    P = koeffVon(m0);
+    if (pGrad(P) !== 2) throw new Error(T('Diese Aufgabe gibt es nur mit quadratischen Funktionen (Grad 2).',
+                                          'This task only works with quadratic functions (degree 2).'));
+    x1 = m0.x0; x2 = snap(m0.x0 + 2 * (m0.dx || 2));
+    if (eqN(x1, x2)) throw new Error(T('Der Abstand von \\(Q\\) darf nicht 0 sein, sonst liegt \\(Q\\) auf dem Graphen.',
+                                       'The distance of \\(Q\\) must not be 0, otherwise \\(Q\\) lies on the graph.'));
+  } else {
+    for (let i = 0; i < 80; i++){
+      const a = pick(S.vorNeg ? [1, 1, -1, -1, 2, -2] : [1, 1, 2]);
+      P = [zz(-6, 6, true), zz(-4, 4, true), a];
+      x1 = randStelle();
+      x2 = x1 + pick([-4, -2, 2, 4]);
+      if (x2 < S.smin || x2 > S.smax) continue;
+      const qy = pWert(P, x1) + pWert(pAbl(P), x1) * ((x1 + x2) / 2 - x1);
+      if (Math.abs(qy) <= 30) break;
+    }
   }
-  const t = tangenteAn(P, x0), fs = pAbl(P);
-  /* alle Berührstellen, von denen aus die Tangente durch Q geht */
-  /* f'(x)·(Q_x − x) + f(x) − Q_y = 0 liefert alle Berührstellen */
-  let kand = [];
-  try {
-    kand = pNullstellen(pSub(pAdd(pMul(fs, [Q[0], -1]), P), [Q[1]]))
-      .filter(x => eqN(pWert(fs, x) * (Q[0] - x) + pWert(P, x), Q[1]));
-  } catch (e){ kand = []; }
-  const alle = kand.length ? kand : [x0];
+  if (x1 > x2){ const h = x1; x1 = x2; x2 = h; }
+  const fs = pAbl(P), A = P[2], B = P[1], C = P[0];
+  const Qx = snap((x1 + x2) / 2), Qy = snap(pWert(P, x1) + pWert(fs, x1) * (Qx - x1));
+  const xs = [x1, x2], tans = xs.map(x => tangenteAn(P, x));
+  const x0n = xv() + '_0';
+  const plus = (l, r) => (r.charAt(0) === '-') ? l + ' - ' + r.slice(1) : l + ' + ' + r;
+  /* Gleichung für die Berührstelle: f'(x0)·(Qx − x0) + f(x0) = Qy */
+  const prod = pMul(fs, [Qx, -1]), summe = pAdd(prod, P), links = pSub(summe, [Qy]);
+  const pp = snap(links[1] / links[2]), qq = snap(links[0] / links[2]), D = snap(pp * pp / 4 - qq);
+  const gemeinsam = [
+    step(T('Ansatz: Tangente an der unbekannten Stelle \\(' + x0n + '\\)', 'Approach: tangent at the unknown point \\(' + x0n + '\\)'),
+         T('Die Tangente an der Stelle \\(' + x0n + '\\) hat die Gleichung \\(t(' + xv() + ') = ' + dName(fn(), 1, x0n) + '\\cdot\\left(' + xv() + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n)
+             + '\\). Sie soll durch \\(' + pktTeX('Q', Qx, Qy) + '\\) gehen, also \\(' + xv() + ' = ' + numTeX(Qx) + '\\) und \\(t(' + xv() + ') = ' + numTeX(Qy) + '\\) einsetzen:',
+           'The tangent at \\(' + x0n + '\\) has the equation \\(t(' + xv() + ') = ' + dName(fn(), 1, x0n) + '\\cdot\\left(' + xv() + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n)
+             + '\\). It has to pass through \\(' + pktTeX('Q', Qx, Qy) + '\\), so substitute \\(' + xv() + ' = ' + numTeX(Qx) + '\\) and \\(t(' + xv() + ') = ' + numTeX(Qy) + '\\):'),
+         dName(fn(), 1, x0n) + '\\cdot\\left(' + numTeX(Qx) + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n) + ' = ' + numTeX(Qy))
+  ].concat(ablSchritte(P, fn(), 1)).concat([
+    step(T('\\(' + dName(fn(), 1, x0n) + '\\) und \\(' + dName(fn(), 0, x0n) + '\\) einsetzen', 'Substitute \\(' + dName(fn(), 1, x0n) + '\\) and \\(' + dName(fn(), 0, x0n) + '\\)'), '',
+         '\\left(' + pTeX(fs, x0n) + '\\right)\\cdot\\left(' + numTeX(Qx) + ' - ' + x0n + '\\right) + \\left(' + pTeX(P, x0n) + '\\right) = ' + numTeX(Qy)),
+    step(T('Ausmultiplizieren und zusammenfassen', 'Expand and simplify'), '',
+         mehrzeilig([plus(pTeX(prod, x0n), pTeX(P, x0n)) + ' = ' + numTeX(Qy), pTeX(summe, x0n) + ' = ' + numTeX(Qy)])),
+    step(T('Alles auf eine Seite', 'Bring everything to one side'), '', pTeX(links, x0n) + ' = 0')
+  ]);
+  if (!eqN(links[2], 1)) gemeinsam.push(step(T('Normalform herstellen', 'Make it monic'),
+    T('Durch \\(' + numTeX(links[2]) + '\\) teilen:', 'Divide by \\(' + numTeX(links[2]) + '\\):'), pTeX([qq, pp, 1], x0n) + ' = 0'));
+  if (eq0(pp)) gemeinsam.push(step(T('nach \\(' + x0n + '^2\\) auflösen', 'Solve for \\(' + x0n + '^2\\)'),
+    T('Ohne Glied mit \\(' + x0n + '\\) genügt Umstellen und Wurzelziehen:', 'Without a term in \\(' + x0n + '\\) it is enough to rearrange and take the root:'),
+    x0n + '^2 = ' + numTeX(snap(-qq)) + '\\quad\\Leftrightarrow\\quad ' + x0n + ' = \\pm\\sqrt{' + numTeX(snap(-qq)) + '}'));
+  else gemeinsam.push(step(T('p-q-Formel', 'Quadratic formula'),
+    T('Mit \\(p = ' + numTeX(pp) + '\\) und \\(q = ' + numTeX(qq) + '\\):', 'With \\(p = ' + numTeX(pp) + '\\) and \\(q = ' + numTeX(qq) + '\\):'),
+    x0n + ' = -\\frac{p}{2} \\pm \\sqrt{\\frac{p^2}{4} - q} = ' + numTeX(snap(-pp / 2)) + ' \\pm \\sqrt{' + numTeX(D) + '}'));
+  gemeinsam.push(step(T('Zwei Berührstellen', 'Two points of tangency'),
+    T('Es gibt zwei Lösungen - also zwei Berührstellen und damit zwei Tangenten durch \\(Q\\).',
+      'There are two solutions - so two points of tangency and therefore two tangents through \\(Q\\).'),
+    x0n + ' = ' + numTeX(x1) + '\\quad\\text{' + T('oder', 'or') + '}\\quad ' + x0n + ' = ' + numTeX(x2)));
+  const variants = xs.map((x, i) => ({
+    label: T('mit \\(' + x0n + ' = ' + numTeX(x) + '\\)', 'with \\(' + x0n + ' = ' + numTeX(x) + '\\)'),
+    steps: gemeinsam.concat([
+      step(T('Berührstelle wählen', 'Choose a point of tangency'),
+           T('Weiter mit \\(' + x0n + ' = ' + numTeX(x) + '\\). Die andere Berührstelle liefert auf demselben Weg die zweite Tangente.',
+             'Continue with \\(' + x0n + ' = ' + numTeX(x) + '\\). The other point of tangency gives the second tangent in the same way.'),
+           x0n + ' = ' + numTeX(x)),
+      wertSchritt(P, x, fn(), 0),
+      wertSchritt(fs, x, fn(), 1)
+    ]).concat(geradeSchritte(tans[i].m, x, tans[i].y0, 't')[1].steps)
+  }));
+  /* Eingabe: eine der beiden Berührstellen, dann die Tangente dazu (jede zählt) */
+  let gew = x1;
+  const st1 = stageZahl(T('An welcher Stelle berührt eine der Tangenten den Graphen?', 'At which point does one of the tangents touch the graph?'), x1,
+    { label: x0n + ' =', sub: T('Ansatz: \\(' + dName(fn(), 1, x0n) + '\\cdot\\left(' + numTeX(Qx) + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n) + ' = ' + numTeX(Qy) + '\\).',
+                                'Approach: \\(' + dName(fn(), 1, x0n) + '\\cdot\\left(' + numTeX(Qx) + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n) + ' = ' + numTeX(Qy) + '\\).') });
+  st1.verify = function(box){
+    const v = parseNum($('#inZ', box).value);
+    if (v === null) return { ok: false, cls: 'warn', msg: T('Bitte eine Zahl eingeben.', 'Please enter a number.') };
+    const k = xs.findIndex(x => Math.abs(v - x) <= 1e-6);
+    if (k < 0) return { ok: false, msg: T('Das stimmt noch nicht.', 'Not right yet.') };
+    gew = xs[k];
+    return { ok: true, answer: '\\(' + x0n + ' = ' + numTeX(xs[k]) + '\\)'
+      + T(' (die zweite Berührstelle ist \\(' + x0n + ' = ' + numTeX(xs[1 - k]) + '\\))', ' (the second point of tangency is \\(' + x0n + ' = ' + numTeX(xs[1 - k]) + '\\))') };
+  };
+  Object.defineProperty(st1, 'loesung', { get(){ return [gew]; }, enumerable: true });
+  const st2 = stageGerade(T('Wie lautet die Tangentengleichung zu dieser Berührstelle?', 'What is the equation of the tangent at this point of tangency?'), tans[0].m, tans[0].b, { name: 't' });
+  st2.verify = function(box){
+    const vm = parseNum($('#inM', box).value), vb = parseNum($('#inB', box).value);
+    if (vm === null || vb === null) return { ok: false, cls: 'warn', msg: T('Bitte beide Zahlen eingeben.', 'Please enter both numbers.') };
+    const t = tangenteAn(P, gew), u = tans.find(z => passt(vm, z.m) && passt(vb, z.b));
+    if (u) return { ok: true, answer: '\\(' + geradeTeX(u.m, u.b, 't') + '\\)'
+      + (eqN(u.x0, gew) ? '' : T(' - das ist die Tangente an der anderen Berührstelle, auch richtig', ' - this is the tangent at the other point of tangency, also correct')) };
+    if (!passt(vm, t.m)) return { ok: false, msg: T('Die Steigung stimmt noch nicht.', 'The gradient is not right yet.') };
+    return { ok: false, msg: T('Die Steigung stimmt, der \\(y\\)-Achsenabschnitt noch nicht.', 'The gradient is right, the \\(y\\)-intercept is not.') };
+  };
+  Object.defineProperty(st2, 'loesung', { get(){ const t = tangenteAn(P, gew); return [t.m, t.b]; }, enumerable: true });
   return {
-    id: 'tan.aus', hdat: { P: P, x0: x0 }, kap: T('Tangente von einem Punkt außerhalb', 'Tangent from an outside point'),
+    id: 'tan.aus', hdat: { P: P, x0: x1, xs: xs, Q: [Qx, Qy] }, kap: T('Tangente von einem Punkt außerhalb', 'Tangent from an outside point'),
     q: T('Gegeben sind \\(', 'Consider \\(') + fTeX(fn(), P) + T('\\) und der Punkt \\(', '\\) and the point \\(')
-       + pktTeX('Q', Q[0], Q[1]) + '\\).',
-    ask: T('Von \\(Q\\) aus berührt eine Tangente den Graphen. Bestimme die Berührstelle und die Tangentengleichung.',
-           'A tangent from \\(Q\\) touches the graph. Find the point of tangency and the equation of the tangent.'),
-    stages: [
-      stageZahl(T('An welcher Stelle berührt die Tangente den Graphen?', 'At which point does the tangent touch the graph?'),
-        x0, { label: 'x_0 =', tol: 1e-6, pruef: v => alle.some(z => eqN(z, v)),
-              sub: T('Ansatz: \\(f\'(x)\\cdot\\left(' + numTeX(Q[0]) + ' - x\\right) + f(x) = ' + numTeX(Q[1]) + '\\).',
-                     'Approach: \\(f\'(x)\\cdot\\left(' + numTeX(Q[0]) + ' - x\\right) + f(x) = ' + numTeX(Q[1]) + '\\).') }),
-      stageGerade(T('Wie lautet die Tangentengleichung?', 'What is the equation of the tangent?'), t.m, t.b, { name: 't' })
-    ],
-    sol: '\\[x_0 = ' + numTeX(x0) + '\\qquad ' + geradeTeX(t.m, t.b, 't') + '\\]',
-    variants: [{
-      label: T('Ansatz über die Berührstelle', 'Approach via the point of tangency'),
-      steps: [
-        step(T('Ansatz: Tangente an der unbekannten Stelle \\(x\\)', 'Approach: tangent at the unknown point \\(x\\)'),
-             T('Die Tangente im Punkt \\(\\left(x\\mid f(x)\\right)\\) soll durch \\(' + pktTeX('Q', Q[0], Q[1]) + '\\) gehen. Das ergibt die Bedingung:',
-               'The tangent at \\(\\left(x\\mid f(x)\\right)\\) has to pass through \\(' + pktTeX('Q', Q[0], Q[1]) + '\\). This gives the condition:'),
-             dName(fn(), 1) + '\\cdot\\left(' + numTeX(Q[0]) + ' - x\\right) + ' + dName(fn(), 0) + ' = ' + numTeX(Q[1]))
-      ].concat(ablSchritte(P, fn(), 1))
-       .concat([
-        step(T('einsetzen und lösen', 'Substitute and solve'),
-             T('Das ergibt eine Gleichung für die Berührstelle:', 'This gives an equation for the point of tangency:'),
-             'x_0 = ' + alle.map(numTeX).join(T('\\quad\\text{oder}\\quad ', '\\quad\\text{or}\\quad '))),
-        wertSchritt(P, x0, fn(), 0),
-        wertSchritt(fs, x0, fn(), 1)
-      ]).concat(geradeSchritte(t.m, x0, t.y0, 't')[1].steps)
-    }],
-    note: T('Von einem Punkt außerhalb kann es mehrere Tangenten geben, jede hat ihre eigene Berührstelle.',
-            'From an outside point there can be several tangents; each with its own point of tangency.'),
-    skizze: skizzeVon(P, { geraden: [{ m: t.m, b: t.b, art: 'tangente' }],
-      punkte: [{ x: x0, y: t.y0, name: 'B', art: 'erg' }, { x: Q[0], y: Q[1], name: 'Q', art: 'hilf' }] })
+       + pktTeX('Q', Qx, Qy) + '\\).',
+    ask: T('Von \\(Q\\) aus gibt es zwei Tangenten an den Graphen. Bestimme eine Berührstelle und die Gleichung der Tangente dort.',
+           'From \\(Q\\) there are two tangents to the graph. Find one point of tangency and the equation of the tangent there.'),
+    stages: [st1, st2],
+    sol: '\\[' + mehrzeilig(xs.map((x, i) => geradeTeX(tans[i].m, tans[i].b, 't_' + (i + 1)) + '\\qquad\\left(' + x0n + ' = ' + numTeX(x) + '\\right)')) + '\\]',
+    wahlText: T('Es gibt zwei Berührstellen, also zwei Tangenten. Wähle, mit welcher Berührstelle der Lösungsweg weiterrechnet:',
+                'There are two points of tangency, so two tangents. Choose which one the worked solution continues with:'),
+    variants: variants,
+    note: T('Von einem Punkt außerhalb der Parabel gibt es zwei Tangenten, jede hat ihre eigene Berührstelle.',
+            'From a point outside the parabola there are two tangents, each with its own point of tangency.'),
+    skizze: skizzeVon(P, { geraden: tans.map(t => ({ m: t.m, b: t.b, art: 'tangente' })),
+      punkte: [{ x: x1, y: tans[0].y0, name: 'B₁', art: 'erg' }, { x: x2, y: tans[1].y0, name: 'B₂', art: 'erg' },
+               { x: Qx, y: Qy, name: 'Q', art: 'hilf' }] })
   };
 }
 
@@ -6034,11 +6119,11 @@ const VFRAGEN = [
 
   /* ----- Stufe 4: anspruchsvoll ----- */
   { q: 'Von einem Punkt außerhalb des Graphen soll eine Tangente gelegt werden. Welchen Ansatz nimmt man?', s: 4,
-    a: ['Tangente an einer unbekannten Stelle \\(x\\) aufstellen und verlangen, dass sie durch den Punkt geht.',
+    a: ['Tangente an einer unbekannten Stelle \\(x_0\\) aufstellen und verlangen, dass sie durch den Punkt geht.',
         'Den Punkt in \\(f\\) einsetzen.',
         'Den Punkt in \\(f\'\\) einsetzen.',
         'Die Verbindungsgerade zum Hochpunkt nehmen.'], r: 0,
-    w: 'Die Berührstelle ist unbekannt. Die Bedingung „die Tangente in \\(x\\) geht durch \\(Q\\)“ liefert eine Gleichung für \\(x\\).' },
+    w: 'Die Berührstelle ist unbekannt. Die Bedingung „die Tangente in \\(x_0\\) geht durch \\(Q\\)“ liefert eine Gleichung für \\(x_0\\).' },
   { q: 'Warum kann es von einem Punkt außerhalb mehrere Tangenten geben?', s: 4,
     a: ['Weil die Bedingungsgleichung für die Berührstelle mehrere Lösungen haben kann.',
         'Weil jeder Punkt genau zwei Tangenten hat.',
@@ -6237,9 +6322,17 @@ function hilfeBauen(t){
     case 'tan.par':
       schritte = [hAbl(P, 1), hStelleZuM(P, d.m, d.stellen)];
       break;
-    case 'tan.aus':
-      schritte = [hAbl(P, 1), hWert(P, 1, d.x0), hWert(P, 0, d.x0)];
+    case 'tan.aus': {
+      const x0n = xv() + '_0', Q = d.Q || [0, 0];
+      const bed = dName(fn(), 1, x0n) + '\\cdot\\left(' + numTeX(Q[0]) + ' - ' + x0n + '\\right) + ' + dName(fn(), 0, x0n) + ' = ' + numTeX(Q[1]);
+      const gl = stageStellen(T('Für welche \\(' + x0n + '\\) geht die Tangente durch \\(Q\\), also \\(' + bed + '\\)?',
+                                'For which \\(' + x0n + '\\) does the tangent pass through \\(Q\\), i.e. \\(' + bed + '\\)?'),
+        d.xs || [d.x0], { label: x0n + ' =', was: T('Berührstelle', 'point of tangency'),
+          sub: T('\\(' + dName(fn(), 1, x0n) + '\\) und \\(' + dName(fn(), 0, x0n) + '\\) einsetzen, ausmultiplizieren, alles auf eine Seite bringen und lösen.',
+                 'Substitute \\(' + dName(fn(), 1, x0n) + '\\) and \\(' + dName(fn(), 0, x0n) + '\\), expand, bring everything to one side and solve.') });
+      schritte = [hAbl(P, 1), gl];
       break;
+    }
     default:
       schritte = null;
   }
@@ -6253,6 +6346,12 @@ function hilfeBauen(t){
     t.variants[1].hilfe = schritte.slice(0, -1).concat([
       hPunktsteigung(d.m, d.x0, pWert(P, d.x0), 'allgemeine Tangentengleichung \\(' + tangentenFormelTeX() + '\\)',
         'general tangent equation \\(' + tangentenFormelTeX() + '\\)', 't')]);
+  } else if (t.id === 'tan.aus' && d.xs){
+    /* je nach gewählter Berührstelle: Funktionswert, Steigung, y-Achsenabschnitt */
+    t.variants.forEach((v, i) => {
+      const x = d.xs[i], y = pWert(P, x), m = pWert(pAbl(P), x);
+      v.hilfe = schritte.concat([hWert(P, 0, x), hWert(P, 1, x), hAbschnitt(m, x, y)]);
+    });
   } else if (t.id === 'mitt.gl'){
     t.variants[1].hilfe = schritte;
     t.variants[0].hilfe = schritte.slice(0, -1).concat([
@@ -6396,7 +6495,7 @@ const TIPPS = {
   'abl.wink':    'Steigung ausrechnen, dann \\(\\alpha = \\tan^{-1}(m)\\); der Taschenrechner muss auf Grad stehen.',
   'tan.gl':      'Drei Dinge: Berührpunkt, Steigung, dann die Geradengleichung.',
   'tan.par':     'Parallel heißt gleiche Steigung, also \\(f\'(x) = m\\) lösen.',
-  'tan.aus':     'Setze die Tangente an einer unbekannten Stelle \\(x\\) an und verlange, dass sie durch \\(Q\\) geht.',
+  'tan.aus':     'Setze die Tangente an einer unbekannten Stelle \\(x_0\\) an und verlange, dass sie durch \\(Q\\) geht.',
   'nor.steig':   'Erst die Tangentensteigung, dann der negative Kehrwert.',
   'nor.gl':      'Erst die Steigung der Normalen, dann den Punkt einsetzen.',
   'graf.les':    'Vom markierten Punkt einen Schritt nach rechts, wie viele Kästchen geht es hoch oder runter?',
@@ -6508,8 +6607,8 @@ Object.assign(WB, {
     'First the gradient of the tangent, then the negative reciprocal.',
   'Vom markierten Punkt einen Schritt nach rechts, wie viele Kästchen geht es hoch oder runter?':
     'From the marked point go one step to the right, how many squares up or down?',
-  'Setze die Tangente an einer unbekannten Stelle \\(x\\) an und verlange, dass sie durch \\(Q\\) geht.':
-    'Set up the tangent at an unknown point \\(x\\) and require that it passes through \\(Q\\).',
+  'Setze die Tangente an einer unbekannten Stelle \\(x_0\\) an und verlange, dass sie durch \\(Q\\) geht.':
+    'Set up the tangent at an unknown point \\(x_0\\) and require that it passes through \\(Q\\).',
   'Erst die Steigung der Normalen, dann den Punkt einsetzen.':
     'First the gradient of the normal, then substitute the point.',
   'Setze die Stelle in die Ableitung ein; das Vorzeichen entscheidet.':
@@ -6586,7 +6685,787 @@ function typAlleVerdrahten(){
   });
 }
 
-boot(function(){ resetControls(); typAlleVerdrahten(); typKopfMalen(); });
+/* =========================================================================
+   Erkundung: Tangente (und auf Wunsch Normale) an einer verschiebbaren Stelle
+   Beispiele und zufällige Polynome; die Stelle mit dem Schieberegler setzen
+   oder im Bild ziehen; Steigungsdreieck und Graph der Ableitung zuschaltbar.
+   In der Zeichnung ist eine Einheit in x und y gleich lang - nur so steht
+   die Normale auch im Bild senkrecht auf der Tangente.
+   ========================================================================= */
+const ERK_BSP = [
+  { id: 't1', P: [0, 0, 0.5], x0: 1, view: [-4, 4, -1, 5],
+    name: () => T('Parabel: an jeder Stelle eine andere Steigung', 'Parabola: a different gradient at every point') },
+  { id: 't2', P: [0, -1.5, 0, 0.5], x0: 1.5, view: [-4, 4, -3, 3],
+    name: () => T('Hoch- und Tiefpunkt: dort ist die Tangente waagerecht', 'Maximum and minimum: there the tangent is horizontal') },
+  { id: 't3', P: [1, 0, -0.75, 0.25], x0: 1, view: [-3, 5, -2.5, 3.5],
+    name: () => T('Wendestelle: dort kreuzt die Tangente den Graphen', 'Point of inflection: there the tangent crosses the graph') },
+  { id: 't4', P: [0, 0, -1, 0, 0.25], x0: 1, view: [-3, 3, -1.75, 2.75],
+    name: () => T('Grad 4: drei waagerechte Tangenten', 'Degree 4: three horizontal tangents') },
+  { id: 't5', P: [1, 0.5], x0: 1, view: [-4, 4, -2, 4],
+    name: () => T('Gerade: die Tangente ist die Gerade selbst', 'Straight line: the tangent is the line itself') }
+];
+const ERK_H = 374;          /* Höhe der Zeichnung: auf 8 Einheiten Breite 6 Einheiten Höhe */
+let ERK_D = null;           /* Funktion, Ausschnitt und erlaubter Bereich der Stelle */
+let ERK_EIGTXT = null;      /* so, wie die eigene Funktion eingetippt wurde */
+let ERK_LAUF = null;        /* läuft die Animation? */
+const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }];
+Object.assign(WB, { 'Training': 'Practice', 'Erkundung': 'Exploration' });
+
+/* ---------- Zeichnen für die Erkundung ----------
+   Fester Ausschnitt - beim Schieben springt nichts. Aussehen über die
+   Klassen der Skizzen in aufgaben.css (fn-plot …). opt.gleich: dieselbe
+   Gitterweite in beide Richtungen. texte: {x, y, t, cls, links, mitte} */
+function erkPlot(opt){
+  const [xMin, xMax, yLo, yHi] = opt.view;
+  const B = 480, H = opt.hoehe || 340, M = 28;
+  const sx = x => M + (x - xMin) / (xMax - xMin) * (B - 2 * M);
+  const sy = y => H - M - (y - yLo) / (yHi - yLo) * (H - 2 * M);
+  const drin = y => isFinite(y) && y > yLo - 3 * (yHi - yLo) && y < yHi + 3 * (yHi - yLo);
+  const pfad = liste => {
+    let d = '', auf = false;
+    liste.forEach(p => {
+      if (!p || !drin(p[1]) || !isFinite(p[0])){ auf = false; return; }
+      d += (auf ? 'L' : 'M') + sx(p[0]).toFixed(1) + ' ' + sy(p[1]).toFixed(1) + ' ';
+      auf = true;
+    });
+    return d;
+  };
+  const abtasten = (f, von, bis, n) => {
+    const o = [];
+    for (let i = 0; i <= n; i++){ const x = von + (bis - von) * i / n; o.push([x, f(x)]); }
+    return o;
+  };
+  const sGleich = opt.gleich ? tickStep(Math.max(xMax - xMin, yHi - yLo)) : null;
+  const ticks = (von, bis) => {
+    const s = sGleich || tickStep(bis - von), o = [];
+    for (let t = Math.ceil(von / s - 1e-9) * s; t <= bis + 1e-9; t += s) o.push(snap(t));
+    return o;
+  };
+  let svg = '<svg viewBox="0 0 ' + B + ' ' + H + '" class="fn-plot erk-plot" role="img" aria-label="' + esc(opt.label || T('Skizze', 'Sketch')) + '">';
+  svg += '<defs><clipPath id="' + (opt.id || 'ek') + 'Clip"><rect x="' + M + '" y="' + M + '" width="' + (B - 2 * M) + '" height="' + (H - 2 * M) + '"/></clipPath></defs>';
+  svg += '<g class="fn-gitter">';
+  ticks(xMin, xMax).forEach(t => { if (!eq0(t)) svg += '<line x1="' + sx(t).toFixed(1) + '" y1="' + M + '" x2="' + sx(t).toFixed(1) + '" y2="' + (H - M) + '"/>'; });
+  ticks(yLo, yHi).forEach(t => { if (!eq0(t)) svg += '<line x1="' + M + '" y1="' + sy(t).toFixed(1) + '" x2="' + (B - M) + '" y2="' + sy(t).toFixed(1) + '"/>'; });
+  svg += '</g>';
+  const xAchseDa = (yLo <= 0 && yHi >= 0), yAchseDa = (xMin <= 0 && xMax >= 0);
+  const y0 = Math.max(M, Math.min(H - M, sy(0))), x0 = Math.max(M, Math.min(B - M, sx(0)));
+  svg += '<g class="fn-achse">';
+  /* Achsen mit Pfeilspitze am positiven Ende */
+  if (xAchseDa) svg += '<line x1="' + M + '" y1="' + y0.toFixed(1) + '" x2="' + (B - M + 4) + '" y2="' + y0.toFixed(1) + '"/>'
+    + '<polygon points="' + (B - M + 11) + ',' + y0.toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 - 4.5).toFixed(1) + ' ' + (B - M + 1) + ',' + (y0 + 4.5).toFixed(1) + '"/>';
+  if (yAchseDa) svg += '<line x1="' + x0.toFixed(1) + '" y1="' + (M - 4) + '" x2="' + x0.toFixed(1) + '" y2="' + (H - M) + '"/>'
+    + '<polygon points="' + x0.toFixed(1) + ',' + (M - 11) + ' ' + (x0 - 4.5).toFixed(1) + ',' + (M - 1) + ' ' + (x0 + 4.5).toFixed(1) + ',' + (M - 1) + '"/>';
+  svg += '</g><g class="fn-zahl">';
+  const yText = xAchseDa ? (y0 + 13) : (H - M + 13);
+  ticks(xMin, xMax).forEach(t => {
+    if (eq0(t) || !eq0(t - Math.round(t))) return;
+    svg += '<text x="' + sx(t).toFixed(1) + '" y="' + yText.toFixed(1) + '" text-anchor="middle">' + Math.round(t) + '</text>';
+  });
+  const xText = yAchseDa ? (x0 - 5) : (M - 5);
+  ticks(yLo, yHi).forEach(t => {
+    if (eq0(t) || !eq0(t - Math.round(t))) return;
+    svg += '<text x="' + xText.toFixed(1) + '" y="' + (sy(t) + 4).toFixed(1) + '" text-anchor="end">' + Math.round(t) + '</text>';
+  });
+  /* Achsennamen neben den Pfeilspitzen; liegt eine Achse nicht im Ausschnitt, steht ihr Name am Rand */
+  svg += (xAchseDa ? '<text x="' + (B - M + 6) + '" y="' + (y0 - 8).toFixed(1) + '" text-anchor="middle" class="fn-achsname">'
+                   : '<text x="' + (B - M + 8) + '" y="' + (H - M + 4).toFixed(1) + '" class="fn-achsname">') + esc(opt.xName || xv()) + '</text>'
+       + (yAchseDa ? '<text x="' + (x0 + 9).toFixed(1) + '" y="' + (M - 2) + '" class="fn-achsname">'
+                   : '<text x="' + (M + 5).toFixed(1) + '" y="' + (M - 8) + '" class="fn-achsname">') + esc(opt.yName || 'y') + '</text>';
+  svg += '</g><g clip-path="url(#' + (opt.id || 'ek') + 'Clip)">';
+  (opt.flaechen || []).forEach(fl => {
+    svg += '<polygon class="' + (fl.cls || 'fn-flaeche') + '" points="' + fl.pts.map(p => sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join(' ') + '"/>';
+  });
+  (opt.kurven || []).forEach(k => {
+    const pts = k.pts || abtasten(k.f, k.von != null ? Math.max(k.von, xMin) : xMin, k.bis != null ? Math.min(k.bis, xMax) : xMax, k.n || 300);
+    const d = pfad(pts);
+    if (d) svg += '<path class="' + (k.cls || 'fn-kurve') + '" d="' + d + '"/>';
+  });
+  (opt.strecken || []).forEach(s => {
+    svg += '<line class="' + (s.cls || 'fn-lot') + '" x1="' + sx(s.a[0]).toFixed(1) + '" y1="' + sy(s.a[1]).toFixed(1) + '" x2="' + sx(s.b[0]).toFixed(1) + '" y2="' + sy(s.b[1]).toFixed(1) + '"/>';
+  });
+  svg += '</g>';
+  /* Beschriftungen an Linien und am Steigungsdreieck */
+  (opt.texte || []).forEach(t => {
+    if (!isFinite(t.x) || !isFinite(t.y) || t.x < xMin || t.x > xMax || t.y < yLo || t.y > yHi) return;
+    const dx = t.mitte ? 0 : (t.links ? -6 : 6);
+    svg += '<text class="' + (t.cls || 'fn-kname') + '" x="' + (sx(t.x) + dx).toFixed(1) + '" y="' + (sy(t.y) - 6).toFixed(1)
+      + '" text-anchor="' + (t.mitte ? 'middle' : (t.links ? 'end' : 'start')) + '">' + esc(t.t) + '</text>';
+  });
+  (opt.punkte || []).forEach(p => {
+    if (!isFinite(p.x) || !isFinite(p.y) || p.x < xMin || p.x > xMax || p.y < yLo || p.y > yHi) return;
+    svg += '<circle class="fn-pkt ' + (p.cls || 'fn-erg') + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="' + (p.r || 5) + '"/>';
+    if (p.name){
+      const rechts = sx(p.x) < B - 60;
+      svg += '<text class="fn-pname ' + (p.cls || 'fn-erg') + '" x="' + (sx(p.x) + (rechts ? 8 : -8)).toFixed(1) + '" y="' + (sy(p.y) - 7).toFixed(1) + '" text-anchor="' + (rechts ? 'start' : 'end') + '">' + esc(p.name) + '</text>';
+    }
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+/* ---------- Zahlen und Formeln ---------- */
+/** Zahl für die Anzeige in der Zeichnung: höchstens zwei Nachkommastellen */
+function erkZahl(x){
+  if (!isFinite(x)) return '–';
+  const r = Math.round(x * 100) / 100;
+  return (Object.is(r, -0) ? 0 : r).toFixed(Math.abs(r - Math.round(r)) < 1e-9 ? 0 : (Math.abs(r * 10 - Math.round(r * 10)) < 1e-9 ? 1 : 2)).replace('.', DEZ()).replace('-', '−');
+}
+/** Dezimalzahl als Text mit höchstens `stellen` Nachkommastellen */
+function erkDez(x, stellen){
+  if (!isFinite(x)) return '–';
+  const f = Math.pow(10, stellen == null ? 2 : stellen);
+  let r = Math.round(x * f) / f;
+  if (Math.abs(r) < 1e-12) r = 0;
+  let s = String(r);
+  if (/e/i.test(s)) s = r.toFixed(stellen == null ? 2 : stellen);
+  return s.replace('.', DEZ());
+}
+/** dieselbe Zahl für den Formelsatz */
+function erkTeXZahl(x, stellen){ return erkDez(x, stellen == null ? 4 : stellen).replace(',', '{,}'); }
+/** „= 1,5" oder „≈ 1,73" - je nachdem, ob die Anzeige gerundet ist */
+function erkGleich(x, stellen){
+  const f = Math.pow(10, stellen == null ? 2 : stellen);
+  return (Math.abs(x * f - Math.round(x * f)) < 1e-6 ? ' = ' : ' \\approx ') + erkTeXZahl(x, stellen == null ? 2 : stellen);
+}
+/** Polynom mit Dezimalzahlen (c aufsteigend) */
+function erkPolyTeX(c, v){
+  let s = '';
+  for (let i = c.length - 1; i >= 0; i--){
+    const k = Math.round(c[i] * 1e4) / 1e4;
+    if (Math.abs(k) < 1e-12) continue;
+    const pot = i === 0 ? '' : (i === 1 ? v : v + '^{' + i + '}');
+    const zahl = (i > 0 && Math.abs(Math.abs(k) - 1) < 1e-12) ? '' : erkTeXZahl(Math.abs(k));
+    s += (s === '' ? (k < 0 ? '-' : '') : (k < 0 ? ' - ' : ' + ')) + zahl + pot;
+  }
+  return s || '0';
+}
+/** Gerade name(x) = m·x + b, auf zwei Stellen gerundet (dann mit ≈) */
+function erkGeradeTeX(name, m, b){
+  const r = v => Math.round(v * 100) / 100;
+  const genau = [m, b].every(v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6);
+  return name + '(' + xv() + ')' + (genau ? ' = ' : ' \\approx ') + erkPolyTeX([r(b), r(m)], xv());
+}
+/** Formel sofort setzen - beim Schieben darf nichts auf die Warteschlange
+    warten. MathJax.tex2chtml arbeitet synchron; ist MathJax noch nicht
+    bereit, geht es über die Warteschlange. */
+function texSofort(ziel, tex){
+  if (!ziel || ziel._tex === tex) return;
+  ziel._tex = tex;
+  const M = window.MathJax;
+  if (M && typeof M.tex2chtml === 'function' && M.startup && M.startup.document){
+    try {
+      const n = M.tex2chtml(tex, { display: false });
+      ziel.innerHTML = '';
+      ziel.appendChild(n);
+      M.startup.document.clear();
+      M.startup.document.updateDocument();
+      if (ziel.classList.contains('scale-el')) fitScale(ziel);
+      return;
+    } catch (e) {}
+  }
+  ziel.innerHTML = '\\(' + tex + '\\)';
+  mj(ziel);
+}
+/** mehrere kurze Formeln nebeneinander - dazwischen darf die Zeile umbrechen */
+function texSofortTeile(ziel, teile){
+  if (!ziel) return;
+  if (ziel._teile !== teile.length){
+    ziel.innerHTML = teile.map(() => '<span class="erk-teil"></span>').join(' ');
+    ziel._teile = teile.length;
+  }
+  $$('.erk-teil', ziel).forEach((s, i) => texSofort(s, teile[i]));
+}
+
+/* ---------- Bedienelemente ---------- */
+const ERK_ICON = {
+  play: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.2 3.1v9.8L13.2 8z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="3.8" y="3.2" width="3" height="9.6" rx=".7" fill="currentColor"/><rect x="9.2" y="3.2" width="3" height="9.6" rx=".7" fill="currentColor"/></svg>'
+};
+function erkPlayZeigen(k, laeuft, name){
+  if (!k) return;
+  k.innerHTML = laeuft ? ERK_ICON.pause : ERK_ICON.play;
+  k.classList.toggle('laeuft', !!laeuft);
+  const t = laeuft ? T('anhalten', 'pause') : T(name + ' laufen lassen', 'let ' + name + ' run');
+  k.title = t;
+  k.setAttribute('aria-label', t);
+}
+function erkName(x){ return typeof x.name === 'function' ? x.name() : W(x.name); }
+/** Beispielwahl: gleich große Nummern, dazu „⟳ Zufall", „Regler" (Koeffizienten
+    mit Schiebereglern) und „✎ Eigene" (eigene Funktion), darunter der Name */
+function erkBspWahl(liste, aktiv, waehlen, zufall, extra){
+  extra = extra || {};
+  const w = el('div', { class: 'erk-bspwahl' });
+  w.appendChild(el('span', { class: 'erk-bsp-lbl' }, esc(T('Beispiel', 'Example'))));
+  const nr = el('span', { class: 'erk-nr', role: 'group', 'aria-label': T('Beispiel', 'Example') });
+  liste.forEach((x, i) => {
+    const k = el('button', { type: 'button', class: 'btn-secondary' + (x.id === aktiv ? ' on' : ''),
+                             title: erkName(x), 'aria-pressed': x.id === aktiv ? 'true' : 'false' }, String(i + 1));
+    k.addEventListener('click', () => { if (x.id !== aktiv) waehlen(x); });
+    nr.appendChild(k);
+  });
+  w.appendChild(nr);
+  const z = el('button', { type: 'button', class: 'btn-secondary erk-zufall' + (aktiv === 'zufall' ? ' on' : ''),
+                           title: T('eine zufällige Polynomfunktion', 'a random polynomial function') }, esc(T('⟳ Zufall', '⟳ Random')));
+  z.addEventListener('click', zufall);
+  w.appendChild(z);
+  [['regler', T('Regler', 'Sliders'), T('die Koeffizienten mit Schiebereglern einstellen', 'set the coefficients with sliders')],
+   ['eigen', T('✎ Eigene', '✎ Your own'), T('eine eigene Funktion eintippen', 'type in your own function')]].forEach(([id, txt, titel]) => {
+    if (!extra[id]) return;
+    const k = el('button', { type: 'button', class: 'btn-secondary erk-zufall' + (aktiv === id ? ' on' : ''), title: titel,
+                             'aria-pressed': aktiv === id ? 'true' : 'false' }, esc(txt));
+    k.addEventListener('click', () => { if (aktiv !== id) extra[id](); });
+    w.appendChild(k);
+  });
+  const akt = liste.find(x => x.id === aktiv);
+  w.appendChild(el('div', { class: 'erk-bsp-name' },
+    esc(akt ? erkName(akt) : aktiv === 'regler' ? T('Koeffizienten mit Reglern einstellen', 'coefficients set with sliders')
+                          : aktiv === 'eigen' ? T('eigene Funktion', 'your own function') : T('zufällige Polynomfunktion', 'random polynomial function'))));
+  return w;
+}
+/** Polynom aus einer Eingabe: Summen, Produkte, Klammern, Potenzen mit natürlichem
+    Exponenten (^, ** oder hochgestellt), Dezimalkomma, Brüche wie 1/2 x^2, „f(x) ="
+    davor. Koeffizienten aufsteigend (höchstens Grad 12) oder null. (Wie abErk.polyLesen
+    in aufgaben.js - diese Seite kommt ohne die Datei aus.) */
+function erkPolyLesen(text, vsym){
+  const v = String(vsym || 'x').toLowerCase(), HOCH = '⁰¹²³⁴⁵⁶⁷⁸⁹', MAX = 12;
+  let s = String(text == null ? '' : text).toLowerCase()
+    .replace(/\s+/g, '').replace(/[·⋅∙×]/g, '*').replace(/[–—−]/g, '-').replace(/,/g, '.').replace(/\*\*/g, '^')
+    .replace(/[{]/g, '(').replace(/[}]/g, ')')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, m => '^' + m.split('').map(c => HOCH.indexOf(c)).join(''));
+  s = s.replace(/^[a-z][a-z0-9_]*\([a-z]\)=/, '').replace(/^y=/, '');
+  if (!s) return null;
+  let i = 0;
+  const mal = (a, b) => {
+    if (a.length + b.length - 2 > MAX) throw 0;
+    const r = new Array(a.length + b.length - 1).fill(0);
+    a.forEach((x, k) => b.forEach((y, l) => { r[k + l] += x * y; }));
+    return r;
+  };
+  const plus = (a, b, vz) => Array.from({ length: Math.max(a.length, b.length) }, (_, k) => (a[k] || 0) + vz * (b[k] || 0));
+  const konstant = a => a.slice(1).every(z => Math.abs(z) < 1e-12);
+  let summe;
+  const faktor = () => {
+    let vz = 1;
+    while (s[i] === '+' || s[i] === '-'){ if (s[i] === '-') vz = -vz; i++; }
+    let b;
+    if (s[i] === '('){ i++; b = summe(); if (s[i] !== ')') throw 0; i++; }
+    else if (s[i] === v){ i++; b = [0, 1]; }
+    else {
+      const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+      if (!m) throw 0;
+      i += m[0].length; b = [parseFloat(m[0])];
+    }
+    if (s[i] === '^'){
+      i++;
+      const e = /^(\(\d+\)|\d+)/.exec(s.slice(i));
+      if (!e) throw 0;
+      i += e[0].length;
+      const n = parseInt(e[0].replace(/[()]/g, ''), 10);
+      if (!(n >= 0) || n * Math.max(1, b.length - 1) > MAX) throw 0;
+      let r = [1];
+      for (let k = 0; k < n; k++) r = mal(r, b);
+      b = r;
+    }
+    if (/[0-9.]/.test(s[i] || '')) throw 0;
+    return vz < 0 ? b.map(z => -z) : b;
+  };
+  const produkt = () => {
+    let r = faktor();
+    while (i < s.length){
+      const c = s[i];
+      if (c === '*'){ i++; r = mal(r, faktor()); }
+      else if (c === '/'){
+        i++;
+        const d = faktor();
+        if (!konstant(d) || Math.abs(d[0]) < 1e-12) throw 0;
+        r = r.map(z => z / d[0]);
+      }
+      else if (c === v || c === '(') r = mal(r, faktor());
+      else break;
+    }
+    return r;
+  };
+  summe = () => {
+    let r = produkt();
+    while (s[i] === '+' || s[i] === '-'){ const vz = s[i] === '-' ? -1 : 1; i++; r = plus(r, produkt(), vz); }
+    return r;
+  };
+  let P;
+  try { P = summe(); } catch (e) { return null; }
+  if (i !== s.length || !P || !P.every(isFinite)) return null;
+  P = P.map(z => { const r = Math.round(z * 1e9) / 1e9; return Math.abs(r) < 1e-12 ? 0 : r; });
+  while (P.length > 1 && P[P.length - 1] === 0) P.pop();
+  return P;
+}
+/** Polynom (aufsteigend) als Text zum Bearbeiten: x^3-2x+0,5 */
+function erkPolyText(P, v){
+  v = v || xv();
+  let s = '';
+  for (let k = P.length - 1; k >= 0; k--){
+    const a = Math.round((P[k] || 0) * 1e6) / 1e6;
+    if (a === 0) continue;
+    const pot = k === 0 ? '' : (k === 1 ? v : v + '^' + k);
+    const z = (k > 0 && Math.abs(Math.abs(a) - 1) < 1e-12) ? '' : erkDez(Math.abs(a), 6);
+    s += (s === '' ? (a < 0 ? '-' : '') : (a < 0 ? '-' : '+')) + z + pot;
+  }
+  return s || '0';
+}
+/** Schieberegler für die Koeffizienten (höchste Potenz zuerst; höhere Potenzen feiner).
+    Wie abErk.koefRegler in aufgaben.js: Werte rasten auf die Schrittweite ein. */
+function erkKoefRegler(P0, grad, onInput){
+  const box = el('div', { class: 'erk-koef' });
+  const P = P0.slice(), n = Math.max(grad, P.length - 1);
+  while (P.length <= n) P.push(0);
+  const bereich = k => k <= 1 ? [-5, 5, 0.1] : k === 2 ? [-3, 3, 0.1] : k === 3 ? [-2, 2, 0.05] : k === 4 ? [-1, 1, 0.05] : k === 5 ? [-0.5, 0.5, 0.01] : [-0.2, 0.2, 0.01];
+  for (let k = n; k >= 0; k--){
+    const [lo, hi, st] = bereich(k), stellen = st >= 0.1 ? 1 : 2;
+    const w = Math.round(Math.round(P[k] / st) * st * 1e6) / 1e6;
+    P[k] = w;
+    const row = el('div', { class: 'erk-regler' });
+    const wert = el('span', { class: 'erk-wert' });
+    const sl = el('input', { type: 'range', class: 'sl', min: Math.min(lo, w), max: Math.max(hi, w), step: st,
+                             'aria-label': T('Koeffizient von ' + xv() + ' hoch ' + k, 'coefficient of ' + xv() + ' to the power ' + k) });
+    sl.value = w;
+    const zeigen = v => texSofort(wert, 'a_{' + k + '} = ' + erkTeXZahl(v, stellen));
+    zeigen(w);
+    sl.addEventListener('input', () => { const v = Math.round(parseFloat(sl.value) * 1e6) / 1e6; P[k] = v; zeigen(v); onInput(P.slice(), k); });
+    sl.addEventListener('change', () => save());
+    row.appendChild(wert); row.appendChild(sl);
+    box.appendChild(row);
+  }
+  return { el: box, P: P };
+}
+
+/* ---------- Funktion, Ausschnitt, Bereich der Stelle ---------- */
+/** reelle Nullstellen eines Polynoms zwischen -8 und 8 (auch doppelte) */
+function erkStellen(Q){
+  const o = [], f = x => pWert(Q, x);
+  if (pGrad(Q) < 1) return o;
+  let xa = -8, ya = f(xa);
+  for (let i = -1599; i <= 1600; i++){
+    const xb = i / 200, yb = f(xb);
+    if (yb === 0) o.push(xb);
+    else if (ya !== 0 && ya * yb < 0){
+      let a = xa, b = xb;
+      for (let k = 0; k < 50; k++){ const c = (a + b) / 2; if (f(a) * f(c) <= 0) b = c; else a = c; }
+      o.push((a + b) / 2);
+    }
+    xa = xb; ya = yb;
+  }
+  return o;
+}
+/** Ausschnitt mit gleicher Einheit (Höhe = 3/4 der Breite): Extrem- und
+    Wendestellen mit Luft, die x-Achse im Bild. null, wenn das zu groß würde
+    (außer bei zwingen). */
+function erkAusschnitt(P, zwingen){
+  const f = x => pWert(P, x), A = pAbl(P);
+  const xs = erkStellen(A).concat(erkStellen(pAbl(A)), [0]);
+  const lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs);
+  const ys = xs.map(f).concat([0]);
+  const yl = Math.min.apply(null, ys), yh = Math.max.apply(null, ys);
+  let w = Math.max(6, hi - lo + 4, (yh - yl + 2) / 0.75);
+  w = Math.ceil(w);
+  if (w > 12){ if (!zwingen) return null; w = 12; }
+  const h = w * 0.75;
+  const xMin = Math.round(((lo + hi) / 2 - w / 2) * 2) / 2;
+  const yLo = Math.round(((yl + yh) / 2 - h / 2) * 2) / 2;
+  return [xMin, xMin + w, yLo, yLo + h];
+}
+/** längster Bereich, in dem der Punkt P sichtbar bleibt (Zehntel) */
+function erkGrenzen(P, v){
+  const rand = (v[3] - v[2]) * 0.03;
+  const von = Math.ceil((v[0] + 0.2) * 10), bis = Math.floor((v[1] - 0.2) * 10);
+  let best = null, start = null;
+  for (let i = von; i <= bis + 1; i++){
+    const y = i <= bis ? pWert(P, i / 10) : NaN;
+    const ok = isFinite(y) && y > v[2] + rand && y < v[3] - rand;
+    if (ok && start === null) start = i;
+    if (!ok && start !== null){
+      if (!best || i - 1 - start > best[1] - best[0]) best = [start, i - 1];
+      start = null;
+    }
+  }
+  return best ? [best[0] / 10, best[1] / 10] : [Math.ceil(v[0] + 1), Math.floor(v[1] - 1)];
+}
+/** zufälliges Polynom mit schönen Zahlen: Scheitel, Extrem- oder Sattelstellen ganzzahlig */
+function erkWuerfeln(g){
+  const z = arr => arr[Math.floor(Math.random() * arr.length)];
+  if (g === 2){
+    const a = z([0.25, 0.5, 1, -0.25, -0.5, -1]), p = z([-2, -1, 0, 1, 2]), q = z([-2, -1, 0, 1, 2]);
+    return [snap(a * p * p + q), snap(-2 * a * p), a];                       /* a(x - p)² + q */
+  }
+  if (g === 3){
+    const a = z([0.25, 0.5, -0.25, -0.5]), p = z([-2, -1, 0, 1]), q = p + z([0, 2, 2, 3]), c = z([-1, 0, 1, 2]);
+    if (Math.abs(a) === 0.25 && (p + q) % 2 !== 0) return null;
+    return [c, snap(3 * a * p * q), snap(-1.5 * a * (p + q)), a];          /* f' = 3a(x - p)(x - q) */
+  }
+  const k = z([0.5, 1, -0.5, -1]), m = z([-1, 0, 0, 1]), d = z([1, 2, 2]), c = z([-1, 0, 1, 2]);
+  /* f' = k(x - m + d)(x - m)(x - m - d) */
+  return [c, snap(-k * m * (m * m - d * d)), snap(k * (3 * m * m - d * d) / 2), snap(-k * m), snap(k / 4)];
+}
+function erkZufallPoly(){
+  const grade = [];
+  if (S.gradQ) grade.push(2);
+  if (S.gradK) grade.push(3);
+  if (S.gradV) grade.push(4);
+  if (!grade.length) grade.push(2, 3, 4);
+  for (let versuch = 0; versuch < 300; versuch++){
+    const P = erkWuerfeln(grade[Math.floor(Math.random() * grade.length)]);
+    if (!P) continue;
+    const v = erkAusschnitt(P);
+    if (!v) continue;
+    const g = erkGrenzen(P, v);
+    if (g[1] - g[0] < 2.5) continue;
+    if (S.eb === 'zufall' && P.join(',') === S.ep) continue;   /* nicht dieselbe noch einmal */
+    return P;
+  }
+  return [0, 0, 0.5];
+}
+/** aktuelle Funktion samt Ausschnitt - aus dem Beispiel oder aus dem Link */
+let ERK_RVIEW = null;       /* fester Ausschnitt, solange an den Reglern geschoben wird */
+function erkDaten(){
+  let P = null, bsp = null;
+  if (S.eb === 'zufall' || S.eb === 'regler' || S.eb === 'eigen'){
+    const c = String(S.ep || '').split(',').map(s => parseFloat(s));
+    if (c.length >= (S.eb === 'zufall' ? 2 : 1) && c.length <= 9 && c.every(v => isFinite(v) && Math.abs(v) < 100) && (S.eb !== 'zufall' || pGrad(c) >= 1)) P = c;
+  }
+  if (!P){
+    bsp = ERK_BSP.find(b => b.id === S.eb) || ERK_BSP[0];
+    S.eb = bsp.id;
+    P = bsp.P;
+  }
+  const view = bsp ? bsp.view : (S.eb === 'regler' && ERK_RVIEW) ? ERK_RVIEW : erkAusschnitt(P, true);
+  const g = erkGrenzen(P, view);
+  return { P: P, A: pAbl(P), view: view, lo: g[0], hi: g[1], bsp: bsp };
+}
+/** Stelle auf den Bereich und auf Zehntel legen */
+function erkX(d, x){
+  if (!isFinite(x)) x = d.bsp ? d.bsp.x0 : (d.lo + d.hi) / 2;
+  return snap(Math.round(Math.max(d.lo, Math.min(d.hi, x)) * 10) / 10);
+}
+
+/* ---------- Zeichnung und Anzeige ---------- */
+/** eine Stelle auf der Geraden y = m·x + b im Bild - für deren Namen */
+function erkLabelAn(m, b, v, x0){
+  /* möglichst weit weg vom Punkt P - bei steilen Geraden notfalls näher dran */
+  for (const abstand of [0.9, 0.4]){
+    for (let x = v[1] - 0.45; x > v[0] + 0.3; x -= 0.15){
+      const y = m * x + b;
+      if (y > v[2] + 0.3 && y < v[3] - 0.45 && Math.abs(x - x0) > abstand) return { x: x, y: y };
+    }
+  }
+  return null;
+}
+function erkBild(d, x0){
+  const v = d.view, P = d.P, A = d.A, y0 = pWert(P, x0), m = pWert(A, x0), b = snap(y0 - m * x0);
+  const kurven = [], strecken = [], punkte = [], flaechen = [], texte = [];
+  const weit = (v[1] - v[0]) + 2;
+  if (S.eabl){
+    kurven.push({ f: x => pWert(A, x), cls: 'fn-gerade', n: 300 });
+    strecken.push({ a: [x0, y0], b: [x0, m], cls: 'fn-lot' });
+    punkte.push({ x: x0, y: m, cls: 'fn-hilf', r: 5 });
+    for (let x = v[0] + 0.4; x < v[1] - 0.3; x += 0.15){
+      const y = pWert(A, x);
+      if (y > v[2] + 0.3 && y < v[3] - 0.45 && Math.abs(x - x0) > 0.9){ texte.push({ x: x, y: y, t: fn() + '′', cls: 'fn-pname fn-hilf' }); break; }
+    }
+  }
+  kurven.push({ f: x => pWert(P, x), cls: 'fn-kurve', n: 400 });
+  /* Steigungsdreieck: eine Einheit nach rechts, m nach oben (oder unten) */
+  if (S.edr && Math.abs(m) > 1e-9){
+    const rechts = x0 + 1 <= v[1] - 0.05;
+    const ax = rechts ? x0 : x0 - 1, ay = rechts ? y0 : y0 - m;
+    flaechen.push({ pts: [[ax, ay], [ax + 1, ay], [ax + 1, ay + m]] });
+    texte.push({ x: ax + 0.5, y: m > 0 ? ay - 0.42 : ay + 0.12, t: '1', cls: 'fn-pname fn-hilf', mitte: true });
+    /* die Zahl m an der senkrechten Seite - bei langen Dreiecken im sichtbaren Teil */
+    const ym = Math.max(Math.min(ay, ay + m) + 0.1, Math.min(Math.max(ay, ay + m) - 0.1, Math.max(v[2] + 0.35, Math.min(v[3] - 0.5, ay + m / 2 - 0.12))));
+    texte.push({ x: ax + 1.06, y: ym, t: erkZahl(m), cls: 'fn-pname fn-hilf' });
+  }
+  /* Normale: senkrecht auf der Tangente; bei m = 0 die Senkrechte x = x0 */
+  if (S.enor){
+    if (Math.abs(m) < 1e-9) strecken.push({ a: [x0, v[2] - 1], b: [x0, v[3] + 1], cls: 'fn-normale' });
+    else {
+      const mn = -1 / m, bn = y0 - mn * x0;
+      strecken.push({ a: [v[0] - 1, mn * (v[0] - 1) + bn], b: [v[0] - 1 + weit, mn * (v[0] - 1 + weit) + bn], cls: 'fn-normale' });
+      const lab = erkLabelAn(mn, bn, v, x0);
+      if (lab) texte.push({ x: lab.x, y: lab.y, t: 'n', cls: 'fn-kname k2' });
+    }
+  }
+  strecken.push({ a: [v[0] - 1, m * (v[0] - 1) + b], b: [v[0] - 1 + weit, m * (v[0] - 1 + weit) + b], cls: 'fn-tangente' });
+  const lab = erkLabelAn(m, b, v, x0);
+  if (lab) texte.push({ x: lab.x, y: lab.y, t: 't', cls: 'fn-pname fn-erg' });
+  punkte.push({ x: x0, y: y0, name: 'P', cls: 'fn-erg erk-ziehbar', r: 7 });
+  return erkPlot({ view: v, hoehe: ERK_H, gleich: true, id: 'st', label: T('Graph mit Tangente im Punkt P', 'Graph with the tangent at P'),
+    kurven: kurven, strecken: strecken, punkte: punkte, flaechen: flaechen, texte: texte });
+}
+/** Formeln, Zeichnung und Zahlen zur aktuellen Stelle */
+function erkAktualisieren(){
+  const box = $('#erkInhalt'), d = ERK_D;
+  if (!box || !d) return;
+  const x0 = S.ex, P = d.P, A = d.A, y0 = pWert(P, x0), m = pWert(A, x0), b = snap(y0 - m * x0);
+  const x0n = xv() + '_0', st = "'";
+  /* f fett und grün wie ihr Graph (aufgaben.css), die Ableitung - auf sie kommt es an - blau wie ihr Graph */
+  const blau = DUNKEL() ? '#7fb3f0' : '#1565c0';
+  texSofort($('.erk-allg .scale-el', box), '\\boldsymbol{' + fn() + '(' + xv() + ') = ' + erkPolyTeX(P, xv()) + '},\\qquad {\\color{' + blau + '}{\\boldsymbol{'
+    + fn() + st + '(' + xv() + ') = ' + erkPolyTeX(A, xv()) + '}}}');
+  texSofort($('.erk-jetzt .scale-el', box), 'm = ' + fn() + st + '(' + erkTeXZahl(x0, 1) + ')' + erkGleich(m, 2));
+  texSofort($('.erk-stelle .erk-wert', box), x0n + ' = ' + erkTeXZahl(x0, 1));
+  const bild = $('.erk-bild', box);
+  if (bild) bild.innerHTML = erkBild(d, x0);
+  /* Zahlen unter der Zeichnung */
+  const sep = (S.sep === ';') ? ';\\,' : '\\,\\mathpunct{|}';
+  const genau = [x0, y0].every(v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6);
+  texSofortTeile($('.erk-p', box), ['P\\left(' + erkTeXZahl(x0, 1) + sep + erkTeXZahl(y0, 2) + '\\right)' + (genau ? '' : '\\quad\\text{(' + T('gerundet', 'rounded') + ')}')]);
+  texSofortTeile($('.erk-t', box), [erkGeradeTeX('t', m, b)]);
+  const nz = $('.erk-n', box);
+  if (nz){
+    if (Math.abs(m) < 1e-9) texSofortTeile(nz, [xv() + ' = ' + erkTeXZahl(x0, 1)]);
+    else texSofortTeile(nz, [erkGeradeTeX('n', -1 / m, y0 + x0 / m)]);
+  }
+  /* Erklärung nur neu setzen, wenn sich an ihr etwas ändert */
+  const art = Math.abs(m) < 1e-9 ? 0 : (m > 0 ? 1 : -1);
+  const key = [art, S.edr, S.enor, S.eabl, d.bsp ? d.bsp.id : 'z', T('de', 'en'), fn(), xv()].join('|');
+  const txt = $('.erk-text', box);
+  if (txt && box._textKey !== key){
+    box._textKey = key;
+    const f1 = fn() + "'(" + x0n + ')';
+    let t = (d.bsp && d.bsp.id === 't5')
+      ? T('Bei einer Geraden ist die Tangente die Gerade selbst; die Steigung ist an jeder Stelle dieselbe.',
+          'For a straight line the tangent is the line itself; the gradient is the same everywhere.')
+      : T('Die Tangente berührt den Graphen im Punkt \\(P\\) und hat dort dieselbe Steigung wie der Graph: \\(m = ' + f1 + '\\).',
+          'The tangent touches the graph at the point \\(P\\) and has the same gradient there as the graph: \\(m = ' + f1 + '\\).');
+    t += ' ' + (art > 0 ? T('Hier steigt der Graph, also auch die Tangente \\((m > 0)\\).', 'Here the graph rises, so the tangent rises too \\((m > 0)\\).')
+              : art < 0 ? T('Hier fällt der Graph, also auch die Tangente \\((m < 0)\\).', 'Here the graph falls, so the tangent falls too \\((m < 0)\\).')
+              : T('Hier ist die Tangente waagerecht \\((m = 0)\\).', 'Here the tangent is horizontal \\((m = 0)\\).'));
+    if (S.edr && art !== 0) t += ' ' + T('Am Steigungsdreieck: eine Einheit nach rechts, dann \\(m\\) Einheiten nach oben (bei negativem \\(m\\) nach unten).',
+                                         'Gradient triangle: one unit to the right, then \\(m\\) units up (down if \\(m\\) is negative).');
+    if (S.enor) t += ' ' + (art !== 0 ? T('Die Normale steht in \\(P\\) senkrecht auf der Tangente, ihre Steigung ist \\(-\\tfrac{1}{m}\\).',
+                                          'The normal is perpendicular to the tangent at \\(P\\); its gradient is \\(-\\tfrac{1}{m}\\).')
+                                      : T('Bei waagerechter Tangente ist die Normale senkrecht, ohne Steigung.', 'With a horizontal tangent the normal is vertical; it has no gradient.'));
+    if (S.eabl) t += ' ' + T('Blau dazu der Graph von \\(' + fn() + "'\\): sein Wert an der Stelle \\(" + x0n + '\\) ist genau die Steigung \\(m\\).',
+                             'In blue the graph of \\(' + fn() + "'\\): its value at \\(" + x0n + '\\) is exactly the gradient \\(m\\).');
+    txt.innerHTML = t;
+    mj(txt);
+  }
+}
+/** Kasten unter der Zeichnung: Berührpunkt, Tangente, Normale, Legende */
+function erkInfo(){
+  const info = $('#erkInhalt .erk-info');
+  if (!info) return;
+  const zeile = (lbl, cls) => '<div class="erk-zeile"><span class="erk-lbl">' + esc(lbl) + '</span><span class="erk-zahlen ' + cls + '"></span></div>';
+  const leg = [T('rot: Tangente t im Punkt P', 'red: tangent t at the point P')];
+  if (S.edr) leg.push(T('blau: Steigungsdreieck', 'blue: gradient triangle'));
+  if (S.enor) leg.push(T('lila, gestrichelt: Normale n', 'purple, dashed: normal n'));
+  if (S.eabl) leg.push(T('blau: Graph der Ableitung', 'blue: graph of the derivative'));
+  info.innerHTML = zeile(T('Berührpunkt', 'Point of contact'), 'erk-p') + zeile(T('Tangente', 'Tangent'), 'erk-t')
+    + (S.enor ? zeile(T('Normale', 'Normal'), 'erk-n') : '')
+    + '<p class="erk-legende">' + esc(leg.join('; ')) + '</p><p class="erk-text"></p>';
+  const box = $('#erkInhalt');
+  if (box) box._textKey = null;
+}
+function erkLaufStop(){
+  if (ERK_LAUF){ clearInterval(ERK_LAUF); ERK_LAUF = null; }
+  erkPlayZeigen($('#erkLauf'), false, xv() + '₀');
+}
+function erkSetzeX(x){
+  const d = ERK_D;
+  if (!d) return;
+  S.ex = erkX(d, x);
+  const sl = $('#erkInhalt .erk-stelle .sl');
+  if (sl){ sl.value = S.ex; erkSlAusrichten(sl); }
+  erkAktualisieren();
+}
+/** Der Schieberegler steht genau unter der x-Achse: der Knopf (18px breit,
+    siehe .erk-xsl in aufgaben.css) senkrecht unter der Stelle. */
+function erkSlAusrichten(sl){
+  const d = ERK_D;
+  if (!sl || !d) return;
+  const v = d.view, lo = parseFloat(sl.min), hi = parseFloat(sl.max);
+  const pz = x => (28 + (x - v[0]) / (v[1] - v[0]) * 424) / 480 * 100;
+  const a = pz(lo), b = pz(hi);
+  sl.style.left = 'calc(' + a.toFixed(4) + '% - 9px)';
+  sl.style.width = 'calc(' + (b - a).toFixed(4) + '% + 18px)';
+  sl.style.setProperty('--p', ((parseFloat(sl.value) - lo) / ((hi - lo) || 1) * 100).toFixed(3) + '%');
+}
+/** Ziehen im Bild verschiebt die Stelle */
+function erkZiehen(host){
+  if (!host || host._ziehen) return;
+  host._ziehen = true;
+  let an = false;
+  const setze = ev => {
+    const svg = host.querySelector('svg'), d = ERK_D;
+    if (!svg || !d) return;
+    const r = svg.getBoundingClientRect();
+    if (!(r.width > 0)) return;
+    const px = (ev.clientX - r.left) / r.width * 480;
+    erkSetzeX(d.view[0] + (px - 28) / (480 - 56) * (d.view[1] - d.view[0]));
+  };
+  host.addEventListener('pointerdown', ev => {
+    if (ev.button != null && ev.button !== 0) return;
+    an = true;
+    erkLaufStop();
+    try { host.setPointerCapture(ev.pointerId); } catch (e) {}
+    setze(ev);
+    ev.preventDefault();
+  });
+  host.addEventListener('pointermove', ev => { if (an) setze(ev); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => host.addEventListener(n, () => { if (an){ an = false; save(); } }));
+  host.style.touchAction = 'pan-y';
+  host.classList.add('erk-ziehflaeche');
+}
+function erkZeigen(){
+  const box = $('#erkInhalt');
+  if (!box) return;
+  erkLaufStop();
+  ERK_D = erkDaten();
+  const d = ERK_D;
+  S.ex = erkX(d, S.ex);
+  box.innerHTML = '';
+  box._textKey = null;
+  box.appendChild(erkBspWahl(ERK_BSP, S.eb, x => {
+    S.eb = x.id; S.ep = ''; S.ex = x.x0;
+    erkZeigen(); save();
+  }, () => {
+    const P = erkZufallPoly();
+    S.eb = 'zufall'; S.ep = P.map(snap).join(',');
+    const v = erkAusschnitt(P, true), g = erkGrenzen(P, v);
+    S.ex = snap(Math.round((g[0] + (g[1] - g[0]) * (0.25 + Math.random() * 0.5)) * 10) / 10);
+    erkZeigen(); save();
+  }, {
+    /* Regler und eigene Funktion beginnen mit der Funktion, die gerade zu sehen ist;
+       bei den Reglern bleibt auch der Ausschnitt stehen */
+    regler: () => { ERK_RVIEW = d.view.slice(); S.eb = 'regler'; S.ep = d.P.map(snap).join(','); erkZeigen(); save(); },
+    eigen: () => { ERK_EIGTXT = null; S.eb = 'eigen'; S.ep = d.P.map(snap).join(','); erkZeigen(); save(); }
+  }));
+  if (S.eb === 'regler'){
+    const kr = erkKoefRegler(d.P, 4, P => {
+      /* fester Ausschnitt; die Stelle bleibt dort, wo P zu sehen ist */
+      S.ep = P.map(snap).join(',');
+      d.P = P; d.A = pAbl(P);
+      const g = erkGrenzen(P, d.view);
+      d.lo = g[0]; d.hi = g[1];
+      const sl = $('#erkInhalt .erk-stelle .sl');
+      if (sl){ sl.min = d.lo; sl.max = d.hi; }
+      S.ex = erkX(d, S.ex);
+      if (sl){ sl.value = S.ex; erkSlAusrichten(sl); }
+      erkAktualisieren();
+    });
+    d.P = kr.P; d.A = pAbl(kr.P);
+    S.ep = kr.P.map(snap).join(',');
+    box.appendChild(kr.el);
+  } else if (S.eb === 'eigen'){
+    const w = el('div', { class: 'erk-eigen' });
+    w.appendChild(el('div', { class: 'mp-hinweis' }, esc(T('Ein Polynom eintippen, z. B. 0,5x^3-2x+1, x⁴-2x² oder (x-1)(x+2)^2. Exponenten mit ^ oder als ², ³, …',
+                                                          'Type a polynomial, e.g. 0.5x^3-2x+1, x⁴-2x² or (x-1)(x+2)^2. Exponents with ^ or as ², ³, …'))));
+    const z = el('div', { class: 'mp-zeile' });
+    const vor = el('span', { class: 'erk-eigen-vor' });
+    z.appendChild(vor);
+    texSofort(vor, fn() + '(' + xv() + ') =');
+    const inp = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: '0,5x^3-2x+1',
+                              'aria-label': T('eigene Funktion', 'your own function') });
+    inp.value = ERK_EIGTXT != null ? ERK_EIGTXT : erkPolyText(d.P);
+    z.appendChild(inp);
+    const ok = el('button', { type: 'button' }, esc(T('übernehmen', 'use it')));
+    z.appendChild(ok);
+    w.appendChild(z);
+    const meld = el('div', { class: 'meld' });
+    w.appendChild(meld);
+    const los = () => {
+      const P = erkPolyLesen(inp.value, xv());
+      if (!P || P.length > 9){
+        meld.className = 'meld err';
+        meld.textContent = P ? T('Bitte höchstens Grad 8.', 'Please at most degree 8.') : T('Das konnte ich nicht lesen. Beispiel: 0,5x^3-2x+1', 'I could not read that. Example: 0.5x^3-2x+1');
+        return;
+      }
+      ERK_EIGTXT = inp.value;
+      S.ep = P.map(snap).join(',');
+      const v = erkAusschnitt(P, true), g = erkGrenzen(P, v);
+      S.ex = snap(Math.round((g[0] + g[1]) / 2 * 10) / 10);
+      erkZeigen(); save();
+    };
+    ok.addEventListener('click', los);
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); los(); } });
+    box.appendChild(w);
+  }
+  /* Oben steht nur der allgemeine Term mit Ableitung (fester Platz, damit
+     beim Schieben nichts springt); Regler und Steigung unter der Zeichnung */
+  const kopf = el('div', { class: 'erk-formel stark' });
+  kopf.innerHTML = '<div class="erk-allg">' + wrapInline('') + '</div>';
+  box.appendChild(kopf);
+  const bild = el('div', { class: 'fn-bild erk-bild' });
+  box.appendChild(bild);
+  erkZiehen(bild);
+  /* Schieberegler genau unter der x-Achse, darunter Start-Knopf und Stelle */
+  const stelle = el('div', { class: 'erk-xregler erk-stelle' });
+  const reihe = el('div', { class: 'erk-xreihe' });
+  const sl = el('input', { type: 'range', min: d.lo, max: d.hi, step: 0.1, class: 'sl erk-xsl', 'aria-label': T('Stelle ', 'Position ') + xv() + '₀' });
+  sl.value = S.ex;
+  reihe.appendChild(sl);
+  stelle.appendChild(reihe);
+  const reg = el('div', { class: 'erk-regler erk-xwert' });
+  const lauf = el('button', { type: 'button', class: 'erk-play', id: 'erkLauf' });
+  erkPlayZeigen(lauf, false, xv() + '₀');
+  reg.appendChild(lauf);
+  reg.appendChild(el('span', { class: 'erk-wert' }));
+  stelle.appendChild(reg);
+  box.appendChild(stelle);
+  erkSlAusrichten(sl);
+  const rechnung = el('div', { class: 'erk-formel stark erk-unten' });
+  rechnung.innerHTML = '<div class="erk-jetzt">' + wrapInline('') + '</div>';
+  box.appendChild(rechnung);
+  sl.addEventListener('input', () => { erkLaufStop(); erkSetzeX(parseFloat(sl.value)); });
+  sl.addEventListener('change', () => save());
+  lauf.addEventListener('click', () => {
+    if (ERK_LAUF){ erkLaufStop(); save(); return; }
+    let richtung = 1;
+    erkPlayZeigen(lauf, true, xv() + '₀');
+    ERK_LAUF = setInterval(() => {
+      if (!S.erk || !document.body.contains(sl)){ erkLaufStop(); return; }
+      let v = S.ex + richtung * 0.1;
+      if (v > d.hi + 1e-9){ richtung = -1; v = d.hi - 0.1; }
+      if (v < d.lo - 1e-9){ richtung = 1; v = d.lo + 0.1; }
+      erkSetzeX(v);
+    }, 90);
+  });
+  /* Schalter */
+  const opts = el('div', { class: 'erk-optionen' });
+  [['edr', T('Steigungsdreieck', 'Gradient triangle')], ['enor', T('Normale', 'Normal')], ['eabl', T('Graph der Ableitung', 'Graph of the derivative')]].forEach(([k, txt]) => {
+    const l = el('label', { class: 'opt' });
+    const i = el('input', { type: 'checkbox' });
+    i.checked = !!S[k];
+    i.addEventListener('change', () => { S[k] = i.checked; erkInfo(); erkAktualisieren(); save(); });
+    l.appendChild(i); l.appendChild(el('span', null, esc(txt)));
+    opts.appendChild(l);
+  });
+  box.appendChild(opts);
+  box.appendChild(el('div', { class: 'erk-info' }));
+  erkInfo();
+  erkAktualisieren();
+}
+/** Erkundung | Training - der Schalter unter den Einstellungen */
+function erkSchalten(an){
+  S.erk = !!an;
+  document.body.classList.toggle('erk-an', S.erk);
+  const eb = $('#erkBox');
+  if (eb) eb.hidden = !S.erk;
+  safe(() => paintSegSwitch($('#segAnsicht'), () => (S.erk ? 'erk' : 'train')));
+  if (S.erk) erkZeigen();
+  else { erkLaufStop(); $$('.seg-switch').forEach(h => safe(() => moveGlider(h))); }
+  safe(save);
+}
+function erkVerdrahten(){
+  const host = $('#segAnsicht');
+  if (!host) return;
+  buildSegSwitch(host, 'ansicht', ANSICHTEN, () => (S.erk ? 'erk' : 'train'), v => erkSchalten(v === 'erk'));
+  /* „Standard wiederherstellen" setzt auch die Erkundung zurück */
+  const r = $('#btnReset');
+  if (r) r.addEventListener('click', () => setTimeout(() => erkSchalten(S.erk), 0));
+  if (S.erk) erkSchalten(true);
+}
+/* nach einem Sprachwechsel: die Erkundung neu beschriften */
+function seiteNeuBeschriften(){ if (S.erk) erkZeigen(); }
+
+
+boot(function(){ resetControls(); typAlleVerdrahten(); typKopfMalen(); erkVerdrahten(); });
 
 
 /* Das Teilen-Zeichen oben im Summary drueckt den Knopf unten im Bereich -
@@ -6601,7 +7480,11 @@ boot(function(){ resetControls(); typAlleVerdrahten(); typKopfMalen(); });
         var ziel = document.getElementById('btnShare')
           || document.querySelector('.einst .share-line .share-btn');
         if (!ziel) return;
-        ziel.click();
+        /* Der Knopf liegt meist im zugeklappten Bereich - darum meldet unten
+           ein Toast (theme-language.js), ob das Kopieren geklappt hat. */
+        if (window.tlLinkKopiert)
+          window.tlLinkKopiert(function(){ ziel.click(); }, ['✓ Link mit diesen Einstellungen kopiert', '✓ Link with these settings copied']);
+        else ziel.click();
         k.classList.add('copied');
         setTimeout(function(){ k.classList.remove('copied'); }, 1400);
       });

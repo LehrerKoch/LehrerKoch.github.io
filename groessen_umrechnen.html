@@ -285,11 +285,8 @@
     }
     .act-btn:active { transform: scale(.96); }
     .act-btn:disabled { opacity: .45; cursor: default; }
-    /* Hilfestellungen sind überall gelb. */
-    .act-btn.hint {
-      border: none; border-radius: 22px; padding: 9px 18px; font-size: 1em;
-      background: var(--ab-ge-knopf, #E0A800); color: var(--ab-ge-schrift, #3a2c00); font-weight: bold;
-    }
+    /* Der Hinweis-Knopf ist derselbe wie auf den anderen Seiten (.act-btn.hint
+       aus aufgaben.css: gelb, mit dunklem Rand) - keine eigene Pillenform. */
 
     /* ── Hinweis-Karten ── */
     #hintArea { margin: 6px auto 0; max-width: min(480px, 94vw); display: flex; flex-direction: column; gap: 9px; width: 100%; }
@@ -431,8 +428,6 @@
     html.dark #answerInput:disabled { background:#232a32; color:#8b959e; }
     html.dark #answerHint { background:#3b1f22; border-color:#a04a52; color:#f3b5ba; }
     html.dark .act-btn { background:#242b31; color:#dfe4e8; border-color:#4a545e; }
-    /* Der Hinweisknopf bleibt auch im Dunkelmodus gelb mit dunkler Schrift. */
-    html.dark .act-btn.hint { background:var(--ab-ge-knopf, #E0A800); color:var(--ab-ge-schrift, #3a2c00); border:none; }
 
     html.dark .hint-card { background:#221d12; border-color:#4a3f22; }
     html.dark .hint-card.collapsed { background:#1e1a11; }
@@ -474,7 +469,7 @@
   <div id="app">
 
   <details class="einst" id="settingsBox">
-    <summary data-de="Einstellungen" data-en="Settings">Einstellungen</summary>
+    <summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
     <form id="settingsForm" class="settings-grid">
 
       <div class="form-block">
@@ -1634,9 +1629,12 @@ function setMode(mode) {
   const LADDER = 3;
   const DIMS = {
     1: { step: 1, shape: 'line',   units: { '-3': 'mm', '-2': 'cm', '-1': 'dm', '0': 'm', '1': 'dam', '2': 'hm', '3': 'km' }, rare: new Set([1, 2]) },
-    2: { step: 2, shape: 'square', units: { '-6': 'mm²', '-4': 'cm²', '-2': 'dm²', '0': 'm²', '2': 'dam²', '4': 'hm²', '6': 'km²' }, rare: new Set() },
+    2: { step: 2, shape: 'square', units: { '-6': 'mm²', '-4': 'cm²', '-2': 'dm²', '0': 'm²', '2': 'a', '4': 'ha', '6': 'km²' }, rare: new Set() },
     3: { step: 3, shape: 'cube',   units: { '-9': 'mm³', '-6': 'cm³', '-3': 'dm³', '0': 'm³', '3': 'dam³', '6': 'hm³', '9': 'km³' }, rare: new Set() }
   };
+  /* Ar und Hektar heißen in der Fläche wie gewohnt a und ha - ihre Quadrate
+     haben aber 1 dam bzw. 1 hm Seitenlänge. */
+  const KANTE_AR = { '2': 'dam', '4': 'hm' };
   let DIM = 1;
   const cur = () => DIMS[DIM];
   const baseU = () => parseInt(el('ex-baseunit').value, 10) || 0;
@@ -1849,11 +1847,12 @@ function setMode(mode) {
     stopCube(); host.innerHTML = '';
     const per = Math.pow(10, u), u0 = baseU(), curPow = u0 - (strip.k - strip.k0);
     const largerPow = Math.max(u0, curPow), smallerPow = Math.min(u0, curPow);
-    const edge = s => s.replace(/[²³]/g, '');
+    /* An den Kanten stehen Längen: bei a und ha also dam und hm. */
+    const edge = pw => (DIM === 2 && KANTE_AR[String(pw)]) || unitLbl(pw).replace(/[²³]/g, '');
     const whole = unitLbl(largerPow), piece = unitLbl(smallerPow);
     if (DIM === 1) drawLine(host, per, whole, piece);
-    else if (DIM === 2) drawSquare(host, per, edge(whole), edge(piece));
-    else drawCube(host, per, edge(whole), edge(piece));
+    else if (DIM === 2) drawSquare(host, per, edge(largerPow), edge(smallerPow));
+    else drawCube(host, per, edge(largerPow), edge(smallerPow));
   }
   window.exploreShape = { render: renderShape, stop: stopCube };
 
@@ -2063,6 +2062,9 @@ function urlSchreiben(){
   Object.keys(e).forEach(k => p.set(k, typeof e[k] === 'boolean' ? (e[k] ? '1' : '0') : String(e[k])));
   history.replaceState(null, '', location.pathname + '?' + p.toString());
 }
+/* Für das Teilen-Zeichen im Summary der Einstellungen (aufgaben.js):
+   die Adresszeile mit genau diesen Einstellungen. */
+window.einstellungsLink = function(){ urlSchreiben(); return location.href; };
 function urlLesen(){
   const p = new URLSearchParams(location.search);
   if (![...p.keys()].length) return;
