@@ -707,3 +707,52 @@
   window.tlToast = toast;
   window.tlLinkKopiert = linkKopiert;
 })();
+
+/* ═══ Formel und folgendes Satzzeichen bleiben zusammen ═══════════════════
+   „… ist \(x^{0}\), sie zählt …": Nach einer Formel darf der Browser die
+   Zeile umbrechen - dann stünde das Komma allein vorn in der nächsten Zeile
+   (ein Wortverbinder hilft dabei nicht). Darum kommen eine Formel im Text
+   und das Satzzeichen direkt dahinter in ein Stück, das nicht umbricht.
+   Gilt für alle Seiten, auch für später gesetzte Formeln.                  */
+(function () {
+  if (typeof MutationObserver !== 'function') return;
+  var ZEICHEN = /^[,.;:!?)\]…]+/;
+  function binden(c) {
+    if (!c || c.getAttribute('display') === 'true') return;
+    var p = c.parentNode;
+    if (!p || (p.classList && p.classList.contains('mj-satz'))) return;
+    var n = c.nextSibling;
+    if (!n || n.nodeType !== 3) return;
+    var m = ZEICHEN.exec(n.nodeValue);
+    if (!m) return;
+    var s = document.createElement('span');
+    s.className = 'mj-satz';
+    s.style.whiteSpace = 'nowrap';
+    p.insertBefore(s, c);
+    s.appendChild(c);
+    s.appendChild(document.createTextNode(m[0]));
+    var rest = n.nodeValue.slice(m[0].length);
+    if (rest) n.nodeValue = rest; else p.removeChild(n);
+  }
+  function durchsuchen(knoten) {
+    if (!knoten || knoten.nodeType !== 1) return;
+    if (knoten.nodeName === 'MJX-CONTAINER') { binden(knoten); return; }
+    if (knoten.querySelector && knoten.querySelector('mjx-container')) {
+      var liste = knoten.querySelectorAll('mjx-container');
+      for (var i = 0; i < liste.length; i++) binden(liste[i]);
+    }
+  }
+  function start() {
+    durchsuchen(document.body);
+    try {
+      new MutationObserver(function (eintraege) {
+        for (var i = 0; i < eintraege.length; i++) {
+          var neu = eintraege[i].addedNodes;
+          for (var j = 0; j < neu.length; j++) durchsuchen(neu[j]);
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

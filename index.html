@@ -666,6 +666,11 @@
             color: var(--text);
             position: relative;
         }
+        /* Das ∀ hat die Titelschrift nicht - die Ersatzschrift zeichnet es je nach
+           Gerät kleiner (am Rechner) oder größer. Ein kleines Skript unten misst
+           beide Zeichen und setzt --alle-groesse so, dass das ∀ genau so hoch ist
+           wie ein Großbuchstabe der Titelschrift. Ohne Skript: normale Größe. */
+        header h1 .alle-a { font-size: calc(var(--alle-groesse, 1) * 100%); }
         header p {
             color: var(--muted);
             margin-top: 0.3rem;
@@ -1634,7 +1639,7 @@
 </div>
 
 <header>
-    <h1 data-de="Mathe-Tools für ∀lle" data-en="Math-Tools for ∀ll">Mathe-Tools für ∀lle</h1>
+    <h1 data-de='Mathe-Tools für <span class="alle-a">∀</span>lle' data-en='Math-Tools for <span class="alle-a">∀</span>ll'>Mathe-Tools für <span class="alle-a">∀</span>lle</h1>
     <p data-de="Übungen, Applets &amp; Spiele für den Mathematikunterricht" data-en="Exercises, applets &amp; games for maths lessons">Übungen, Applets &amp; Spiele für den Mathematikunterricht</p>
 </header>
 
@@ -2173,6 +2178,33 @@ function init() {
 // SPRACHUMSCHALTUNG: dynamisch gebaute Bereiche neu aufbauen
 // (statische Texte übersetzt theme-language.js über data-de/-en)
 // ══════════════════════════════════════════════════════════════
+/* ∀ im Titel so hoch wie ein Großbuchstabe der Titelschrift (siehe CSS
+   .alle-a): gemessen wird mit derselben Schrift, in der die Seite das Zeichen
+   zeichnet - je Gerät verschieden. Die Größe steht am h1, so überlebt sie
+   den Sprachwechsel, der den Titel neu schreibt. */
+(function () {
+  function anpassen() {
+    try {
+      var a = document.querySelector('header h1 .alle-a');
+      if (!a) return;
+      var h1 = a.closest('h1'), c = document.createElement('canvas').getContext('2d');
+      if (!h1 || !c || !c.measureText) return;
+      var cs = getComputedStyle(h1);
+      c.font = cs.fontStyle + ' ' + cs.fontWeight + ' 100px ' + cs.fontFamily;
+      var mA = c.measureText('A'), mF = c.measureText('\u2200');
+      if (!('actualBoundingBoxAscent' in mA)) return;
+      var hA = mA.actualBoundingBoxAscent + mA.actualBoundingBoxDescent;
+      var hF = mF.actualBoundingBoxAscent + mF.actualBoundingBoxDescent;
+      if (!(hA > 0 && hF > 0)) return;
+      var f = hA / hF;
+      if (f < 0.6 || f > 1.8) return;            /* offensichtlich falsch gemessen: lassen */
+      h1.style.setProperty('--alle-groesse', f.toFixed(3));
+    } catch (e) {}
+  }
+  anpassen();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(anpassen).catch(function () {});
+  window.addEventListener('load', anpassen);
+})();
 window.addEventListener('tl-sprache', function () {
     if (!window.__initDone) return;      // init() baut ohnehin in aktueller Sprache
 

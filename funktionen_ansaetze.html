@@ -48,9 +48,8 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
   .ft-zeichen { margin: 6px 0 0; }
   .ft-knoepfe { margin-top: 7px; }
   .ka-karte { padding: 12px 11px; min-height: 70px; gap: 7px; }
-  .spick { margin-top: 7px; }
   .modus-zeile { margin: 8px 0 0; }
-  .hilfe-zeile { margin: 8px 0 0; }
+  .hilfe-zeile, #hilfeZeile { margin: 8px 0 0; }
   #genRow { margin-bottom: 6px; }
   #antwortBereich.pg-antwort { margin-top: 6px; }
   .pg-frage { margin-bottom: 5px; }
@@ -144,8 +143,10 @@ details.spick:not([open]) > summary .linie:first-child { display: block; flex: 0
 }
 html.dark #hilfeText { color: #b7c3cb; border-left-color: #7cc47f; }
 
-/* ── Der Hilfe-Knopf unter dem Antwortteil ──────────────────────────── */
+/* ── Spickzettel links, Hilfe-Knopf mittig in derselben Zeile ──────────
+   (Raster aus aufgaben.css: .hilfe-zeile.mit-spick) */
 .hilfe-zeile { display: flex; justify-content: center; margin: 12px 0 0; }
+#hilfeZeile { margin: 12px 0 0; }
 .hilfe-knopf:disabled { opacity: .5; }
 
 /* ── Der unscheinbare Block ganz unten in den Einstellungen ──────────── */
@@ -317,10 +318,15 @@ html.kein-has #segStufen > .tile.mit-arr { padding-right: 8px; }
   <div id="hilfeText"></div>
   </div>
 
-<details class="spick quizklapp" id="dSpick">
-  <summary><span class="linie" aria-hidden="true"></span><span class="reiter" data-de="Spickzettel" data-en="Cheat sheet">Spickzettel</span><span class="linie" aria-hidden="true"></span></summary>
-  <div id="spickListe"></div>
-</details>
+<!-- Der Spickzettel steht links, der Hilfe-Knopf in der Mitte derselben
+     Zeile (wie auf „Graph erkennen“); aufgeklappt steht der Zettel darunter. -->
+<div class="hilfe-zeile mit-spick" id="hilfeZeile">
+  <details class="spick quizklapp" id="dSpick">
+    <summary><span class="linie" aria-hidden="true"></span><span class="reiter" data-de="Spickzettel" data-en="Cheat sheet">Spickzettel</span><span class="linie" aria-hidden="true"></span></summary>
+    <div id="spickListe"></div>
+  </details>
+  <button type="button" class="btn-secondary hilfe-knopf" id="hilfeBtn" hidden></button>
+</div>
 
 <div id="antwortBereich"></div>
 
@@ -699,7 +705,7 @@ function untersuche(de, en){
 /** Auch die Hinweise und Knopftexte folgen der Anrede. */
 function anr(duDe, sieDe, en){ return T(anredeDu() ? duDe : sieDe, en); }
 function punktT(nameTex, a, b){
-  return '\\(' + nameTex + '(' + a.tex + '\\,|\\,' + b.tex + ')\\)';
+  return '\\(' + nameTex + '(' + a.tex + '\\,\\mathpunct{|}' + b.tex + ')\\)';
 }
 
 /* Zwei Bausteine, die mehrfach gebraucht werden. */
@@ -946,8 +952,8 @@ var ANSAETZE = [
         anr('Punkt-Steigungs-Form; \\(\\cdot\\) darfst du weglassen.',
             'Punkt-Steigungs-Form; \\(\\cdot\\) dürfen Sie weglassen.',
             'Point-slope form; you may leave out the \\(\\cdot\\).')) ]; },
-  warum: function(v){ return T('Die Tangente geht durch den Punkt \\((' + v.x.tex + '\\,|\\,f(' + v.x.tex + '))\\) und hat dort die Steigung \\(f\'(' + v.x.tex + ')\\), das ist genau die Punkt-Steigungs-Form.',
-                               'The tangent passes through \\((' + v.x.tex + '\\,|\\,f(' + v.x.tex + '))\\) and has slope \\(f\'(' + v.x.tex + ')\\) there, exactly the point-slope form.'); },
+  warum: function(v){ return T('Die Tangente geht durch den Punkt \\((' + v.x.tex + '\\,\\mathpunct{|}f(' + v.x.tex + '))\\) und hat dort die Steigung \\(f\'(' + v.x.tex + ')\\), das ist genau die Punkt-Steigungs-Form.',
+                               'The tangent passes through \\((' + v.x.tex + '\\,\\mathpunct{|}f(' + v.x.tex + '))\\) and has slope \\(f\'(' + v.x.tex + ')\\) there, exactly the point-slope form.'); },
   /* Alle Irrwege sind genauso lang wie die richtige Antwort - sonst wäre
      sie schon daran zu erkennen, dass nur eine Zeile lang ist. */
   falsch: function(v){ var x = v.x.tex; return [
@@ -1230,7 +1236,7 @@ function spickEintraege(){
     [T('Stelle', 'point'),            T('ein \\(x\\)-Wert', 'an \\(x\\)-value')],
     [T('Funktionswert', 'value'),     T('der \\(y\\)-Wert, also \\(f(x)\\)', 'the \\(y\\)-value, i.e. \\(f(x)\\)')],
     [T('Höhe', 'height'),             T('dasselbe wie der Funktionswert', 'the same as the value')],
-    [T('Punkt', 'point'),             T('beides: \\((x\\,|\\,y)\\)', 'both: \\((x\\,|\\,y)\\)')],
+    [T('Punkt', 'point'),             T('beides: \\((x\\,\\mathpunct{|}y)\\)', 'both: \\((x\\,\\mathpunct{|}y)\\)')],
     [T('Nullstelle', 'zero'),         T('Stelle mit \\(f(x) = 0\\)', 'where \\(f(x) = 0\\)')]
   ];
   if (mitF1) e = e.concat([
@@ -1493,6 +1499,14 @@ function irrwegZu(eingabe){
   return treffer;
 }
 
+/* Was schon geantwortet wurde, hängt an der Aufgabe (A.zustand): Die Hilfe
+   baut den Antwortteil neu (die Formeln bekommen die Tätigkeit dazu) - die
+   angeklickten Antworten, die umgedrehte Karte und das Eingetippte bleiben
+   dabei stehen und werden nicht noch einmal gezählt. */
+function zustand(art){
+  if (!A.zustand) A.zustand = {};
+  return A.zustand[art] || (A.zustand[art] = {});
+}
 function antwortZeichnen(){
   var host = document.getElementById('antwortBereich');
   host.innerHTML = ''; host.className = '';
@@ -1501,31 +1515,33 @@ function antwortZeichnen(){
   if (m === 'karte') karteBauen(host);
   else if (m === 'frei') freitextBauen(host);
   else wahlBauen(host);
-  hilfeKnopfBauen(host);
+  hilfeKnopfBauen();
   mj(host);
 }
 /* ── Hilfe in zwei Stufen ─────────────────────────────────────────────
    1. Zur Formel kommt die Tätigkeit, und die Aufgabe wird ausführlich
       formuliert ("an der Stelle x = 3" statt "an der Stelle 3").
    2. Zusätzlich steht unter der Aufgabe in Worten, was zu tun ist.   */
-function hilfeKnopfBauen(host){
+/* Der Knopf steht fest in der Zeile des Spickzettels (#hilfeBtn) - hier
+   bekommt er nur Beschriftung und Zustand. */
+function hilfeKnopfBauen(){
+  var b = document.getElementById('hilfeBtn');
+  if (!b) return;
+  b.hidden = !A;
   if (!A) return;
-  var zeile = document.createElement('div');
-  zeile.className = 'hilfe-zeile';
-  var b = document.createElement('button');
-  b.type = 'button'; b.className = 'btn-secondary hilfe-knopf';
   b.innerHTML = (HILFE === 0) ? T('Hilfe', 'Help')
               : (HILFE === 1) ? T('Mehr Hilfe', 'More help')
                               : T('Mehr geht nicht', 'That is all the help there is');
   b.disabled = (HILFE >= 2) || !SAETZE[A.art.id];
   if (HILFE >= 1 && !SAETZE[A.art.id]) b.innerHTML = T('Mehr geht nicht', 'That is all the help there is');
-  b.addEventListener('click', function(){
-    if (HILFE >= 2) return;
-    HILFE++;
-    zeichne();
-  });
-  zeile.appendChild(b);
-  host.appendChild(zeile);
+  if (!b._verdrahtet){
+    b._verdrahtet = true;
+    b.addEventListener('click', function(){
+      if (!A || HILFE >= 2) return;
+      HILFE++;
+      zeichne();
+    });
+  }
 }
 
 /* ── Karteikarten ─────────────────────────────────────────────────────── */
@@ -1545,7 +1561,9 @@ function karteBauen(host){
   karte.appendChild(knopf);
   host.appendChild(karte);
 
-  knopf.addEventListener('click', function(){
+  var zk = zustand('karte');
+  var umdrehen = function(){
+    zk.umgedreht = true;
     karte.innerHTML = '';
     var rueck = document.createElement('div');
     rueck.className = 'ka-rueck';
@@ -1564,13 +1582,18 @@ function karteBauen(host){
       b.addEventListener('click', function(){
         [].forEach.call(jn.children, function(x){ x.disabled = true; });
         b.classList.add(p[1] ? 'ok' : 'err');
+        zk.jn = p[1] ? 'ja' : 'nein';
         zaehle(p[1]);
       });
+      /* schon beantwortet (vor der Hilfe): wieder so zeigen */
+      if (zk.jn){ b.disabled = true; if ((zk.jn === 'ja') === p[1]) b.classList.add(p[1] ? 'ok' : 'err'); }
       jn.appendChild(b);
     });
     karte.appendChild(jn);
     mj(karte);
-  });
+  };
+  knopf.addEventListener('click', umdrehen);
+  if (zk.umgedreht) umdrehen();
 }
 
 /* ── Freitext ─────────────────────────────────────────────────────────── */
@@ -1651,9 +1674,12 @@ function freitextBauen(host){
   host.appendChild(knoepfe);
   host.appendChild(fb);
 
+  var zf = zustand('frei');
   var erledigt = false;
-  function pruefeAlles(){
+  /* still: nur zeigen (nach der Hilfe), nicht zählen */
+  function pruefeAlles(still){
     if (erledigt) return;
+    zf.geprueft = true;
     /* Alle Eingaben einsammeln - auch mehrere in einem Feld. */
     var eingaben = [];
     felder.forEach(function(f){ teileEingabe(f.inp.value).forEach(function(s){ eingaben.push(s); }); });
@@ -1681,7 +1707,8 @@ function freitextBauen(host){
       fb.innerHTML = T('✓ Richtig!', '✓ Correct!');
       felder.forEach(function(f){ f.inp.disabled = true; });
       pruefen.disabled = true;
-      zaehle(true);
+      zf.erledigt = true;
+      if (still !== true) zaehle(true);
     } else {
       fb.className = 'pg-fb err';
       var fehlen = A.bed.length - getroffen.filter(Boolean).length;
@@ -1707,16 +1734,21 @@ function freitextBauen(host){
       mj(fb);
     }
   }
-  pruefen.addEventListener('click', pruefeAlles);
-  felder.forEach(function(f){
+  pruefen.addEventListener('click', function(){ pruefeAlles(); });
+  felder.forEach(function(f, i){
     f.inp.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') pruefeAlles(); });
+    f.inp.addEventListener('input', function(){ (zf.werte = zf.werte || [])[i] = f.inp.value; });
   });
   zeigen.addEventListener('click', function(){
-    if (!erledigt){ erledigt = true; zaehle(false); }
+    if (!erledigt){ erledigt = true; zf.aufgegeben = true; zaehle(false); }
     var d = document.getElementById('dLoesung');
     if (d){ d.open = true; mj(d); }
   });
-  setTimeout(function(){ try { felder[0].inp.focus(); } catch (e) {} }, 0);
+  /* nach der Hilfe: das Eingetippte und die Prüfung wieder herstellen */
+  if (zf.werte) felder.forEach(function(f, i){ if (zf.werte[i] != null) f.inp.value = zf.werte[i]; });
+  if (zf.geprueft) pruefeAlles(true);
+  if (zf.aufgegeben) erledigt = true;
+  if (!zf.geprueft && !zf.werte) setTimeout(function(){ try { felder[0].inp.focus(); } catch (e) {} }, 0);
 }
 
 /* ── Antwortmöglichkeiten ─────────────────────────────────────────────── */
@@ -1793,8 +1825,27 @@ function wahlBauen(host){
   liste.className = 'mc-liste';
   var fb = document.createElement('div');
   fb.className = 'pg-fb';
+  var zm = zustand('mc');
+  if (!zm.geklickt) zm.geklickt = {};
   var fertig = false;
-  optionen.forEach(function(o){
+  var grundZeigen = function(b, o){
+    if (!o.grund) return;
+    var g = document.createElement('span');
+    g.className = 'mc-grund';
+    g.innerHTML = o.grund;
+    b.appendChild(g);
+  };
+  var meldungOk = function(){
+    fb.className = 'pg-fb ok';
+    fb.innerHTML = T('✓ Richtig! ', '✓ Correct! ') + A.art.warum(A.v);
+  };
+  var meldungFalsch = function(){
+    fb.className = 'pg-fb err';
+    fb.innerHTML = anr('Das ist ein typischer Irrweg, probier es noch einmal.',
+                       'Das ist ein typischer Irrweg, versuchen Sie es noch einmal.',
+                       'That is a common wrong turn, have another go.');
+  };
+  optionen.forEach(function(o, nr){
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'mc-knopf';
     b.innerHTML = formelText(o.tex);
@@ -1802,30 +1853,35 @@ function wahlBauen(host){
       if (b.disabled || fertig) return;
       if (o.gut){
         fertig = true;
+        zm.geklickt[nr] = 'ok'; zm.fertig = true;
         b.classList.add('ok');
-        fb.className = 'pg-fb ok';
-        fb.innerHTML = T('✓ Richtig! ', '✓ Correct! ') + A.art.warum(A.v);
+        meldungOk();
         [].forEach.call(liste.children, function(x){ x.disabled = true; });
         zaehle(true);
       } else {
+        zm.geklickt[nr] = 'err'; zm.zuletzt = 'err';
         b.classList.add('err');
         b.disabled = true;
-        if (o.grund){
-          var g = document.createElement('span');
-          g.className = 'mc-grund';
-          g.innerHTML = o.grund;
-          b.appendChild(g);
-        }
-        fb.className = 'pg-fb err';
-        fb.innerHTML = anr('Das ist ein typischer Irrweg, probier es noch einmal.',
-                           'Das ist ein typischer Irrweg, versuchen Sie es noch einmal.',
-                           'That is a common wrong turn, have another go.');
+        grundZeigen(b, o);
+        meldungFalsch();
         zaehle(false);
       }
       mj(fb); mj(b);
     });
     liste.appendChild(b);
   });
+  /* schon Angeklicktes (vor der Hilfe) wieder so zeigen - ohne neu zu zählen */
+  Object.keys(zm.geklickt).forEach(function(k){
+    var b = liste.children[k], o = optionen[k];
+    if (!b || !o) return;
+    if (zm.geklickt[k] === 'ok') b.classList.add('ok');
+    else { b.classList.add('err'); b.disabled = true; grundZeigen(b, o); }
+  });
+  if (zm.fertig){
+    fertig = true;
+    [].forEach.call(liste.children, function(x){ x.disabled = true; });
+    meldungOk();
+  } else if (zm.zuletzt === 'err') meldungFalsch();
   host.appendChild(liste);
   host.appendChild(fb);
 }

@@ -607,7 +607,7 @@ html.dark .lst-keine.on{ background:#4a9a4a; border-color:#4a9a4a; color:#fff; }
 
 <div id="ansichtRow"><div class="seg-switch" id="segAnsicht"></div></div>
 <div id="erkBox" hidden>
-  <p class="erk-einleitung" data-de="Wähle ein Beispiel und verschiebe die Ecke P mit dem Schieberegler für u, durch Ziehen in einer der beiden Zeichnungen oder lass sie mit ▶ laufen. Rechts siehst du, wie sich Flächeninhalt oder Umfang dabei ändern - die Zielfunktion." data-en="Choose an example and move the corner P with the slider for u, by dragging in either drawing, or let it run with ▶. On the right you can see how the area or the perimeter changes - the objective function.">Wähle ein Beispiel und verschiebe die Ecke P mit dem Schieberegler für u, durch Ziehen in einer der beiden Zeichnungen oder lass sie mit ▶ laufen. Rechts siehst du, wie sich Flächeninhalt oder Umfang dabei ändern - die Zielfunktion.</p>
+  <p class="erk-einleitung" data-de="Wähle ein Beispiel und verschiebe den Punkt P mit dem Schieberegler zwischen den Zeichnungen, durch Ziehen in einer der beiden Zeichnungen oder lass ihn mit ▶ laufen. Unten siehst du, wie sich die Zielgröße dabei ändert - die Zielfunktion." data-en="Choose an example and move the point P with the slider between the drawings, by dragging in either drawing, or let it run with ▶. Below you can see how the quantity changes - the objective function.">Wähle ein Beispiel und verschiebe den Punkt P mit dem Schieberegler zwischen den Zeichnungen, durch Ziehen in einer der beiden Zeichnungen oder lass ihn mit ▶ laufen. Unten siehst du, wie sich die Zielgröße dabei ändert - die Zielfunktion.</p>
   <div id="erkInhalt"></div>
 </div>
 <!-- eigene Aufgaben gibt es hier (noch) nicht -->
@@ -1136,7 +1136,7 @@ const TX = {
 function ptTeX(name, p){
   /* Zeichenketten (z. B. Platzhalter wie x oder a) werden unverändert übernommen */
   const teil = p.map(x => (typeof x === 'string') ? x : numTeX(x));
-  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,|\\,') + ')';
+  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,\\mathpunct{|}') + ')';
 }
 function lineTeX(name, p, u, ps){
   return (name ? name + ':\\;' : '') + xsym() + ' = ' + TX.vec(p) + ' + ' + (ps || par()) + '\\cdot ' + TX.vec(u);
@@ -1430,6 +1430,10 @@ function fitScale(el){
   const inner = el.querySelectorAll('mjx-container, .MathJax, math, table');
   for (let i = 0; i < inner.length; i++){
     const n = inner[i];
+    /* Die unsichtbare Fassung für Vorlesehilfen (MathML) nicht mitmessen - der
+       Browser setzt sie oft breiter, bei ausgerichteten Formeln (aligned) um
+       ein Viertel. Sonst würden passende Formeln grundlos verkleinert. */
+    if (n.closest('mjx-assistive-mml')) continue;
     natural = Math.max(natural, n.getBoundingClientRect().width || 0, n.scrollWidth || 0, n.offsetWidth || 0);
   }
   if (!(natural > avail + 0.5)) return;
@@ -2038,7 +2042,7 @@ function paintTiles(host, defs, state){
     /* In der Kachel stehen die Kurzfassungen der eingeschalteten Unterarten -
        ohne Unterpunkte die Kurzbeschreibung der Kachel; auf schmalen
        Schirmen kürzt das CSS die Zeile. */
-    $('.tsub', b).textContent = ohne ? W(def.hint || '')
+    $('.tsub', b).textContent = ohne ? vU(W(def.hint || ''))
       : act.length === 0 ? T('keine Art gewählt', 'no type selected')
       : act.map(s => W(s.label)).join(' · ');
     /* In der Klammer hinter dem Namen: wie viele Unterarten sind an? */
@@ -2416,7 +2420,7 @@ function quizRender(host){
 function tippFuer(){
   if (!TASK) return '';
   if (TASK.tipp) return TASK.tipp;
-  if (typeof TIPPS !== 'undefined' && TIPPS[TASK.id]) return W(TIPPS[TASK.id]);
+  if (typeof TIPPS !== 'undefined' && TIPPS[TASK.id]) return vU(W(TIPPS[TASK.id]));
   return '';
 }
 function quizStageBox(st, i, host){
@@ -3887,6 +3891,13 @@ function pHorner(P, r){
 /* ---------- Schreibweise ---------- */
 /** "x" bzw. der eingestellte Variablenname */
 function xv(){ return (typeof S !== 'undefined' && S.varName) ? S.varName : 'x'; }
+/** Feste Texte, in denen die Variable als „u“ steht (Kachelhinweise, Tipps,
+    Erkundung): beim Anzeigen gilt die eingestellte Variable (Standard x).
+    Ersetzt wird nur ein einzelnes u, nicht das u in Wörtern oder Befehlen. */
+function vU(s){
+  if (typeof s !== 'string' || xv() === 'u') return s;
+  return s.replace(/(^|[^\\A-Za-zÄÖÜäöüß])u(?![A-Za-zÄÖÜäöüß])/g, (m, vor) => vor + xv());
+}
 /** Potenz als TeX: x, x^2, x^{10} */
 function potTeX(n, sym){
   sym = sym || xv();
@@ -3938,7 +3949,7 @@ function dName(name, n, sym){
 function dAn(name, n, x){ return (n ? strichName(name, n) : name) + '\\left(' + numTeX(x) + '\\right)'; }
 /** Punkt "P(2|-3)" */
 function pktTeX(name, x, y){
-  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,|\\,';
+  const tr = (typeof S !== 'undefined' && S.sep === ';') ? ';' : '\\,\\mathpunct{|}';
   return (name ? name : '') + '\\left(' + numTeX(x) + tr + numTeX(y) + '\\right)';
 }
 /** Geradengleichung "y = 2x - 1" bzw. mit Namen "t(x) = 2x - 1" */
@@ -4969,7 +4980,7 @@ function stagePunkte(title, punkte, opt){
       const sort = g.werte.slice().sort((a, b) => a.x - b.x);
       if (sort.length === soll.length && sort.every((p, i) => passt(p.x, soll[i].x) && passt(p.y, soll[i].y)))
         return { ok: true, answer: '\\(' + soll.map(p => '\\left(' + numTeX(p.x)
-          + (tr() === ';' ? ';' : '\\,|\\,') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
+          + (tr() === ';' ? ';' : '\\,\\mathpunct{|}') + numTeX(p.y) + '\\right)').join(',\\;') + '\\)' };
       /* erst die Stellen, dann die Werte prüfen - das gibt die bessere Rückmeldung */
       const xs = sort.map(p => p.x), sollX = soll.map(p => p.x);
       if (xs.length !== sollX.length || !xs.every((x, i) => passt(x, sollX[i])))
@@ -5070,10 +5081,12 @@ function stageMonotonie(title, intervalle, opt){
    sind „Arten" mit eigenem Bereich (ARTEN) und Häufigkeitsreglern. Die
    Sterne sagen, ab welcher Stufe ein Typ an ist. */
 const TYPES = [
-  { id: 'ziel', name: 'Zielfunktion aufstellen', hint: 'Flächeninhalt oder Umfang in Abhängigkeit von u', stufe: 1, subs: [] },
-  { id: 'def', name: 'Definitionsbereich', hint: 'für welche u gibt es das Rechteck?', stufe: 2, subs: [] },
+  { id: 'def', name: 'Definitionsbereich', hint: 'für welche u gibt es das Rechteck?', stufe: 1, subs: [] },
+  { id: 'ziel', name: 'Zielfunktion aufstellen', hint: 'Flächeninhalt oder Umfang in Abhängigkeit von u', stufe: 2, subs: [] },
   { id: 'opt', name: 'Optimum bestimmen', hint: 'u und der größte Wert', stufe: 3, subs: [] }
 ];
+/* Häufigkeit der Aufgabentypen (Regler in den Einstellungen) */
+const TYPWKEY = { def: 'wTdef', ziel: 'wTziel', opt: 'wTopt' };
 /** Arten der Extremalprobleme - gelten für „Zielfunktion" und „Optimum" */
 const ARTEN = [
   { v: 'flaeche', t: 'Flächeninhalt', w: 'wFl' },
@@ -5082,18 +5095,19 @@ const ARTEN = [
 
 /* ---------- Zustand ---------- */
 /* Die Erkundung steht mit im Zustand - so ist auch sie im Link. */
-const ERKDEF = { erk: false, eb: 'q1', eu: 1, ez: 'A', eopt: false };
+const ERKDEF = { erk: false, eb: 'q1', eu: 1, ez: 'A', ezf: true };
 const ERKMAP = { erk: { q: 'em', t: 'b' }, eb: { q: 'eb', t: 's' }, eu: { q: 'eu', t: 'n' },
-                 ez: { q: 'ez', t: 's' }, eopt: { q: 'eo', t: 'b' } };
+                 ez: { q: 'ez', t: 's' }, ezf: { q: 'ef', t: 'b' } };
 const DEF = Object.assign({}, NUMDEF, ANADEF, ERKDEF, {
   /* Grundwerte = Stufe „Normal": alle drei Typen */
   on:  { ziel: true, def: true, opt: true },
   sub: { ziel: {}, def: {}, opt: {} },
   arten: { flaeche: true, umfang: true },
-  wFl: 3, wUm: 3
+  wFl: 3, wUm: 3, wTdef: 3, wTziel: 3, wTopt: 3
 });
 const PMAP = Object.assign({}, NUMMAP, ANAMAP, ERKMAP, { on: { q: 'on', t: 'j' }, sub: { q: 'sb', t: 'j' },
-  arten: { q: 'ar', t: 'j' }, wFl: { q: 'wf', t: 'n' }, wUm: { q: 'wu', t: 'n' } });
+  arten: { q: 'ar', t: 'j' }, wFl: { q: 'wf', t: 'n' }, wUm: { q: 'wu', t: 'n' },
+  wTdef: { q: 'h1', t: 'n' }, wTziel: { q: 'h2', t: 'n' }, wTopt: { q: 'h3', t: 'n' } });
 let S = leseZustand(DEF, PMAP);
 S.arten = Object.assign({}, DEF.arten, S.arten || {});
 if (!ARTEN.some(a => S.arten[a.v])) S.arten.flaeche = true;
@@ -5107,8 +5121,16 @@ function artenBlock(){
   ARTEN.forEach(a => b.appendChild(sliderRow(W(a.t), a.w, !S.arten[a.v])));
   return b;
 }
+/** Wie oft kommt welcher Aufgabentyp vor (wenn mehrere eingeschaltet sind)? */
+function typenBlock(){
+  const b = blk(T('Häufigkeit der Aufgabentypen', 'Frequency of the task types'),
+    T('Bei jeder neuen Aufgabe wird zuerst einer der eingeschalteten Aufgabentypen gezogen - die Regler sagen, wie oft im Verhältnis zueinander.',
+      'For each new task one of the task types switched on is drawn first; the sliders set how often relative to each other.'));
+  TYPES.forEach(d => b.appendChild(sliderRow(W(d.name), TYPWKEY[d.id], !S.on[d.id])));
+  return b;
+}
 function settingsBlocks(){
-  return [artenBlock(), anaNotation(), outputBlock()];
+  return [typenBlock(), artenBlock(), anaNotation(), outputBlock()];
 }
 
 /* ---------- Eingaben mit einer anderen Variablen (u) ---------- */
@@ -5133,7 +5155,7 @@ function polyLesen(box, g, kennung){
 /** Polynom in u eingeben */
 function stagePolyU(title, P, opt){
   opt = opt || {};
-  const g = Math.max(1, pGrad(P)), sym = opt.sym || 'u';
+  const g = Math.max(1, pGrad(P)), sym = opt.sym || xv();
   const soll = [];
   for (let i = g; i >= 0; i--) soll.push(P[i] || 0);
   return { kind: 'input', title: title, sub: opt.sub, erklaerung: opt.erk, loesung: soll,
@@ -5323,7 +5345,10 @@ function texSofort(ziel, tex){
   const M = window.MathJax;
   if (M && typeof M.tex2chtml === 'function' && M.startup && M.startup.document){
     try {
-      const n = M.tex2chtml(tex, { display: false });
+      /* dieselben Maße wie beim Setzen im Dokument (Schriftgröße der Umgebung) -
+         sonst wäre die Formel nach dem ersten Schieben kleiner als vorher */
+      const mass = (typeof M.getMetricsFor === 'function') ? M.getMetricsFor(ziel, false) : {};
+      const n = M.tex2chtml(tex, Object.assign({}, mass, { display: false }));
       ziel.innerHTML = '';
       ziel.appendChild(n);
       M.startup.document.clear();
@@ -5390,111 +5415,164 @@ const ERK_ZIELE = {
 };
 const ERK_BSP = [
   { id: 'q1', name: () => T('Rechteck im ersten Quadranten unter einer Parabel', 'Rectangle in the first quadrant under a parabola'),
-    uMin: 0, uMax: 3, start: 1, view: [-4.2, 6.2, -0.8, 9.6],
-    fTeX: () => fn() + '(' + xv() + ') = 9 - ' + xv() + '^{2}',
-    kurven: [{ f: x => 9 - x * x, cls: 'fn-kurve' }],
-    figur: u => { const h = 9 - u * u;
+    uMin: 0, uMax: 5, start: 1, view: [-3.6, 6.2, -0.9, 8.9],
+    fkt: () => [[fn() + '(' + xv() + ') = -\\tfrac{1}{2}' + xv() + '^{2} + ' + xv() + ' + 7{,}5', 'erk-c1']],
+    kurven: [{ f: x => -x * x / 2 + x + 7.5, cls: 'fn-kurve' }],
+    figur: u => { const h = -u * u / 2 + u + 7.5;
       return { flaechen: [{ pts: [[0, 0], [u, 0], [u, h], [0, h]] }], punkte: [{ x: u, y: h, name: 'P', cls: 'fn-erg' }],
-               werte: { A: u * h, U: 2 * u + 2 * h },
-               angaben: [[T('\\text{Breite}', '\\text{width}'), u], [T('\\text{Höhe}', '\\text{height}'), h]] }; },
+               werte: { A: u * h, U: 2 * u + 2 * h }, h: h }; },
     ziel: {
-      A: { tex: 'A(u) = u\\cdot(9 - u^{2}) = 9u - u^{3}', opt: 'max', exakt: 'u = \\sqrt{3}\\approx 1{,}73,\\;\\; A_{\\max} = 6\\sqrt{3}\\approx 10{,}39',
-           text: () => T('Aus \\(A\'(u) = 9 - 3u^2 = 0\\) folgt \\(u = \\sqrt{3}\\). An den Rändern \\(u = 0\\) und \\(u = 3\\) ist der Flächeninhalt 0.',
-                         'From \\(A\'(u) = 9 - 3u^2 = 0\\) we get \\(u = \\sqrt{3}\\). At the ends \\(u = 0\\) and \\(u = 3\\) the area is 0.') },
-      U: { tex: 'U(u) = 2u + 2\\cdot(9 - u^{2}) = -2u^{2} + 2u + 18', opt: 'max', exakt: 'u = \\tfrac{1}{2},\\;\\; U_{\\max} = 18{,}5',
-           text: () => T('Beim Umfang liegt das Optimum an einer anderen Stelle als beim Flächeninhalt: \\(U\'(u) = -4u + 2 = 0\\).',
-                         'For the perimeter the optimum lies somewhere else than for the area: \\(U\'(u) = -4u + 2 = 0\\).') }
+      A: { tex: 'A(u) = u\\cdot\\left(-\\tfrac{1}{2}u^{2} + u + 7{,}5\\right) \\\\ = -\\tfrac{1}{2}u^{3} + u^{2} + 7{,}5u', opt: 'max', exakt: 'u = 3,\\;\\; A_{\\max} = 18',
+           rech: (u, g) => erkKette('A(' + ekZ(u) + ')', [[ekZ(u) + '\\cdot ' + fn() + '(' + ekZ(u) + ')', true],
+                                                       [ekZ(u) + '\\cdot ' + ekK(g.h), ekEx(g.h), true], [ekZ(g.werte.A), ekEx(g.werte.A)]], !ekEx(u)),
+           text: () => T('Aus \\(A\'(u) = -\\tfrac{3}{2}u^2 + 2u + 7{,}5 = 0\\) folgt \\(u = 3\\). Die zweite Lösung \\(u = -\\tfrac{5}{3}\\) liegt nicht im Bereich. An den Rändern \\(u = 0\\) und \\(u = 5\\) ist der Flächeninhalt 0.',
+                         'From \\(A\'(u) = -\\tfrac{3}{2}u^2 + 2u + 7.5 = 0\\) we get \\(u = 3\\). The second solution \\(u = -\\tfrac{5}{3}\\) is not in the range. At the ends \\(u = 0\\) and \\(u = 5\\) the area is 0.') },
+      U: { tex: 'U(u) = 2u + 2\\cdot\\left(-\\tfrac{1}{2}u^{2} + u + 7{,}5\\right) \\\\ = -u^{2} + 4u + 15', opt: 'max', exakt: 'u = 2,\\;\\; U_{\\max} = 19',
+           rech: (u, g) => erkKette('U(' + ekZ(u) + ')', [['2\\cdot ' + ekZ(u) + ' + 2\\cdot ' + fn() + '(' + ekZ(u) + ')', true],
+                                                       ['2\\cdot ' + ekZ(u) + ' + 2\\cdot ' + ekK(g.h), ekEx(g.h), true], [ekZ(g.werte.U), ekEx(g.werte.U)]], !ekEx(u)),
+           text: () => T('Beim Umfang liegt das Optimum an einer anderen Stelle als beim Flächeninhalt. Aus \\(U\'(u) = -2u + 4 = 0\\) folgt \\(u = 2\\).',
+                         'For the perimeter the optimum is at a different place than for the area. From \\(U\'(u) = -2u + 4 = 0\\) we get \\(u = 2\\).') }
     } },
   { id: 'z1', name: () => T('Rechteck zwischen zwei Parabeln', 'Rectangle between two parabolas'),
-    uMin: 0, uMax: 2, start: 0.8, view: [-3.8, 3.8, -2.8, 4.8],
-    fTeX: () => fn() + '(' + xv() + ') = 4 - ' + xv() + '^{2},\\qquad g(' + xv() + ') = \\tfrac{1}{2}' + xv() + '^{2} - 2',
-    kurven: [{ f: x => 4 - x * x, cls: 'fn-kurve', name: 'f', bei: 1.65 }, { f: x => x * x / 2 - 2, cls: 'fn-kurve2', name: 'g', bei: 2.25 }],
-    figur: u => { const o = 4 - u * u, un = u * u / 2 - 2;
+    uMin: 0, uMax: Math.sqrt(3), start: 0.8, view: [-3.4, 3.4, -2.6, 4.6],
+    fkt: () => [[fn() + '(' + xv() + ') = 4 - ' + xv() + '^{2}', 'erk-c1'], ['g(' + xv() + ') = ' + xv() + '^{2} - 2', 'erk-c2']],
+    kurven: [{ f: x => 4 - x * x, cls: 'fn-kurve', name: 'f', bei: 1.3 }, { f: x => x * x - 2, cls: 'fn-kurve2', name: 'g', bei: 2.25 }],
+    figur: u => { const o = 4 - u * u, un = u * u - 2;
       return { flaechen: [{ pts: [[-u, un], [u, un], [u, o], [-u, o]] }],
                punkte: [{ x: u, y: o, name: 'P', cls: 'fn-erg' }, { x: u, y: un, name: 'Q', cls: 'fn-erg' }],
-               werte: { A: 2 * u * (o - un), U: 4 * u + 2 * (o - un) },
-               angaben: [[T('\\text{Breite}', '\\text{width}'), 2 * u], [T('\\text{Höhe}', '\\text{height}'), o - un]] }; },
+               werte: { A: 2 * u * (o - un), U: 4 * u + 2 * (o - un) }, o: o, un: un }; },
     ziel: {
-      A: { tex: 'A(u) = 2u\\cdot\\bigl(f(u) - g(u)\\bigr) = 2u\\cdot\\left(6 - 1{,}5u^{2}\\right) = 12u - 3u^{3}', opt: 'max',
-           exakt: 'u = \\tfrac{2}{\\sqrt{3}}\\approx 1{,}15,\\;\\; A_{\\max} = \\tfrac{16}{\\sqrt{3}}\\approx 9{,}24',
-           text: () => T('Die Höhe ist der Abstand der beiden Graphen, \\(f(u) - g(u)\\); die Breite ist \\(2u\\), weil das Rechteck symmetrisch zur y-Achse liegt.',
-                         'The height is the distance between the two graphs, \\(f(u) - g(u)\\); the width is \\(2u\\) because the rectangle is symmetric about the y-axis.') },
-      U: { tex: 'U(u) = 2\\cdot 2u + 2\\cdot\\left(6 - 1{,}5u^{2}\\right) = -3u^{2} + 4u + 12', opt: 'max',
-           exakt: 'u = \\tfrac{2}{3},\\;\\; U_{\\max} = \\tfrac{40}{3}\\approx 13{,}33',
-           text: () => T('Der größte Umfang gehört zu einem schmaleren Rechteck als der größte Flächeninhalt.',
-                         'The largest perimeter belongs to a narrower rectangle than the largest area.') }
+      A: { tex: 'A(u) = 2u\\cdot\\bigl(f(u) - g(u)\\bigr) \\\\ = 2u\\cdot\\left(6 - 2u^{2}\\right) \\\\ = 12u - 4u^{3}', opt: 'max',
+           exakt: 'u = 1,\\;\\; A_{\\max} = 8',
+           /* gleich mit den Werten von f und g an der Stelle (Höhen von P und Q) */
+           rech: (u, g) => erkKette('A(' + ekZ(u) + ')', [['2\\cdot ' + ekZ(u) + '\\cdot\\bigl(' + ekZ(g.o) + ' - ' + ekK(g.un) + '\\bigr)', ekEx(g.o) && ekEx(g.un)],
+                                                       [ekZ(g.werte.A), ekEx(g.werte.A), true]], !ekEx(u)),
+           text: () => T('Die Höhe ist der Abstand der beiden Graphen, \\(f(u) - g(u)\\). Die Breite ist \\(2u\\), weil das Rechteck symmetrisch zur y-Achse liegt. Aus \\(A\'(u) = 12 - 12u^2 = 0\\) folgt \\(u = 1\\).',
+                         'The height is the distance between the two graphs, \\(f(u) - g(u)\\). The width is \\(2u\\) because the rectangle is symmetric about the y-axis. From \\(A\'(u) = 12 - 12u^2 = 0\\) we get \\(u = 1\\).') },
+      U: { tex: 'U(u) = 2\\cdot 2u + 2\\cdot\\bigl(f(u) - g(u)\\bigr) \\\\ = 4u + 2\\cdot\\left(6 - 2u^{2}\\right) \\\\ = -4u^{2} + 4u + 12', opt: 'max',
+           exakt: 'u = \\tfrac{1}{2},\\;\\; U_{\\max} = 13',
+           /* in die vereinfachte Zielfunktion eingesetzt - mit den Werten von f und g
+              wäre die Zeile für das Handy zu lang */
+           rech: (u, g) => erkKette('U(' + ekZ(u) + ')', [['-4\\cdot ' + ekK(u) + '^{2} + 4\\cdot ' + ekZ(u) + ' + 12', true],
+                                                       [ekZ(g.werte.U), ekEx(g.werte.U), true]], !ekEx(u)),
+           text: () => T('Der größte Umfang gehört zu einem schmaleren Rechteck als der größte Flächeninhalt. Aus \\(U\'(u) = -8u + 4 = 0\\) folgt \\(u = \\tfrac{1}{2}\\).',
+                         'The largest perimeter belongs to a narrower rectangle than the largest area. From \\(U\'(u) = -8u + 4 = 0\\) we get \\(u = \\tfrac{1}{2}\\).') }
     } },
-  { id: 'r1', name: () => T('Rechteck bis zur Geraden x = 3', 'Rectangle up to the line x = 3'),
+  { id: 'r1', name: () => T('Rechteck bis zur Geraden ' + xv() + ' = 3', 'Rectangle up to the line ' + xv() + ' = 3'),
     uMin: 0, uMax: 3, start: 1, view: [-3.6, 7, -0.8, 9.8],
-    fTeX: () => fn() + '(' + xv() + ') = ' + xv() + '^{2}',
+    fkt: () => [[fn() + '(' + xv() + ') = ' + xv() + '^{2}', 'erk-c1']],
     kurven: [{ f: x => x * x, cls: 'fn-kurve', name: 'f', bei: 2.2, links: true }],
     grenzen: [{ a: [3, -0.8], b: [3, 9.8], name: xv() + ' = 3' }],
     figur: u => { const h = u * u;
       return { flaechen: [{ pts: [[u, 0], [3, 0], [3, h], [u, h]] }], punkte: [{ x: u, y: h, name: 'P', cls: 'fn-erg' }],
-               werte: { A: (3 - u) * h, U: 2 * (3 - u) + 2 * h },
-               angaben: [[T('\\text{Breite}', '\\text{width}'), 3 - u], [T('\\text{Höhe}', '\\text{height}'), h]] }; },
+               werte: { A: (3 - u) * h, U: 2 * (3 - u) + 2 * h }, h: h }; },
     ziel: {
       A: { tex: 'A(u) = (3 - u)\\cdot u^{2} = 3u^{2} - u^{3}', opt: 'max', exakt: 'u = 2,\\;\\; A_{\\max} = 4',
-           text: () => T('Aus \\(A\'(u) = 6u - 3u^2 = 3u\\,(2 - u) = 0\\) folgt \\(u = 2\\); \\(u = 0\\) ist der Rand.',
-                         'From \\(A\'(u) = 6u - 3u^2 = 3u\\,(2 - u) = 0\\) we get \\(u = 2\\); \\(u = 0\\) is the end.') },
-      U: { tex: 'U(u) = 2\\cdot(3 - u) + 2u^{2} = 2u^{2} - 2u + 6', opt: 'min', exakt: 'u = \\tfrac{1}{2},\\;\\; U_{\\min} = 5{,}5',
-           text: () => T('Hier hat der Umfang ein Minimum: \\(U\'(u) = 4u - 2 = 0\\) für \\(u = \\tfrac12\\) - ein Maximum gibt es nur am Rand.',
-                         'Here the perimeter has a minimum: \\(U\'(u) = 4u - 2 = 0\\) for \\(u = \\tfrac12\\); there is a maximum only at the end.') }
+           rech: (u, g) => erkKette('A(' + ekZ(u) + ')', [['(3 - ' + ekZ(u) + ')\\cdot ' + fn() + '(' + ekZ(u) + ')', true],
+                                                       [ekZ(3 - u) + '\\cdot ' + ekK(g.h), ekEx(g.h), true], [ekZ(g.werte.A), ekEx(g.werte.A)]], !ekEx(u)),
+           text: () => T('Aus \\(A\'(u) = 6u - 3u^2 = 3u\\,(2 - u) = 0\\) folgt \\(u = 2\\). Die Lösung \\(u = 0\\) ist der Rand.',
+                         'From \\(A\'(u) = 6u - 3u^2 = 3u\\,(2 - u) = 0\\) we get \\(u = 2\\). The solution \\(u = 0\\) is the end of the range.') },
+      U: { tex: 'U(u) = 2\\cdot(3 - u) + 2u^{2} \\\\ = 2u^{2} - 2u + 6', opt: 'min', exakt: 'u = \\tfrac{1}{2},\\;\\; U_{\\min} = 5{,}5',
+           rech: (u, g) => erkKette('U(' + ekZ(u) + ')', [['2\\cdot(3 - ' + ekZ(u) + ') + 2\\cdot ' + fn() + '(' + ekZ(u) + ')', true],
+                                                       ['2\\cdot ' + ekZ(3 - u) + ' + 2\\cdot ' + ekK(g.h), ekEx(g.h), true], [ekZ(g.werte.U), ekEx(g.werte.U)]], !ekEx(u)),
+           text: () => T('Hier hat der Umfang ein Minimum. Aus \\(U\'(u) = 4u - 2 = 0\\) folgt \\(u = \\tfrac12\\). Ein Maximum gibt es nur am Rand.',
+                         'Here the perimeter has a minimum. From \\(U\'(u) = 4u - 2 = 0\\) we get \\(u = \\tfrac12\\). There is a maximum only at the end of the range.') }
     } },
   { id: 'd1', name: () => T('Dreieck unter einer e-Funktion', 'Triangle under an exponential function'),
     uMin: 0, uMax: 8, start: 1, view: [-0.6, 8.6, -0.6, 5],
-    fTeX: () => fn() + '(' + xv() + ') = 4e^{-\\frac{1}{2}' + xv() + '}',
+    fkt: () => [[fn() + '(' + xv() + ') = 4e^{-\\frac{1}{2}' + xv() + '}', 'erk-c1']],
     kurven: [{ f: x => 4 * Math.exp(-x / 2), cls: 'fn-kurve' }],
     figur: u => { const h = 4 * Math.exp(-u / 2);
       return { flaechen: [{ pts: [[0, 0], [u, 0], [u, h]] }], punkte: [{ x: u, y: h, name: 'P', cls: 'fn-erg' }],
-               werte: { A: u * h / 2 },
-               angaben: [[T('\\text{Grundseite}', '\\text{base}'), u], [T('\\text{Höhe}', '\\text{height}'), h]] }; },
+               werte: { A: u * h / 2 }, h: h }; },
     ziel: {
       A: { tex: 'A(u) = \\tfrac{1}{2}\\cdot u\\cdot 4e^{-\\frac{1}{2}u} = 2u\\,e^{-\\frac{1}{2}u}', opt: 'max', exakt: 'u = 2,\\;\\; A_{\\max} = \\tfrac{4}{e}\\approx 1{,}47',
-           text: () => T('Mit der Produktregel: \\(A\'(u) = e^{-\\frac{1}{2}u}\\,(2 - u) = 0\\), also \\(u = 2\\).',
-                         'With the product rule: \\(A\'(u) = e^{-\\frac{1}{2}u}\\,(2 - u) = 0\\), so \\(u = 2\\).') }
+           rech: (u, g) => erkKette('A(' + ekZ(u) + ')', [['\\tfrac{1}{2}\\cdot ' + ekZ(u) + '\\cdot ' + fn() + '(' + ekZ(u) + ')', true],
+                                                       ['\\tfrac{1}{2}\\cdot ' + ekZ(u) + '\\cdot ' + ekK(g.h), ekEx(g.h), true], [ekZ(g.werte.A), ekEx(g.werte.A)]], !ekEx(u)),
+           text: () => T('Mit der Produktregel ist \\(A\'(u) = e^{-\\frac{1}{2}u}\\,(2 - u)\\). Das ist null für \\(u = 2\\).',
+                         'With the product rule, \\(A\'(u) = e^{-\\frac{1}{2}u}\\,(2 - u)\\). This is zero for \\(u = 2\\).') }
     } },
   { id: 'v1', name: () => T('Senkrechte Strecke zwischen zwei Graphen', 'Vertical segment between two graphs'),
     uMin: 0, uMax: 3.5, start: 0.8, view: [-1, 4.8, -1, 4.8],
-    fTeX: () => fn() + '(' + xv() + ') = -' + xv() + '^{2} + 4' + xv() + ',\\qquad g(' + xv() + ') = \\tfrac{1}{2}' + xv(),
+    fkt: () => [[fn() + '(' + xv() + ') = -' + xv() + '^{2} + 4' + xv(), 'erk-c1'], ['g(' + xv() + ') = \\tfrac{1}{2}' + xv(), 'erk-c2']],
     kurven: [{ f: x => -x * x + 4 * x, cls: 'fn-kurve', name: 'f', bei: 3.75 }, { f: x => x / 2, cls: 'fn-kurve2', name: 'g', bei: 4.1 }],
     figur: u => { const o = -u * u + 4 * u, un = u / 2;
       return { strecken: [{ a: [u, un], b: [u, o], cls: 'fn-strecke' }],
                punkte: [{ x: u, y: o, name: 'P', cls: 'fn-erg' }, { x: u, y: un, name: 'Q', cls: 'fn-erg' }],
-               werte: { d: o - un },
-               angaben: [[fn() + '(u)', o], ['g(u)', un]] }; },
+               werte: { d: o - un }, o: o, un: un }; },
     ziel: {
       d: { name: () => T('Länge der Strecke', 'Length of the segment'),
-           tex: 'd(u) = f(u) - g(u) = -u^{2} + 4u - \\tfrac{1}{2}u = -u^{2} + 3{,}5u', opt: 'max', exakt: 'u = 1{,}75,\\;\\; d_{\\max} = 3{,}0625',
-           text: () => T('Die Länge der senkrechten Strecke ist die Differenz der Funktionswerte - solange der Graph von \\(f\\) oben liegt, also für \\(0 < u < 3{,}5\\).',
-                         'The length of the vertical segment is the difference of the function values, as long as the graph of \\(f\\) is on top, i.e. for \\(0 < u < 3.5\\).') }
+           tex: 'd(u) = f(u) - g(u) \\\\ = -u^{2} + 4u - \\tfrac{1}{2}u \\\\ = -u^{2} + 3{,}5u', opt: 'max', exakt: 'u = 1{,}75,\\;\\; d_{\\max} = 3{,}0625',
+           rech: (u, g) => erkKette('d(' + ekZ(u) + ')', [[fn() + '(' + ekZ(u) + ') - g(' + ekZ(u) + ')', true],
+                                                       [ekZ(g.o) + ' - ' + ekK(g.un), ekEx(g.o) && ekEx(g.un), true], [ekZ(g.werte.d), ekEx(g.werte.d)]], !ekEx(u)),
+           text: () => T('Die Länge der senkrechten Strecke ist die Differenz der Funktionswerte, solange der Graph von \\(f\\) oben liegt. Das ist für \\(0 < u < 3{,}5\\) der Fall.',
+                         'The length of the vertical segment is the difference of the function values as long as the graph of \\(f\\) is on top. That is the case for \\(0 < u < 3.5\\).') }
     } },
   { id: 'a1', name: () => T('Kürzester Abstand zum Ursprung', 'Shortest distance to the origin'),
-    uMin: 0, uMax: 2.2, start: 0.5, view: [-3.1, 3.1, -2.6, 3.6],
-    fTeX: () => fn() + '(' + xv() + ') = ' + xv() + '^{2} - 2',
-    kurven: [{ f: x => x * x - 2, cls: 'fn-kurve' }],
-    figur: u => { const h = u * u - 2;
+    uMin: 0, uMax: 2, start: 0.5, view: [-2.6, 2.6, -2.1, 3.1],
+    fkt: () => [[fn() + '(' + xv() + ') = ' + xv() + '^{2} - 1{,}5', 'erk-c1']],
+    kurven: [{ f: x => x * x - 1.5, cls: 'fn-kurve' }],
+    figur: u => { const h = u * u - 1.5;
       return { strecken: [{ a: [0, 0], b: [u, h], cls: 'fn-strecke' }],
                punkte: [{ x: u, y: h, name: 'P', cls: 'fn-erg' }, { x: 0, y: 0, name: 'O', cls: 'fn-hilf', r: 4 }],
-               werte: { d: Math.sqrt(u * u + h * h) },
-               angaben: [[fn() + '(u)', h]] }; },
+               werte: { d: Math.sqrt(u * u + h * h) }, h: h }; },
     ziel: {
       d: { name: () => T('Abstand zum Ursprung', 'Distance to the origin'),
-           tex: 'd(u) = \\sqrt{u^{2} + \\left(u^{2} - 2\\right)^{2}} = \\sqrt{u^{4} - 3u^{2} + 4}', opt: 'min',
-           exakt: 'u = \\sqrt{1{,}5}\\approx 1{,}22,\\;\\; d_{\\min} = \\sqrt{1{,}75}\\approx 1{,}32',
-           text: () => T('Statt \\(d\\) genügt es, \\(d^2 = u^4 - 3u^2 + 4\\) zu untersuchen - wo \\(d^2\\) am kleinsten ist, ist es auch \\(d\\): \\((d^2)\' = 4u^3 - 6u = 0\\) ergibt \\(u = \\sqrt{1{,}5}\\).',
-                         'Instead of \\(d\\) it is enough to look at \\(d^2 = u^4 - 3u^2 + 4\\); where \\(d^2\\) is smallest, so is \\(d\\): \\((d^2)\' = 4u^3 - 6u = 0\\) gives \\(u = \\sqrt{1.5}\\).') }
+           tex: 'd(u) = \\sqrt{u^{2} + \\left(u^{2} - 1{,}5\\right)^{2}} \\\\ = \\sqrt{u^{4} - 2u^{2} + 2{,}25}', opt: 'min',
+           exakt: 'u = 1,\\;\\; d_{\\min} = \\sqrt{1{,}25}\\approx 1{,}12',
+           rech: (u, g) => erkKette('d(' + ekZ(u) + ')', [['\\sqrt{' + ekK(u) + '^{2} + ' + fn() + '(' + ekZ(u) + ')^{2}}', true],
+                                                       ['\\sqrt{' + ekK(u) + '^{2} + ' + ekK(g.h) + '^{2}}', ekEx(g.h), true],
+                                                       [ekZ(g.werte.d), ekEx(g.werte.d)]], !ekEx(u)),
+           text: () => T('Statt \\(d\\) genügt es, \\(d^2 = u^4 - 2u^2 + 2{,}25\\) zu untersuchen. Wo \\(d^2\\) am kleinsten ist, ist es auch \\(d\\). Aus \\((d^2)\' = 4u^3 - 4u = 4u\\,(u^2 - 1) = 0\\) folgt \\(u = 1\\).',
+                         'Instead of \\(d\\) it is enough to look at \\(d^2 = u^4 - 2u^2 + 2.25\\). Where \\(d^2\\) is smallest, so is \\(d\\). From \\((d^2)\' = 4u^3 - 4u = 4u\\,(u^2 - 1) = 0\\) we get \\(u = 1\\).') }
     } }
 ];
+/* ---------- Formeln mit festen Zeilen ----------
+   Lange Formeln sind vorab an festen Stellen umbrochen („\\\\" im TeX) und
+   am ersten Gleichheitszeichen ausgerichtet - auf jedem Bildschirm gleich.
+   So passen sie auch auf dem Handy, ohne verkleinert zu werden. */
+/** fest geschriebene Dezimalzahlen ({,}) im Englischen mit Punkt */
+function ekDez(tex){ return EN() ? tex.replace(/\{,\}/g, '.') : tex; }
+function erkZeilen(tex){
+  tex = ekDez(tex);
+  const teile = tex.split(' \\\\ ');
+  if (teile.length < 2) return tex;
+  return '\\begin{aligned}' + teile.map((t, i) => i === 0 ? t.replace(/ (=|\\approx) /, ' &$1 ') : '&' + t.trim()).join(' \\\\ ') + '\\end{aligned}';
+}
+/* Die Rechnung zum aktuellen Wert: Glieder [TeX, genau?, neue Zeile?] -
+   nach dem ersten gerundeten Glied steht „≈". Die Zeilen stehen fest je
+   Beispiel, damit beim Schieben nichts springt. */
+function erkKette(start, glieder, schonGerundet){
+  const zeilen = [[start]];
+  let rund = !!schonGerundet;
+  glieder.forEach(g => {
+    if (!g[1]) rund = true;
+    if (g[2]) zeilen.push([]);
+    zeilen[zeilen.length - 1].push((rund ? '\\approx ' : '= ') + g[0]);
+  });
+  if (zeilen.length === 1) return zeilen[0].join(' ');
+  return '\\begin{aligned}' + zeilen.map((z, i) => i === 0 ? z[0] + ' &' + z.slice(1).join(' ') : '&' + z.join(' ')).join(' \\\\ ') + '\\end{aligned}';
+}
+/** Zahl mit höchstens zwei Nachkommastellen; ist sie damit genau? */
+function ekZ(x){ return erkTeXZahl(x, 2); }
+function ekEx(x){ return Math.abs(x * 100 - Math.round(x * 100)) < 1e-6; }
+/** negative Zahlen in Klammern */
+function ekK(x){ return (Math.round(x * 100) < 0) ? '\\left(' + ekZ(x) + '\\right)' : ekZ(x); }
 function erkBsp(){ return ERK_BSP.find(b => b.id === S.eb) || ERK_BSP[0]; }
 function erkZielArt(b){ return b.ziel[S.ez] ? S.ez : Object.keys(b.ziel)[0]; }
 /** Name einer Zielgröße (beim Beispiel oder allgemein) */
 function erkZielName(b, z){ return (b.ziel[z] && b.ziel[z].name) ? b.ziel[z].name() : ERK_ZIELE[z](); }
-/** u auf den Bereich legen (die Ränder gehören nicht dazu) */
+/** u auf den Bereich legen - von 0 bis zur Nullstelle (bzw. bis zum Ende des
+    Bereichs) einschließlich, in Schritten von 0,05; liegt das Ende nicht auf
+    diesem Raster (√3), wird es genau getroffen */
 function erkU(b, u){
-  const w = Math.round((isFinite(u) ? u : 1) * 20) / 20;
-  return Math.max(b.uMin + 0.05, Math.min(b.uMax - 0.05, w));
+  if (!isFinite(u)) u = b.start;
+  u = Math.max(b.uMin, Math.min(b.uMax, u));
+  if (b.uMax - u < 0.025) return b.uMax;
+  return Math.max(b.uMin, Math.round(u * 20) / 20);
 }
+/** Liegen beide Enden auf dem Raster von 0,05? Dann rastet schon der Regler ein. */
+function erkRaster(b){ return ekEx(b.uMin * 20 / 100) && ekEx(b.uMax * 20 / 100) ? 0.05 : 'any'; }
 /** bester Wert im Inneren (abgetastet, dann verfeinert) */
 function erkOptimum(b, z){
   const art = b.ziel[z].opt, sgn = art === 'min' ? -1 : 1;
@@ -5509,18 +5587,19 @@ function erkOptimum(b, z){
     const m1 = a + (c - a) / 3, m2 = c - (c - a) / 3;
     if (wert(m1) < wert(m2)) a = m1; else c = m2;
   }
-  const u = (a + c) / 2;
+  const u = erkU(b, (a + c) / 2);
   return { u: u, w: b.figur(u).werte[z], art: art };
 }
-/** Ausschnitt für die Zielfunktion - fest je Beispiel und Zielgröße */
+/** Ausschnitt für die Zielfunktion: dieselben x wie oben (der Regler steht
+    zwischen beiden Bildern genau unter bzw. über der Stelle), eigene Höhe */
 function erkZielView(b, z){
   let lo = 0, hi = 0;
-  for (let i = 1; i < 200; i++){
+  for (let i = 0; i <= 200; i++){
     const u = b.uMin + (b.uMax - b.uMin) * i / 200, w = b.figur(u).werte[z];
     if (isFinite(w)){ lo = Math.min(lo, w); hi = Math.max(hi, w); }
   }
   const luft = (hi - lo) * 0.12 + 0.5;
-  return [b.uMin - (b.uMax - b.uMin) * 0.12, b.uMax + (b.uMax - b.uMin) * 0.08, lo - luft * 0.4, hi + luft];
+  return [b.view[0], b.view[1], lo - luft * 0.4, hi + luft];
 }
 /** Höhe der Zeichnung, bei der eine Einheit in x und in y gleich lang ist
     (480 breit, 28 Rand) - sonst täuscht das Bild über Längen und Flächen */
@@ -5540,8 +5619,6 @@ function erkZiehen(host, viewFn){
     if (!(r.width > 0)) return;
     const v = viewFn(), px = (ev.clientX - r.left) / r.width * 480;
     S.eu = erkU(erkBsp(), v[0] + (px - 28) / (480 - 56) * (v[1] - v[0]));
-    const sl = $('#erkInhalt .erk-regler .sl');
-    if (sl) sl.value = S.eu;
     erkAktualisieren();
   };
   host.addEventListener('pointerdown', ev => {
@@ -5557,10 +5634,15 @@ function erkZiehen(host, viewFn){
   host.style.touchAction = 'pan-y';
   host.classList.add('erk-ziehflaeche');
 }
+/** Steht u gerade auf dem Optimum? */
+function erkAmOptimum(b, z){
+  const o = erkOptimum(b, z);
+  return o && Math.abs(S.eu - o.u) < 1e-9 ? o : null;
+}
 function erkBilder(b, u){
   const z = erkZielArt(b), fig = b.figur(u);
   const texte = [];
-  (b.kurven || []).forEach(k => { if (k.name) texte.push({ x: k.bei, y: k.f(k.bei), t: k.name, cls: k.cls === 'fn-kurve2' ? 'fn-kname k2' : 'fn-kname', links: !!k.links }); });
+  (b.kurven || []).forEach(k => { if (k.name) texte.push({ x: k.bei, y: k.f(k.bei), t: k.name === 'f' ? fn() : k.name, cls: k.cls === 'fn-kurve2' ? 'fn-kname k2' : 'fn-kname', links: !!k.links }); });
   (b.grenzen || []).forEach(g => texte.push({ x: g.a[0], y: g.b[1] - (g.b[1] - g.a[1]) * 0.06, t: g.name, cls: 'fn-kname grenze', links: true }));
   const oben = erkPlot({ view: b.view, id: 'exf', label: T('Graph mit Figur', 'Graph with figure'),
     hoehe: erkGleichHoehe(b.view), gleich: true,
@@ -5570,37 +5652,42 @@ function erkBilder(b, u){
     punkte: (fig.punkte || []).map(p => p.name === 'P' ? Object.assign({}, p, { cls: (p.cls || 'fn-erg') + ' erk-ziehbar' }) : p), texte: texte });
   const zv = erkZielView(b, z), w = fig.werte[z];
   const pk = [{ x: u, y: w, name: '', cls: 'fn-erg erk-ziehbar' }];
-  if (S.eopt){
-    const o = erkOptimum(b, z);
-    if (o) pk.push({ x: o.u, y: o.w, name: o.art === 'min' ? 'Min' : 'Max', cls: 'fn-hilf' });
-  }
-  const unten = erkPlot({ view: zv, id: 'exz', xName: 'u', yName: z, label: T('Zielfunktion', 'Objective function'),
-    kurven: [{ f: v => (v <= b.uMin || v >= b.uMax) ? NaN : b.figur(v).werte[z], cls: 'fn-ziel', n: 400 }],
+  const o = erkAmOptimum(b, z);
+  if (o) pk.push({ x: o.u, y: o.w, name: o.art === 'min' ? 'Min' : 'Max', cls: 'fn-hilf' });
+  const unten = erkPlot({ view: zv, id: 'exz', hoehe: 300, xName: xv(), yName: z, label: T('Zielfunktion', 'Objective function'),
+    kurven: [{ f: v => b.figur(v).werte[z], von: b.uMin, bis: b.uMax, cls: 'fn-ziel', n: 400 }],
     strecken: [{ a: [u, 0], b: [u, w], cls: 'fn-lot' }],
     punkte: pk });
   return { oben: oben, unten: unten };
 }
-/** „Für diesen Wert": kurze Formeln, zwischen denen die Zeile umbrechen darf */
-function erkWertTeile(b, u){
-  const z = erkZielArt(b), fig = b.figur(u);
-  const teile = ['u = ' + erkTeXZahl(u, 2) + ':'];
-  fig.angaben.forEach(([name, x]) => teile.push(name + erkGleich(x)));
-  teile.push('\\Rightarrow\\;\\; ' + z + erkGleich(fig.werte[z]));
-  return teile;
+/** der Regler zwischen den beiden Bildern: genau unter der x-Achse des oberen
+    (und über der des unteren) - wie bei den übrigen Erkundungen */
+function erkReglerAusrichten(b, sl){
+  const v = b.view, B = 480, M = 28, pz = x => (M + (x - v[0]) / (v[1] - v[0]) * (B - 2 * M)) / B * 100;
+  sl.style.left = 'calc(' + pz(b.uMin).toFixed(4) + '% - 9px)';
+  sl.style.width = 'calc(' + (pz(b.uMax) - pz(b.uMin)).toFixed(4) + '% + 18px)';
 }
 function erkAktualisieren(){
   const b = erkBsp(), u = S.eu, box = $('#erkInhalt');
   if (!box) return;
-  const bi = erkBilder(b, u);
+  const z = erkZielArt(b), bi = erkBilder(b, u);
   const o = $('.erk-bild-oben', box), un = $('.erk-bild-unten', box);
   if (o) o.innerHTML = bi.oben;
-  if (un) un.innerHTML = bi.unten;
-  texSofort($('.erk-wert', box), 'u = ' + erkTeXZahl(u, 2));
-  texSofortTeile($('.erk-zahlen', box), erkWertTeile(b, u));
+  if (un && !un.hidden) un.innerHTML = bi.unten;
+  const sl = $('.erk-xsl', box);
+  if (sl){
+    if (Math.abs(parseFloat(sl.value) - u) > 1e-9) sl.value = u;
+    sl.style.setProperty('--p', ((u - b.uMin) / ((b.uMax - b.uMin) || 1) * 100).toFixed(3) + '%');
+  }
+  texSofort($('.erk-wert', box), xv() + erkGleich(u, 2));
+  texSofort($('.erk-rechnung', box), b.ziel[z].rech(u, b.figur(u)));
+  const ok = $('.erk-optknopf', box);
+  if (ok) ok.classList.toggle('on', !!erkAmOptimum(b, z));
+  erkInfo();
 }
 function erkLaufStop(){
   if (ERK_LAUF){ clearInterval(ERK_LAUF); ERK_LAUF = null; }
-  erkPlayZeigen($('#erkLauf'), false, 'u');
+  erkPlayZeigen($('#erkLauf'), false, xv());
 }
 function erkZeigen(){
   const box = $('#erkInhalt');
@@ -5626,66 +5713,90 @@ function erkZeigen(){
   });
   zr.appendChild(seg);
   box.appendChild(zr);
-  /* Funktion(en) und Zielfunktion - jede Zeile mit festem Platz */
-  const kopf = el('div', { class: 'erk-formel' });
-  kopf.innerHTML = '<div class="erk-allg">' + wrapInline('\\(' + b.fTeX() + '\\)') + '</div><div class="erk-jetzt">' + wrapInline('\\(' + b.ziel[S.ez].tex + '\\)') + '</div>';
+  /* Funktion(en) und Zielfunktion in einem Kasten, in den Farben ihrer
+     Graphen; direkt darunter die Rechnung zum aktuellen Wert */
+  const kopf = el('div', { class: 'erk-formel erk-kasten' });
+  kopf.innerHTML = '<div class="erk-allg">' + b.fkt().map(f => '<span class="erk-fteil ' + f[1] + '">\\(' + ekDez(f[0]) + '\\)</span>').join('') + '</div>'
+    + '<div class="erk-jetzt erk-cz">' + wrapInline('\\(' + vU(erkZeilen(b.ziel[S.ez].tex)) + '\\)') + '</div>'
+    + '<div class="erk-rech"><div class="scale-wrapper"><div class="scale-el erk-rechnung"></div></div></div>';
   box.appendChild(kopf);
-  /* Start-Knopf, Wert und Schieberegler */
-  const reg = el('div', { class: 'erk-regler' });
-  const lauf = el('button', { type: 'button', class: 'erk-play', id: 'erkLauf' });
-  erkPlayZeigen(lauf, false, 'u');
-  reg.appendChild(lauf);
-  reg.appendChild(el('span', { class: 'erk-wert' }));
-  const sl = el('input', { type: 'range', min: b.uMin + 0.05, max: b.uMax - 0.05, step: 0.05, class: 'sl', 'aria-label': 'u' });
+  /* oben der Graph mit der Figur */
+  const bOben = el('div', { class: 'fn-bild erk-bild erk-bild-oben' });
+  box.appendChild(bOben);
+  /* dazwischen der Regler: Start-Knopf, Wert, „zum Optimum" */
+  const reg = el('div', { class: 'erk-xregler erk-exregler' });
+  const reihe = el('div', { class: 'erk-xreihe' });
+  const sl = el('input', { type: 'range', min: b.uMin, max: b.uMax, step: erkRaster(b), class: 'erk-xsl', 'aria-label': xv() });
   sl.value = S.eu;
-  reg.appendChild(sl);
+  reihe.appendChild(sl);
+  reg.appendChild(reihe);
+  erkReglerAusrichten(b, sl);
+  const zeile = el('div', { class: 'erk-regler erk-xwert' });
+  const lauf = el('button', { type: 'button', class: 'erk-play', id: 'erkLauf' });
+  erkPlayZeigen(lauf, false, xv());
+  zeile.appendChild(lauf);
+  zeile.appendChild(el('span', { class: 'erk-wert' }));
+  const opt = el('button', { type: 'button', class: 'btn-secondary erk-optknopf' }, esc(T('zum Optimum', 'to the optimum')));
+  const oInnen = erkOptimum(b, S.ez);
+  opt.disabled = !oInnen;
+  opt.title = oInnen ? T('Der Regler springt zum ' + (oInnen.art === 'min' ? 'Minimum' : 'Maximum') + '.', 'The slider jumps to the ' + (oInnen.art === 'min' ? 'minimum' : 'maximum') + '.')
+                     : T('Das Optimum liegt am Rand.', 'The optimum is at the end of the range.');
+  zeile.appendChild(opt);
+  reg.appendChild(zeile);
   box.appendChild(reg);
   sl.addEventListener('input', () => { erkLaufStop(); S.eu = erkU(b, parseFloat(sl.value)); erkAktualisieren(); });
   sl.addEventListener('change', () => { S.eu = erkU(b, parseFloat(sl.value)); erkAktualisieren(); save(); });
+  opt.addEventListener('click', () => {
+    const o = erkOptimum(b, erkZielArt(b));
+    if (!o) return;
+    erkLaufStop();
+    S.eu = o.u;
+    erkAktualisieren(); save();
+  });
   lauf.addEventListener('click', () => {
     if (ERK_LAUF){ erkLaufStop(); save(); return; }
     let richtung = 1;
-    erkPlayZeigen(lauf, true, 'u');
+    erkPlayZeigen(lauf, true, xv());
     ERK_LAUF = setInterval(() => {
       let v = S.eu + richtung * 0.05;
-      if (v > b.uMax - 0.05 + 1e-9){ richtung = -1; v = b.uMax - 0.1; }
-      if (v < b.uMin + 0.05 - 1e-9){ richtung = 1; v = b.uMin + 0.1; }
-      S.eu = erkU(b, v); sl.value = S.eu;
+      if (v > b.uMax + 1e-9 || S.eu >= b.uMax){ richtung = -1; v = Math.min(S.eu, b.uMax) - 0.05; }
+      else if (v < b.uMin - 1e-9){ richtung = 1; v = b.uMin + 0.05; }
+      S.eu = erkU(b, v);
       erkAktualisieren();
       if (!S.erk || !document.body.contains(sl)) erkLaufStop();
     }, 70);
   });
+  /* der Graph der Zielfunktion lässt sich abschalten */
   const opts = el('div', { class: 'erk-optionen' });
   const l = el('label', { class: 'opt' });
   const i = el('input', { type: 'checkbox' });
-  i.checked = !!S.eopt;
-  i.addEventListener('change', () => { S.eopt = i.checked; erkInfo(); erkAktualisieren(); save(); });
-  l.appendChild(i); l.appendChild(el('span', null, T('Optimum zeigen', 'show the optimum')));
+  i.checked = !!S.ezf;
+  l.appendChild(i); l.appendChild(el('span', null, T('Graph der Zielfunktion zeigen', 'show the graph of the objective function')));
   opts.appendChild(l);
   box.appendChild(opts);
-  const bilder = el('div', { class: 'erk-bilder' });
-  const bOben = el('div', { class: 'fn-bild erk-bild erk-bild-oben' }), bUnten = el('div', { class: 'fn-bild erk-bild erk-bild-unten' });
-  bilder.appendChild(bOben);
-  bilder.appendChild(bUnten);
-  box.appendChild(bilder);
-  /* u lässt sich auch in beiden Zeichnungen ziehen */
+  const bUnten = el('div', { class: 'fn-bild erk-bild erk-bild-unten' });
+  bUnten.hidden = !S.ezf;
+  box.appendChild(bUnten);
+  i.addEventListener('change', () => { S.ezf = i.checked; bUnten.hidden = !S.ezf; erkAktualisieren(); save(); });
+  /* u lässt sich auch in beiden Zeichnungen ziehen (gleiche x-Achse) */
   erkZiehen(bOben, () => erkBsp().view);
-  erkZiehen(bUnten, () => { const bb = erkBsp(); return erkZielView(bb, erkZielArt(bb)); });
+  erkZiehen(bUnten, () => erkBsp().view);
   box.appendChild(el('div', { class: 'erk-info' }));
-  erkInfo();
+  erkInfo(true);
   erkAktualisieren();
   mj(box);
 }
-function erkInfo(){
+/** Unter den Bildern: am Optimum das genaue Ergebnis, immer die Erklärung.
+    neu: ganz neu aufbauen (sonst nur, wenn sich „am Optimum" geändert hat) */
+function erkInfo(neu){
   const b = erkBsp(), z = erkZielArt(b), info = $('#erkInhalt .erk-info');
   if (!info) return;
-  let h = '<div class="erk-zeile"><span class="erk-lbl">' + T('Für diesen Wert', 'For this value') + '</span><span class="erk-zahlen"></span></div>';
-  if (S.eopt){
-    const o = erkOptimum(b, z);
-    h += '<div class="erk-zeile"><span class="erk-lbl">' + T('Optimum', 'Optimum') + '</span><span>\\(' + b.ziel[z].exakt + '\\)</span>'
-      + (o ? '' : '<span class="erk-leise">' + T('(nur am Rand)', '(only at the end)') + '</span>') + '</div>';
-  }
-  h += '<p class="erk-text">' + b.ziel[z].text() + '</p>';
+  const o = erkAmOptimum(b, z), schl = b.id + z + (o ? 1 : 0) + EN();
+  if (!neu && info._schl === schl) return;
+  info._schl = schl;
+  let h = '';
+  if (o) h += '<div class="erk-zeile"><span class="erk-lbl">' + T('Optimum', 'Optimum') + '</span><span>\\(' + vU(ekDez(b.ziel[z].exakt)) + '\\)</span></div>';
+  h += '<p class="erk-text">' + vU(b.ziel[z].text()) + '</p>';
   info.innerHTML = h;
   mj(info);
 }
@@ -5739,15 +5850,15 @@ function zielPoly(K, z){
   if (z === 'A') return pKurz(pMul(b, K.P));
   return pKurz(pAdd(pSkal(2, b), pSkal(2, K.P)));
 }
-function breiteTeX(K){ return K.art === 'symm' ? '2u' : 'u'; }
+function breiteTeX(K){ return K.art === 'symm' ? '2' + xv() + '' : '' + xv() + ''; }
 /** Aufgabentext: Funktion, Lage des Rechtecks, Bild */
 function konfigText(K){
   const f = fn() + '(' + xv() + ') = ' + pTeX(K.P);
   const lage = K.art === 'symm'
-    ? T('Ein Rechteck liegt symmetrisch zur \\(y\\)-Achse mit einer Seite auf der \\(' + xv() + '\\)-Achse. Seine oberen Ecken liegen auf dem Graphen von \\(' + fn() + '\\), die rechte ist \\(P\\left(u\\,|\\,' + fn() + '(u)\\right)\\) mit \\(u > 0\\).',
-        'A rectangle lies symmetric to the \\(y\\)-axis with one side on the \\(' + xv() + '\\)-axis. Its upper corners lie on the graph of \\(' + fn() + '\\); the right one is \\(P\\left(u\\,|\\,' + fn() + '(u)\\right)\\) with \\(u > 0\\).')
-    : T('Ein achsenparalleles Rechteck hat eine Ecke im Ursprung und eine Seite auf der \\(' + xv() + '\\)-Achse. Die gegenüberliegende Ecke \\(P\\left(u\\,|\\,' + fn() + '(u)\\right)\\) liegt auf dem Graphen von \\(' + fn() + '\\) (mit \\(u > 0\\)).',
-        'A rectangle with sides parallel to the axes has one corner at the origin and one side on the \\(' + xv() + '\\)-axis. The opposite corner \\(P\\left(u\\,|\\,' + fn() + '(u)\\right)\\) lies on the graph of \\(' + fn() + '\\) (with \\(u > 0\\)).');
+    ? T('Ein Rechteck liegt symmetrisch zur \\(y\\)-Achse mit einer Seite auf der \\(' + xv() + '\\)-Achse. Seine oberen Ecken liegen auf dem Graphen von \\(' + fn() + '\\), die rechte ist \\(P\\left(' + xv() + '\\,\\mathpunct{|}' + fn() + '(' + xv() + ')\\right)\\) mit \\(' + xv() + ' > 0\\).',
+        'A rectangle lies symmetric to the \\(y\\)-axis with one side on the \\(' + xv() + '\\)-axis. Its upper corners lie on the graph of \\(' + fn() + '\\); the right one is \\(P\\left(' + xv() + '\\,\\mathpunct{|}' + fn() + '(' + xv() + ')\\right)\\) with \\(' + xv() + ' > 0\\).')
+    : T('Ein achsenparalleles Rechteck hat eine Ecke im Ursprung und eine Seite auf der \\(' + xv() + '\\)-Achse. Die gegenüberliegende Ecke \\(P\\left(' + xv() + '\\,\\mathpunct{|}' + fn() + '(' + xv() + ')\\right)\\) liegt auf dem Graphen von \\(' + fn() + '\\) (mit \\(' + xv() + ' > 0\\)).',
+        'A rectangle with sides parallel to the axes has one corner at the origin and one side on the \\(' + xv() + '\\)-axis. The opposite corner \\(P\\left(' + xv() + '\\,\\mathpunct{|}' + fn() + '(' + xv() + ')\\right)\\) lies on the graph of \\(' + fn() + '\\) (with \\(' + xv() + ' > 0\\)).');
   return T('Gegeben ist \\(', 'Consider \\(') + f + '\\). ' + lage + konfigBild(K, snap(Math.round(K.x0 * 0.4 * 4) / 4) || 0.5);
 }
 /** Bild: Graph und Rechteck für ein u */
@@ -5764,32 +5875,32 @@ function konfigBild(K, u, opt){
 }
 /** Schritte bis zur Zielfunktion */
 function zielSchritte(K, z){
-  const Z = zielPoly(K, z), h = pTeX(K.P, 'u');
+  const Z = zielPoly(K, z), h = pTeX(K.P, '' + xv() + '');
   const st = [
     step(T('Höhe', 'Height'), T('Die Ecke \\(P\\) liegt auf dem Graphen - ihre \\(y\\)-Koordinate ist die Höhe des Rechtecks:', 'The corner \\(P\\) lies on the graph; its \\(y\\)-coordinate is the height of the rectangle:'),
-      'h = ' + fn() + '(u) = ' + h),
+      'h = ' + fn() + '(' + xv() + ') = ' + h),
     step(T('Breite', 'Width'), K.art === 'symm'
-      ? T('Die rechte Ecke liegt bei \\(u\\), die linke bei \\(-u\\):', 'The right corner is at \\(u\\), the left one at \\(-u\\):')
-      : T('Das Rechteck reicht vom Ursprung bis \\(u\\):', 'The rectangle reaches from the origin to \\(u\\):'), 'b = ' + breiteTeX(K))
+      ? T('Die rechte Ecke liegt bei \\(' + xv() + '\\), die linke bei \\(-' + xv() + '\\):', 'The right corner is at \\(' + xv() + '\\), the left one at \\(-' + xv() + '\\):')
+      : T('Das Rechteck reicht vom Ursprung bis \\(' + xv() + '\\):', 'The rectangle reaches from the origin to \\(' + xv() + '\\):'), 'b = ' + breiteTeX(K))
   ];
   if (z === 'A') st.push(step(T('Flächeninhalt', 'Area'), T('Breite mal Höhe, dann ausmultiplizieren:', 'Width times height, then expand:'),
-    'A(u) = ' + breiteTeX(K) + '\\cdot\\left(' + h + '\\right) = ' + pTeX(Z, 'u')));
+    'A(' + xv() + ') = ' + breiteTeX(K) + '\\cdot\\left(' + h + '\\right) = ' + pTeX(Z, '' + xv() + '')));
   else st.push(step(T('Umfang', 'Perimeter'), T('Zweimal die Breite und zweimal die Höhe:', 'Twice the width and twice the height:'),
-    'U(u) = 2\\cdot ' + breiteTeX(K) + ' + 2\\cdot\\left(' + h + '\\right) = ' + pTeX(Z, 'u')));
+    'U(' + xv() + ') = 2\\cdot ' + breiteTeX(K) + ' + 2\\cdot\\left(' + h + '\\right) = ' + pTeX(Z, '' + xv() + '')));
   return st;
 }
-function zielName(z){ return z === 'A' ? 'A(u)' : 'U(u)'; }
+function zielName(z){ return z === 'A' ? 'A(' + xv() + ')' : 'U(' + xv() + ')'; }
 function genZiel(z){
   const K = konfig('ziel', z), Z = zielPoly(K, z);
   return {
     id: 'ziel.' + (z === 'A' ? 'flaeche' : 'umfang'), kap: T('Zielfunktion aufstellen', 'Objective function'),
     q: konfigText(K),
-    ask: z === 'A' ? T('Stelle den Flächeninhalt \\(A(u)\\) des Rechtecks in Abhängigkeit von \\(u\\) auf.', 'Express the area \\(A(u)\\) of the rectangle in terms of \\(u\\).')
-                   : T('Stelle den Umfang \\(U(u)\\) des Rechtecks in Abhängigkeit von \\(u\\) auf.', 'Express the perimeter \\(U(u)\\) of the rectangle in terms of \\(u\\).'),
+    ask: z === 'A' ? T('Stelle den Flächeninhalt \\(A(' + xv() + ')\\) des Rechtecks in Abhängigkeit von \\(' + xv() + '\\) auf.', 'Express the area \\(A(' + xv() + ')\\) of the rectangle in terms of \\(' + xv() + '\\).')
+                   : T('Stelle den Umfang \\(U(' + xv() + ')\\) des Rechtecks in Abhängigkeit von \\(' + xv() + '\\) auf.', 'Express the perimeter \\(U(' + xv() + ')\\) of the rectangle in terms of \\(' + xv() + '\\).'),
     stages: [stagePolyU(T('Gib \\(' + zielName(z) + '\\) an (ausmultipliziert).', 'State \\(' + zielName(z) + '\\) (expanded).'), Z, { label: zielName(z) + ' =' })],
-    sol: '\\[' + zielName(z) + ' = ' + pTeX(Z, 'u') + '\\]',
+    sol: '\\[' + zielName(z) + ' = ' + pTeX(Z, '' + xv() + '') + '\\]',
     variants: [{ label: T('Breite und Höhe', 'width and height'), steps: zielSchritte(K, z) }],
-    note: T('Sinnvoll sind nur Werte \\(0 < u < ' + numTeX(K.x0) + '\\) - sonst gibt es das Rechteck nicht.', 'Only values \\(0 < u < ' + numTeX(K.x0) + '\\) make sense; otherwise there is no rectangle.'),
+    note: T('Sinnvoll sind nur Werte \\(0 < ' + xv() + ' < ' + numTeX(K.x0) + '\\) - sonst gibt es das Rechteck nicht.', 'Only values \\(0 < ' + xv() + ' < ' + numTeX(K.x0) + '\\) make sense; otherwise there is no rectangle.'),
     hdat: { K: K, z: z, Z: Z }
   };
 }
@@ -5800,17 +5911,17 @@ function genDef(){
   return {
     id: 'def.bereich', kap: T('Definitionsbereich', 'Domain'),
     q: konfigText(K),
-    ask: T('Für welche Werte von \\(u\\) gibt es das Rechteck? Gib die Grenzen an: \\(u_1 < u < u_2\\).', 'For which values of \\(u\\) does the rectangle exist? State the bounds: \\(u_1 < u < u_2\\).'),
-    stages: [stageZwei(T('Gib die beiden Grenzen an.', 'State both bounds.'), 'u_1', 0, 'u_2', K.x0)],
-    sol: '\\[0 < u < ' + numTeX(K.x0) + '\\]',
+    ask: T('Für welche Werte von \\(' + xv() + '\\) gibt es das Rechteck? Gib die Grenzen an: \\(' + xv() + '_1 < ' + xv() + ' < ' + xv() + '_2\\).', 'For which values of \\(' + xv() + '\\) does the rectangle exist? State the bounds: \\(' + xv() + '_1 < ' + xv() + ' < ' + xv() + '_2\\).'),
+    stages: [stageZwei(T('Gib die beiden Grenzen an.', 'State both bounds.'), '' + xv() + '_1', 0, '' + xv() + '_2', K.x0)],
+    sol: '\\[0 < ' + xv() + ' < ' + numTeX(K.x0) + '\\]',
     variants: [{ label: T('Höhe positiv', 'positive height'), steps: [
-      step(T('Breite positiv', 'Positive width'), T('Die Ecke \\(P\\) liegt rechts von der \\(y\\)-Achse:', 'The corner \\(P\\) lies to the right of the \\(y\\)-axis:'), 'u > 0'),
-      step(T('Höhe positiv', 'Positive height'), T('\\(P\\) liegt oberhalb der \\(' + xv() + '\\)-Achse, also muss \\(' + fn() + '(u) > 0\\) sein:', '\\(P\\) lies above the \\(' + xv() + '\\)-axis, so \\(' + fn() + '(u) > 0\\):'),
-        lin ? pTeX(K.P, 'u') + ' > 0\\;\\Leftrightarrow\\; u < ' + numTeX(K.x0)
-            : pTeX(K.P, 'u') + ' > 0\\;\\Leftrightarrow\\; u^{2} < ' + numTeX(snap(c / k)) + '\\;\\Leftrightarrow\\; -' + numTeX(K.x0) + ' < u < ' + numTeX(K.x0)),
-      step(T('Zusammen', 'Together'), T('Beide Bedingungen gelten gleichzeitig:', 'Both conditions hold at the same time:'), '0 < u < ' + numTeX(K.x0))
+      step(T('Breite positiv', 'Positive width'), T('Die Ecke \\(P\\) liegt rechts von der \\(y\\)-Achse:', 'The corner \\(P\\) lies to the right of the \\(y\\)-axis:'), '' + xv() + ' > 0'),
+      step(T('Höhe positiv', 'Positive height'), T('\\(P\\) liegt oberhalb der \\(' + xv() + '\\)-Achse, also muss \\(' + fn() + '(' + xv() + ') > 0\\) sein:', '\\(P\\) lies above the \\(' + xv() + '\\)-axis, so \\(' + fn() + '(' + xv() + ') > 0\\):'),
+        lin ? pTeX(K.P, '' + xv() + '') + ' > 0\\;\\Leftrightarrow\\; ' + xv() + ' < ' + numTeX(K.x0)
+            : pTeX(K.P, '' + xv() + '') + ' > 0\\;\\Leftrightarrow\\; ' + xv() + '^{2} < ' + numTeX(snap(c / k)) + '\\;\\Leftrightarrow\\; -' + numTeX(K.x0) + ' < ' + xv() + ' < ' + numTeX(K.x0)),
+      step(T('Zusammen', 'Together'), T('Beide Bedingungen gelten gleichzeitig:', 'Both conditions hold at the same time:'), '0 < ' + xv() + ' < ' + numTeX(K.x0))
     ] }],
-    note: T('An den Rändern \\(u = 0\\) und \\(u = ' + numTeX(K.x0) + '\\) entartet das Rechteck zu einer Strecke.', 'At the ends \\(u = 0\\) and \\(u = ' + numTeX(K.x0) + '\\) the rectangle degenerates into a line segment.'),
+    note: T('An den Rändern \\(' + xv() + ' = 0\\) und \\(' + xv() + ' = ' + numTeX(K.x0) + '\\) entartet das Rechteck zu einer Strecke.', 'At the ends \\(' + xv() + ' = 0\\) and \\(' + xv() + ' = ' + numTeX(K.x0) + '\\) the rectangle degenerates into a line segment.'),
     hdat: { K: K }
   };
 }
@@ -5822,23 +5933,23 @@ function genOpt(z){
   const r0 = pWert(Z, 0), r1 = pWert(Z, K.x0);
   const zn = (z === 'A') ? 'A' : 'U';
   const st = zielSchritte(K, z).concat([
-    step(T('Ableiten', 'Differentiate'), '', zn + '\'(u) = ' + pTeX(Zs, 'u')),
-  ]).concat(nullSchritte(Zs, 'u', T('Notwendige Bedingung: \\(' + zn + '\'(u) = 0\\).', 'Necessary condition: \\(' + zn + '\'(u) = 0\\).'))).concat([
-    step(T('Nur Werte im Bereich', 'Only values in the range'), T('Sinnvoll ist nur \\(0 < u < ' + numTeX(K.x0) + '\\):', 'Only \\(0 < u < ' + numTeX(K.x0) + '\\) makes sense:'), 'u = ' + numTeX(u0)),
+    step(T('Ableiten', 'Differentiate'), '', zn + '\'(' + xv() + ') = ' + pTeX(Zs, '' + xv() + '')),
+  ]).concat(nullSchritte(Zs, '' + xv() + '', T('Notwendige Bedingung: \\(' + zn + '\'(' + xv() + ') = 0\\).', 'Necessary condition: \\(' + zn + '\'(' + xv() + ') = 0\\).'))).concat([
+    step(T('Nur Werte im Bereich', 'Only values in the range'), T('Sinnvoll ist nur \\(0 < ' + xv() + ' < ' + numTeX(K.x0) + '\\):', 'Only \\(0 < ' + xv() + ' < ' + numTeX(K.x0) + '\\) makes sense:'), '' + xv() + ' = ' + numTeX(u0)),
     step(T('Hinreichende Bedingung', 'Sufficient condition'), T('Das Vorzeichen der zweiten Ableitung entscheidet:', 'The sign of the second derivative decides:'),
-      '\\begin{array}{l}' + zn + '\'\'(u) = ' + pTeX(Z2, 'u') + '\\\\ ' + zn + '\'\'(' + numTeX(u0) + ') = ' + numTeX(z2) + (z2 < 0 ? ' < 0' : ' > 0')
+      '\\begin{array}{l}' + zn + '\'\'(' + xv() + ') = ' + pTeX(Z2, '' + xv() + '') + '\\\\ ' + zn + '\'\'(' + numTeX(u0) + ') = ' + numTeX(z2) + (z2 < 0 ? ' < 0' : ' > 0')
         + '\\;\\Rightarrow\\;\\text{' + (z2 < 0 ? T('Maximum', 'maximum') : T('Minimum', 'minimum')) + '}\\end{array}'),
     step(T('Wert und Randwerte', 'Value and boundary values'), T('Der größte Wert im Inneren - an den Rändern ist er kleiner:', 'The largest value inside; at the ends it is smaller:'),
       '\\begin{array}{l}' + zn + '(' + numTeX(u0) + ') = ' + numTeX(w) + '\\\\ ' + zn + '(0) = ' + numTeX(r0) + ',\\quad ' + zn + '(' + numTeX(K.x0) + ') = ' + numTeX(r1) + '\\end{array}'),
-    step(T('Antwort', 'Answer'), '', 'u = ' + numTeX(u0) + ',\\quad ' + zn + '_{\\max} = ' + numTeX(w))
+    step(T('Antwort', 'Answer'), '', '' + xv() + ' = ' + numTeX(u0) + ',\\quad ' + zn + '_{\\max} = ' + numTeX(w))
   ]);
   return {
     id: 'opt.' + (z === 'A' ? 'flaeche' : 'umfang'), kap: T('Optimum bestimmen', 'Find the optimum'),
     q: konfigText(K),
-    ask: z === 'A' ? T('Für welches \\(u\\) wird der Flächeninhalt des Rechtecks maximal? Wie groß ist er dann?', 'For which \\(u\\) is the area of the rectangle a maximum? How large is it then?')
-                   : T('Für welches \\(u\\) wird der Umfang des Rechtecks maximal? Wie groß ist er dann?', 'For which \\(u\\) is the perimeter of the rectangle a maximum? How large is it then?'),
-    stages: [stageZwei(T('Gib \\(u\\) und den größten Wert an.', 'State \\(u\\) and the largest value.'), 'u', u0, zn + '_{\\max}', w)],
-    sol: '\\[u = ' + numTeX(u0) + ',\\quad ' + zn + '_{\\max} = ' + numTeX(w) + '\\]',
+    ask: z === 'A' ? T('Für welches \\(' + xv() + '\\) wird der Flächeninhalt des Rechtecks maximal? Wie groß ist er dann?', 'For which \\(' + xv() + '\\) is the area of the rectangle a maximum? How large is it then?')
+                   : T('Für welches \\(' + xv() + '\\) wird der Umfang des Rechtecks maximal? Wie groß ist er dann?', 'For which \\(' + xv() + '\\) is the perimeter of the rectangle a maximum? How large is it then?'),
+    stages: [stageZwei(T('Gib \\(' + xv() + '\\) und den größten Wert an.', 'State \\(' + xv() + '\\) and the largest value.'), '' + xv() + '', u0, zn + '_{\\max}', w)],
+    sol: '\\[' + xv() + ' = ' + numTeX(u0) + ',\\quad ' + zn + '_{\\max} = ' + numTeX(w) + '\\]',
     variants: [{ label: T('Zielfunktion ableiten', 'differentiate the objective function'), steps: st }],
     note: '',
     loesungsBild: { K: K, u: u0, z: z },
@@ -5854,7 +5965,7 @@ function optBild(lb){
   let lo = 0, hi = 0;
   for (let i = 0; i <= 100; i++){ const v = pWert(Z, K.x0 * i / 100); lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const luft = (hi - lo) * 0.15 + 0.5;
-  const ziel = erkPlot({ view: [-0.12 * K.x0, K.x0 * 1.1, lo - luft * 0.4, hi + luft], id: 'zb' + Math.round(Math.random() * 1e6), xName: 'u', yName: lb.z,
+  const ziel = erkPlot({ view: [-0.12 * K.x0, K.x0 * 1.1, lo - luft * 0.4, hi + luft], id: 'zb' + Math.round(Math.random() * 1e6), xName: '' + xv() + '', yName: lb.z,
     kurven: [{ f: v => (v <= 0 || v >= K.x0) ? NaN : pWert(Z, v), cls: 'fn-ziel', n: 300 }],
     strecken: [{ a: [lb.u, 0], b: [lb.u, w], cls: 'fn-lot' }],
     punkte: [{ x: lb.u, y: w, name: 'Max', cls: 'fn-erg' }], label: T('Zielfunktion', 'Objective function') });
@@ -5869,6 +5980,14 @@ const GENS = {
   'opt.flaeche': () => genOpt('A'), 'opt.umfang': () => genOpt('U')
 };
 function activeIds(){ return TYPES.filter(def => !!S.on[def.id]).map(def => def.id); }
+/** einer aus der Liste - nach den Häufigkeitsreglern gewichtet */
+function gewichtet(liste, keys){
+  if (!liste.length) return null;
+  const gew = liste.map(v => Math.max(1, Math.min(5, S[keys[v]] || 3)));
+  let r = rnd() * gew.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < liste.length; i++){ r -= gew[i]; if (r < 0) return liste[i]; }
+  return liste[liste.length - 1];
+}
 /** eine der eingeschalteten Arten - nach den Häufigkeitsreglern gewichtet */
 function artWaehlen(){
   const an = ARTEN.filter(a => S.arten[a.v]);
@@ -5888,7 +6007,7 @@ function bildAnhaengen(t){
 function makeTask(){
   const ids = activeIds();
   if (!ids.length) return null;
-  const typ = pick(ids);
+  const typ = gewichtet(ids, TYPWKEY);
   AKTUELL = (typ === 'def') ? 'def.bereich' : typ + '.' + artWaehlen();
   markiereAktuell();
   const t = bildAnhaengen(GENS[AKTUELL]());
@@ -5925,9 +6044,9 @@ function hilfeBauen(t){
   }
   if (t.id.startsWith('opt.')){
     const zn = d.z;
-    st.push(stagePolyU(T('Wie lautet die Zielfunktion?', 'What is the objective function?'), d.Z, { label: zn + '(u) =' }));
-    st.push(stagePolyU(T('Und ihre Ableitung?', 'And its derivative?'), d.Zs, { label: zn + '\'(u) =' }));
-    st.push(stageZahl(T('Für welches \\(u\\) im Bereich wird die Ableitung null?', 'For which \\(u\\) in the range does the derivative become zero?'), d.u0, { label: 'u =' }));
+    st.push(stagePolyU(T('Wie lautet die Zielfunktion?', 'What is the objective function?'), d.Z, { label: zn + '(' + xv() + ') =' }));
+    st.push(stagePolyU(T('Und ihre Ableitung?', 'And its derivative?'), d.Zs, { label: zn + '\'(' + xv() + ') =' }));
+    st.push(stageZahl(T('Für welches \\(' + xv() + '\\) im Bereich wird die Ableitung null?', 'For which \\(' + xv() + '\\) in the range does the derivative become zero?'), d.u0, { label: '' + xv() + ' =' }));
   }
   if (t.id === 'def.bereich'){
     st.push(stageZahl(T('Wo schneidet der Graph die positive \\(' + xv() + '\\)-Achse?', 'Where does the graph cross the positive \\(' + xv() + '\\)-axis?'), K.x0, { label: xv() + ' =' }));

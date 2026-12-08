@@ -527,7 +527,11 @@ function stilEinfuegen(){
   '.rs-neu{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}' +
   '.rs-neu button{margin:0;}' +
   '.rs-erg{font-size:.95em;text-align:center;}' +
-  '.rs-links{text-align:center;margin-top:8px;font-size:.9em;}' +
+  '.rs-links{text-align:center;margin-top:10px;}' +
+  /* derselbe blaue Knopf wie unten im Lösungsweg („Visualisieren im 3D-Koordinatensystem") */
+  '.rs-links a{display:inline-block;background:#3a7ac0;color:#fff;text-decoration:none;font-size:.85em;padding:8px 15px;border-radius:5px;}' +
+  '@media (hover:hover){.rs-links a:hover{background:#2a5a9a;}}' +
+  'html.dark .rs-links a{background:#3a7ac0;color:#fff;}' +
   '.rs-links[hidden]{display:none;}' +
   '@media (max-width:520px){.rs-in{width:38px;padding:4px 1px;}.rs-wrap{gap:10px;}.rs-leiste{gap:6px 10px;}.rs-zoom button{width:30px;height:30px;}}';
   var st = document.createElement('style');

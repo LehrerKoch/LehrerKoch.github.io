@@ -264,7 +264,7 @@ const cardsData = [
     "stufe": [10, "Abi"],
     "wichtig": false,
     "added": "2026-11-24",
-    "extra": false
+    "extra": true
   },
   {
     "id": "lgs",
@@ -518,12 +518,12 @@ const cardsData = [
     "desc_en": "Practise the derivatives of the standard functions - with explanations on the graph",
     "types": ["flash", "quiz"],
     "mobilefriendly": true,
-    "link": "ableitungen.html",
+    "link": "weitere_standardableitungen.html",
     "fach": "Mathematik",
     "stufe": ["Abi"],
     "wichtig": false,
     "added": "2026-01-15",
-    // "major": "2026-12-02",
+    "major": "2026-12-02",
     "extra": false
   },
   {
@@ -1113,7 +1113,7 @@ const cardsData = [
     "stufe": [10],
     "wichtig": true,
     "added": "2026-01-15",
-    // "major": "2026-12-02",
+    "major": "2026-12-02",
     "extra": false
   },
   {

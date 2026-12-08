@@ -185,23 +185,54 @@ function getDenominator(a) {
 
 
 /**
+ * Exakter Bruch p/q (q bis 100000) zu einem Gleitkommawert - über die
+ * Kettenbruchentwicklung. null, wenn keiner passt.
+ */
+function bruchAus(v) {
+    const x = Math.abs(v);
+    let h0 = 0, h1 = 1, k0 = 1, k1 = 0, r = x;
+    for (let n = 0; n < 40; n++) {
+        const g = Math.floor(r);
+        const h2 = g * h1 + h0, k2 = g * k1 + k0;
+        if (k2 > 100000) break;
+        h0 = h1; h1 = h2; k0 = k1; k1 = k2;
+        if (Math.abs(x - h1 / k1) <= 1e-9 * Math.max(1, x)) return { p: h1, q: k1 };
+        const rest = r - g;
+        if (rest < 1e-12) break;
+        r = 1 / rest;
+    }
+    return null;
+}
+
+/**
+ * Betrag einer Zahl, exakt: ganze Zahl, abbrechende Dezimalzahl (mit Komma,
+ * höchstens 4 Nachkommastellen) oder - wenn die Dezimalzahl periodisch wäre
+ * wie bei Dritteln oder Sechsteln - ein Bruch. Nie gerundet.
+ */
+function betragTeX(x) {
+    const b = bruchAus(x);
+    if (!b) return String(Math.round(Math.abs(x) * 1e4) / 1e4).replace('.', ',');
+    if (b.q === 1) return String(b.p);
+    let q = b.q, n2 = 0, n5 = 0;
+    while (q % 2 === 0) { q /= 2; n2++; }
+    while (q % 5 === 0) { q /= 5; n5++; }
+    const stellen = Math.max(n2, n5);
+    if (q === 1 && stellen <= 4) {
+        const z = String(Math.round(b.p * Math.pow(10, stellen) / b.q)).padStart(stellen + 1, '0');
+        return z.slice(0, -stellen) + ',' + z.slice(-stellen);
+    }
+    return `\\dfrac{${b.p}}{${b.q}}`;
+}
+
+/**
  * Formatiert einen Koeffizienten oder Term für die MathJax-Ausgabe.
- * Verwendet Komma nur, wenn nötig, und rundet auf maximal 2 Dezimalstellen für die ANZEIGE.
+ * Zahlen erscheinen exakt (siehe betragTeX): Komma nur, wenn nötig,
+ * Bruch nur, wenn die Dezimalzahl nicht abbricht.
  */
 function formatTerm(value, varStr = '', isFirst = false, isInParenthesis = false) {
-    // Toleranz für die Rundungsprüfung
+    // Toleranz für die Nullprüfung
     const tolerance = 1e-9;
-    
-    // Die interne Berechnung ist präzise, aber für die Anzeige wird gerundet.
-    let displayValue = value;
-    let isInteger = Math.abs(value - Math.round(value)) < tolerance;
-    
-    if (!isInteger) {
-        // Auf maximal 2 Nachkommastellen runden
-        displayValue = Math.round(value * 100) / 100;
-        // Erneut prüfen, ob durch die Rundung eine Ganzzahl entsteht
-        isInteger = Math.abs(displayValue - Math.round(displayValue)) < tolerance;
-    }
+    const displayValue = value;
 
     // Wenn der Wert nahe Null ist
     if (Math.abs(displayValue) < tolerance) {
@@ -212,17 +243,7 @@ function formatTerm(value, varStr = '', isFirst = false, isInParenthesis = false
     let sign = displayValue >= 0 ? '+' : '';
     let absValue = Math.abs(displayValue);
     
-    let displayStr;
-    if (isInteger) {
-        displayStr = Math.round(absValue).toString();
-    } else {
-        // Erzeugt Komma für die deutsche Darstellung und trimmt überflüssige Nullen
-        displayStr = absValue.toFixed(2).replace('.', ',');
-        while (displayStr.endsWith('0') && displayStr.includes(',')) {
-            displayStr = displayStr.slice(0, -1);
-        }
-        if (displayStr.endsWith(',')) displayStr = displayStr.slice(0, -1);
-    }
+    let displayStr = betragTeX(absValue);
     
     // Vorzeichensetzung
     if (isFirst && displayValue > 0) {
@@ -312,6 +333,16 @@ function generateParameters(mode, valueLevel, sonderfaelle, a, aLevel, aNegativ)
         // Nenner von |a| bestimmen (z.B. a=0.5 -> N=2, a=0.25 -> N=4)
         const N = getDenominator(Math.abs(a));
         const isFractionalA = N > 1;
+        // Kleinste Schrittweite m, mit der b = 2·a·d und c - e = a·d² für alle
+        // Vielfachen d von m ganzzahlig sind (N teilt 2m und m²): a=0,5 -> 2,
+        // a=0,25 -> 2, a=0,2 -> 5, a=0,1 -> 10
+        let m = 1;
+        while ((2 * m) % N !== 0 || (m * m) % N !== 0) m++;
+        const vielfache = (dMax) => {
+            const liste = [];
+            for (let v = -Math.floor(dMax / m) * m; v <= dMax; v += m) if (v !== 0) liste.push(v);
+            return liste.length ? liste : [m, -m];
+        };
         // Ganzzahligkeit von b und c nur bei sehr leicht und leicht erzwingen
         const enforceInteger = (valueLevel === "sehr leicht" || valueLevel === "leicht");
 
@@ -322,10 +353,8 @@ function generateParameters(mode, valueLevel, sonderfaelle, a, aLevel, aNegativ)
             e_range_max = 10;
             const dMax = sonderfaelle ? 10 : 5;
             if (enforceInteger && isFractionalA) {
-                // Nur Vielfache von N, damit b und c ganzzahlig bleiben
-                d_candidates = [];
-                for (let v = -dMax; v <= dMax; v += N) if (v !== 0) d_candidates.push(v);
-                if (d_candidates.length === 0) d_candidates = [N, -N];
+                // Nur Vielfache von m, damit b und c ganzzahlig bleiben
+                d_candidates = vielfache(dMax);
             } else {
                 d_candidates = null; // -> randomInt unten
             }
@@ -333,9 +362,7 @@ function generateParameters(mode, valueLevel, sonderfaelle, a, aLevel, aNegativ)
             e_range_max = 20;
             const dMax = sonderfaelle ? 20 : 10;
             if (enforceInteger && isFractionalA) {
-                d_candidates = [];
-                for (let v = -dMax; v <= dMax; v += N) if (v !== 0) d_candidates.push(v);
-                if (d_candidates.length === 0) d_candidates = [N, -N];
+                d_candidates = vielfache(dMax);
             } else {
                 d_candidates = null;
             }
@@ -437,7 +464,7 @@ function generateSolutionPath(a, d, e, b, c, mode) {
     const sf_d_term = formatTerm(Q_sf, '', false, true).trim(); 
     const sf_paren_start = (Math.abs(Q_sf) < 1e-9) ? `x^2` : `\\left(x ${sf_d_term}\\right)^2`; 
     
-    const e_term_for_initial_SF = formatTerm(e, '', (sf_a_factor === '' && sf_paren_start === 'x^2')); 
+    const e_term_for_initial_SF = formatTerm(e, '', false); 
     let scheitelpunktform_start = `f(x) = ${sf_a_factor}${sf_paren_start} ${e_term_for_initial_SF}`;
     
     // NF Formatierung
@@ -487,7 +514,7 @@ function generateSolutionPath(a, d, e, b, c, mode) {
             current_expr = line2_content;
 
             // Step 2: QE (nach Ausklammern)
-            const b_over_a_str = formatTerm(b_over_a).trim();
+            const b_over_a_str = formatTerm(b_over_a, '', true).trim();
             const qe_note = T(`\\text{Quadrat. Ergänzung: } \\left(\\frac{${b_over_a_str}}{2}\\right)^2 = ${Q_sq_str}`,
                              `\\text{completing the square: } \\left(\\frac{${b_over_a_str}}{2}\\right)^2 = ${Q_sq_str}`);
             const qe_term = `+ ${Q_sq_str} - ${Q_sq_str}`;
@@ -497,7 +524,7 @@ function generateSolutionPath(a, d, e, b, c, mode) {
             current_expr = line3_content;
             
         } else { // a = 1 oder a = -1: Nur QE auf Line 1
-            const b_over_a_str = formatTerm(b_over_a).trim();
+            const b_over_a_str = formatTerm(b_over_a, '', true).trim();
             const qe_note = T(`\\text{QE: } \\left(\\frac{${b_over_a_str}}{2}\\right)^2 = ${Q_sq_str}`,
                              `\\text{CTS: } \\left(\\frac{${b_over_a_str}}{2}\\right)^2 = ${Q_sq_str}`);
             const qe_term = `+ ${Q_sq_str} - ${Q_sq_str}`;
@@ -597,7 +624,7 @@ function generateSolutionPath(a, d, e, b, c, mode) {
         // Step 2: Ausmultiplizieren (nur, wenn a != 1)
         if (Math.abs(a) !== 1) {
             const line3_content = `${term_ax2} ${term_bx} ${term_ad2} ${e_term_for_steps}`;
-            const multi_note = `\\text{Ausmultiplizieren}`;
+            const multi_note = T(`\\text{Ausmultiplizieren}`, `\\text{expand}`);
             output_lines_sf2nf.push(`${current_expr} &\\quad |~& ${multi_note}`);
             current_expr = line3_content;
         }
@@ -605,7 +632,7 @@ function generateSolutionPath(a, d, e, b, c, mode) {
 
         // Step 3: Konstanten zusammenfassen
         const line4_content = `${term_ax2} ${term_bx} ${term_c_final}`;
-        const final_note = `\\text{Konstanten zusammenfassen}`;
+        const final_note = T(`\\text{Konstanten zusammenfassen}`, `\\text{combine the constants}`);
         output_lines_sf2nf.push(`${current_expr} &\\quad |~& ${final_note}`);
         current_expr = line4_content;
         
@@ -671,7 +698,7 @@ function zeichneAufgabe() {
     const sf_d_term = formatTerm(Q_sf, '', false, true).trim(); 
     const sf_paren_start = (Math.abs(Q_sf) < 1e-9) ? `x^2` : `\\left(x ${sf_d_term}\\right)^2`; 
     
-    const e_term_for_initial_SF = formatTerm(e, '', (sf_a_factor === '' && sf_paren_start === 'x^2')); 
+    const e_term_for_initial_SF = formatTerm(e, '', false); 
 
     let scheitelpunktform = `f(x) = ${sf_a_factor}${sf_paren_start} ${e_term_for_initial_SF}`.trim();
     if (scheitelpunktform === "f(x) =") scheitelpunktform = "f(x) = 0";
@@ -719,6 +746,8 @@ function zeichneAufgabe() {
 
         function makeIcon(note) {
             if (!note) return '';
+            const trenn = (typeof tlSprache === 'function' && tlSprache() === 'en') ? '.' : '{,}';
+            note = note.replace(/(\d),(\d)/g, '$1' + trenn + '$2');
             return `<span class="step-hint" tabindex="0"><span class="hint-icon">i</span><span class="hint-bubble">\\(${note}\\)</span></span>`;
         }
 

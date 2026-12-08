@@ -495,6 +495,12 @@ function fmtNsvg(v) {
   return DEZ(round2(v).toFixed(2).replace(/\.?0+$/,''), false);
 }
 function fmtDeg(v)    { return fmtN(v)+'^{\\circ}'; }
+/** Ergebniszeile: „=“, wenn der Wert auf zwei Stellen genau ist, sonst „≈“
+    mit zwei festen Nachkommastellen (die Nullen zeigen das Runden). */
+function relN(v, grad){
+  const genau = Math.abs(v - round2(v)) < 1e-9;
+  return (genau ? ' = ' + fmtN(v) : ' \\approx ' + DEZ(round2(v).toFixed(2), true)) + (grad ? '^{\\circ}' : '');
+}
 function fmtDegSvg(v) { return fmtNsvg(v)+'°'; }
 
 function invLabel(fn) {
@@ -1326,9 +1332,8 @@ function renderSolution(task, tri, nm) {
   var raL   = lbl(raWinkel);
   var isAngSk = (searchedKey === 'alpha' || searchedKey === 'beta' || searchedKey === 'gamma');
 
-  var skVal = isAngSk ? fmtDeg(ansVal) : fmtN(ansVal);
   document.getElementById('solution').innerHTML =
-    '$$' + lbl(searchedKey) + ' \\approx ' + skVal + '$$';
+    '$$' + lbl(searchedKey) + relN(ansVal, isAngSk) + '$$';
 
   function roleOf(k) {
     if(k === GK_key)  return T('die Gegenkathete zum Winkel ', 'the side opposite the angle ') + '\\(' + aktL + '\\)';

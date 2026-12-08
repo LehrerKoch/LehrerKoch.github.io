@@ -440,7 +440,16 @@ function multiplyCoeffFraction(coeff, num, den) {
   if(coeff.type === 'fraction') {
     return makeFraction(coeff.num * num, coeff.den * den);
   } else if(coeff.type === 'decimal') {
-    return { type: 'decimal', value: coeff.value * num / den };
+    /* Die Dezimalzahl genau als Bruch rechnen - sonst stünde da 1,1199999999999999.
+       Endet das Ergebnis, bleibt es eine Dezimalzahl, sonst wird es ein Bruch. */
+    let k = 1;
+    while (Math.abs(coeff.value * k - Math.round(coeff.value * k)) > 1e-9 && k < 1e9) k *= 10;
+    const f = makeFraction(Math.round(coeff.value * k) * num, k * den);
+    if (f.type === 'integer') return f;
+    let d = f.den;
+    while (d % 2 === 0) d /= 2;
+    while (d % 5 === 0) d /= 5;
+    return d === 1 ? { type: 'decimal', value: Math.round(f.num / f.den * 1e10) / 1e10 } : f;
   } else {
     // integer * num/den
     return makeFraction(coeff.value * num, den);

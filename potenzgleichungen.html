@@ -157,6 +157,7 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
 <div class="seg-block" hidden><div id="mode-switch" class="seg-switch" role="radiogroup" aria-label="Ansicht" data-de-aria-label="Ansicht" data-en-aria-label="View">
   <input type="radio" name="modus" id="modusErk" value="erkundung"><label for="modusErk" data-de="Erkundung" data-en="Exploration">Erkundung</label>
   <input type="radio" name="modus" id="modusTrain" value="training" checked><label for="modusTrain" data-de="Training" data-en="Practice">Training</label>
+  <input type="radio" name="modus" id="modusEigen" value="eigen"><label for="modusEigen" data-de="Eigene Gleichung" data-en="Your own equation">Eigene Gleichung</label>
   <span class="seg-glider"></span>
 </div></div>
 <div id="erkBox" hidden>
@@ -1572,18 +1573,9 @@ window.addEventListener('load', function(){
      Feld auf und wieder zu. */
   var mKnopf = document.getElementById('manualBtn');
   var mFeld  = document.getElementById('manualPanel');
-  function manualAuf(zeigen){
-    if (!mFeld) return;
-    mFeld.hidden = !zeigen;
-    if (mKnopf) mKnopf.classList.toggle('on', !!zeigen);
-    if (zeigen){
-      var e = document.getElementById('eigeneEingabe');
-      if (e) { try { e.focus(); } catch (x) {} }
-    }
-  }
-  if (mKnopf) mKnopf.addEventListener('click', function(){ manualAuf(mFeld.hidden); });
+  if (mKnopf) mKnopf.addEventListener('click', function(){ eigenSchalten(mFeld.hidden); });
   var mAb = document.getElementById('eigeneAbbruch');
-  if (mAb) mAb.addEventListener('click', function(){ manualAuf(false); });
+  if (mAb) mAb.addEventListener('click', function(){ eigenSchalten(false); });
   document.getElementById('eigeneBtn').addEventListener('click', eigeneUebernehmen);
   document.getElementById('eigeneEingabe').addEventListener('keydown', function(ev){
     if (ev.key === 'Enter') eigeneUebernehmen();
@@ -1793,8 +1785,28 @@ function erkAufbauen(){
   erkZeichnen();
 }
 /* in die Adresszeile (urlSchreiben ruft das auf) */
+/* „Eigene Gleichung": das Feld unter „Neue Aufgabe generieren" auf- und zuklappen */
+function manualAuf(zeigen, ohneFokus){
+  var mFeld = document.getElementById('manualPanel'), mKnopf = document.getElementById('manualBtn');
+  if (!mFeld) return;
+  mFeld.hidden = !zeigen;
+  if (mKnopf) mKnopf.classList.toggle('on', !!zeigen);
+  if (zeigen && !ohneFokus){
+    var e = document.getElementById('eigeneEingabe');
+    if (e) { try { e.focus(); } catch (x) {} }
+  }
+}
+/* Mit dem Schalter oben (Erkundung | Training | Eigene …, aus aufgaben.js)
+   stellt der Knopf neben „Neue Aufgabe generieren" nur den Schalter um;
+   ohne aufgaben.js klappt er das Feld wie bisher direkt auf und zu. */
+var EIGEN_SCHALTER = null;
+function eigenSchalten(an){
+  if (EIGEN_SCHALTER) EIGEN_SCHALTER(an ? 'eigen' : 'training');
+  else manualAuf(an);
+}
+function eigenAn(){ return !!(window.abErk && abErk.modusJetzt && abErk.modusJetzt() === 'eigen'); }
 function erkUrl(p){
-  if (!ERK_AN) return;
+  if (!ERK_AN){ if (eigenAn()) p.set('m', 'eigen'); return; }
   p.set('m', 'e');
   p.set('ea', ERK.a); p.set('en', ERK.n); p.set('ed', ERK.d); p.set('ec', ERK.c);
   if (ERK.bsp !== 'b1') p.set('eb', ERK.bsp);
@@ -1806,11 +1818,16 @@ function erkStart(){
   ERK.a = zahl('ea', 1) || 1; ERK.n = Math.max(1, Math.min(6, Math.round(zahl('en', 2))));
   ERK.d = zahl('ed', 0); ERK.c = zahl('ec', 4);
   ERK.bsp = p.get('eb') || 'b1';
-  abErk.modus({ erk: p.get('m') === 'e', onWechsel: function(an){
+  var start = true;
+  EIGEN_SCHALTER = abErk.modus({ erk: p.get('m') === 'e', eigen: p.get('m') === 'eigen', onWechsel: function(an){
     ERK_AN = an;
     if (an) erkAufbauen();
     try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
-  } });
+  }, onEigen: function(an){
+    manualAuf(an, start);
+    try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
+  } }) || null;
+  start = false;
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', erkStart);
 else erkStart();

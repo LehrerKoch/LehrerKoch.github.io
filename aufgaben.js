@@ -371,7 +371,12 @@
         return (art.subs && art.subs.length) || art.zusatzId || art.menue
             || nurDieserMoeglich();
       };
+      /* rechte Maustaste: das Kontextmenü-Ereignis gehört zu einem Rechtsklick,
+         nicht zu einem langen Druck (Touch, Stift) */
+      var mausRechts = false;
       b.addEventListener('pointerdown', function(ev){
+        mausRechts = ev.pointerType === 'mouse' && ev.button === 2;
+        if (mausRechts) langGedrueckt = false;          /* neuer Klick, neues Spiel */
         if (ev.button != null && ev.button !== 0) return;
         langGedrueckt = false;
         if (POPGRADZU) return;
@@ -384,7 +389,15 @@
       });
       b.addEventListener('contextmenu', function(ev){
         if (!langMoeglich()) return;
-        ev.preventDefault(); clearTimeout(timer); menuAuf();
+        /* Ein Rechtsklick öffnet nur ein Menü - „nur dieser" gibt es allein
+           beim langen Drücken. */
+        if (mausRechts && nurDieserMoeglich()){ mausRechts = false; return; }
+        mausRechts = false;
+        ev.preventDefault(); clearTimeout(timer);
+        /* Touch: das Ereignis kommt nach dem langen Druck noch hinterher - der
+           hat dann schon gewirkt (Menü offen bzw. „nur dieser"). */
+        if (langGedrueckt) return;
+        menuAuf();
       });
       b.addEventListener('click', function(ev){
         clearTimeout(timer);
@@ -499,9 +512,9 @@
       }
       if (aktiv.length === 0){ u.innerHTML = TX('nichts ausgewählt', 'nothing selected'); return; }
       /* Es stehen immer die Kurzformen der eingeschalteten Unterpunkte da -
-         bei sehr vielen bricht die Liste nach fünf ab. */
+         alle: gekürzt wird erst am Ende der Kachel (CSS: .tile .tsub, mit
+         „…" am Zeilenende), nicht schon nach einer festen Anzahl. */
       var kurz = aktiv.map(beschriftungKurz);
-      if (kurz.length > 6) kurz = kurz.slice(0, 5).concat(['…']);
       u.innerHTML = (art.vorsatz ? TX(art.vorsatz, art.vorsatzEn || art.vorsatz) : '')
         + kurz.join(' · ');
     });
@@ -814,6 +827,10 @@
       b.addEventListener('click', function(ev){
         clearTimeout(t);
         if (lang){ lang = false; ev.preventDefault(); ev.stopImmediatePropagation(); }
+        /* Ein normaler Druck holt selbst die nächste Aufgabe - ein noch
+           wartender automatischer Sprung käme sonst gleich danach hinterher
+           und tauschte die gerade begonnene Aufgabe wieder aus. */
+        else abAutoStopp();
       }, true);
     });
   }
@@ -1297,7 +1314,8 @@
   /** Dezimalzahl als Text mit höchstens st Nachkommastellen */
   function dez(x, st){
     if (!isFinite(x)) return '–';
-    var f = Math.pow(10, st == null ? 2 : st), r = Math.round(x * f) / f;
+    /* kaufmännisch runden, auch bei negativen Zahlen: -1,125 → -1,13 (wie 1,125 → 1,13) */
+    var f = Math.pow(10, st == null ? 2 : st), r = (x < 0 ? -1 : 1) * Math.round(Math.abs(x) * f + 1e-7) / f;
     if (Math.abs(r) < 1e-12) r = 0;
     var s = String(r);
     if (/e/i.test(s)) s = r.toFixed(st == null ? 2 : st);
@@ -1905,7 +1923,8 @@
   var XDAUMEN = 18;                     /* Breite des Knopfs, siehe .erk-xsl in aufgaben.css */
   function xRegler(opt){
     var box = document.createElement('div');
-    box.className = 'erk-xregler';
+    /* opt.klasse: Farbe passend zum Punkt, z. B. 'rot' */
+    box.className = 'erk-xregler' + (opt.klasse ? ' ' + opt.klasse : '');
     var reihe = document.createElement('div');
     reihe.className = 'erk-xreihe';
     var sl = document.createElement('input');
@@ -1967,31 +1986,50 @@
       /* neue Grenzen oder ein neuer Ausschnitt */
       ausrichten: function(lo, hi){ if (lo != null) sl.min = lo; if (hi != null) sl.max = hi; ausrichten(); fuellen(); } };
   }
-  /** Erkundung | Training: Schalter zeigen und verdrahten.
-      opt: { erk: bool, onWechsel(erk) } - der Schalter #mode-switch steht im HTML. */
+  /** Erkundung | Training (| Eigene Aufgabe): Schalter zeigen und verdrahten.
+      opt: { erk: bool, eigen: bool, onWechsel(erk), onEigen(an) } - der
+      Schalter #mode-switch steht im HTML. Hat er einen dritten Knopf mit dem
+      Wert „eigen", schaltet er auch die Eingabe der eigenen Aufgabe (onEigen).
+      Zurück kommt eine Funktion, die den Schalter von außen umstellt
+      ('erkundung', 'training', 'eigen' oder wie früher true/false). */
+  var MODUS_JETZT = null;
   function modus(opt){
     var host = document.getElementById('mode-switch');
     if (!host) return;
     var block = host.closest('.seg-block');
     if (block) block.hidden = false;
-    var setze = function(erk, still){
-      Array.prototype.forEach.call(host.querySelectorAll('input'), function(r){ r.checked = (r.value === (erk ? 'erkundung' : 'training')); });
-      document.body.classList.toggle('erk-an', !!erk);
+    var mitEigen = !!host.querySelector('input[value="eigen"]');
+    var setze = function(wert, still){
+      if (wert === true) wert = 'erkundung';
+      else if (wert !== 'erkundung' && wert !== 'eigen') wert = 'training';
+      if (wert === 'eigen' && !mitEigen) wert = 'training';
+      var vorher = MODUS_JETZT;
+      MODUS_JETZT = wert;
+      var erk = (wert === 'erkundung');
+      Array.prototype.forEach.call(host.querySelectorAll('input'), function(r){ r.checked = (r.value === wert); });
+      document.body.classList.toggle('erk-an', erk);
+      document.body.classList.toggle('eigen-an', wert === 'eigen');
       var e = document.getElementById('erkBox'), t = document.getElementById('trainingBereich');
       if (e) e.hidden = !erk;
-      if (t) t.hidden = !!erk;
+      if (t) t.hidden = erk;
       if (window.abGlider) setTimeout(function(){ window.abGlider(host); }, 0);
-      if (!still && opt.onWechsel) opt.onWechsel(!!erk);
+      if (still) return;
+      if (opt.onWechsel && (vorher === 'erkundung') !== erk) opt.onWechsel(erk);
+      if (opt.onEigen && (vorher === 'eigen') !== (wert === 'eigen')) opt.onEigen(wert === 'eigen');
     };
     Array.prototype.forEach.call(host.querySelectorAll('input'), function(r){
-      r.addEventListener('change', function(){ if (r.checked) setze(r.value === 'erkundung'); });
+      r.addEventListener('change', function(){ if (r.checked) setze(r.value); });
     });
-    setze(!!opt.erk, true);
-    if (opt.erk && opt.onWechsel) opt.onWechsel(true);
+    var start = opt.erk ? 'erkundung' : ((opt.eigen && mitEigen) ? 'eigen' : 'training');
+    setze(start, true);
+    if (start === 'erkundung' && opt.onWechsel) opt.onWechsel(true);
+    if (start === 'eigen' && opt.onEigen) opt.onEigen(true);
     return setze;
   }
+  /** Stellung des Schalters: 'erkundung', 'training', 'eigen' (null ohne Schalter) */
+  function modusJetzt(){ return MODUS_JETZT; }
   window.abErk = { tx: tx, dez: dez, texZahl: texZahl, gleich: gleich, polyTeX: polyTeX, pWert: pWert,
     texSofort: texSofort, texTeile: texTeile, plot: plot, ziehen: ziehen, bspWahl: bspWahl, play: play,
-    regler: regler, xRegler: xRegler, modus: modus, esc: esc, polyLesen: polyLesen, polyText: polyText,
+    regler: regler, xRegler: xRegler, modus: modus, modusJetzt: modusJetzt, esc: esc, polyLesen: polyLesen, polyText: polyText,
     koefRegler: koefRegler, koefBereich: koefBereich, eingabe: eingabe };
 })();

@@ -887,6 +887,9 @@
         }
         var inp = document.createElement('input');
         inp.type = 'text'; inp.autocomplete = 'off';
+        /* s.breit: ganze Terme statt einzelner Zahlen - breiteres Feld, das auf
+           schmalen Bildschirmen schrumpft (aufgaben.css: input.breit) */
+        if (s.breit) inp.className = 'breit';
         /* Am Handy soll die Zifferntastatur aufgehen, wenn wirklich nur eine
            Zahl gefragt ist. Steht im Platzhalter ein Term (x^2-5x+6=0) oder
            eine Liste (1; -2), braucht es die gewoehnliche Tastatur. */

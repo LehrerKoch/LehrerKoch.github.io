@@ -522,7 +522,7 @@ function genTest() {
     { q:`\\(${condLabel('K','T^+')} = \\;?\\) <span style="font-weight:normal;font-size:.9em">(positiver Test → tatsächlich krank?)</span>`,
       hint:`Satz von Bayes: \\(\\dfrac{P(K\\cap T^+)}{P(T^+)} = \\dfrac{${flatex(pKTp)}}{${flatex(pTp)}}\\)`,
       ans:pKgTp,
-      sol:`\\(\\dfrac{${flatex(pKTp)}}{${flatex(pTp)}} = ${flatex(pKgTp)} \\approx ${(pKgTp.v*100).toFixed(1)}\\%\\)` }
+      sol:`\\(\\dfrac{${flatex(pKTp)}}{${flatex(pTp)}} = ${flatex(pKgTp)}${prozentRel(pKgTp.v, 1)}\\)` }
   ];
   const pkDisp=c.pk.d===100?`${c.pk.n}\\%`:flatex(pK);
   return { title:'Diagnose-Test', aeste:2,
@@ -617,20 +617,28 @@ function genEntwerfen(stufen, aeste) {
     nodes, qs:[] };
 }
 
+/** Prozentangabe mit dem richtigen Zeichen: „= 41,16 %“, wenn die Zahl genau
+    so stimmt, sonst „≈ 16,08 %“ (die Nullen bleiben - sie zeigen das Runden). */
+function prozentRel(v, st){
+  const p = v * 100, f = Math.pow(10, st), genau = Math.abs(p * f - Math.round(p * f)) < 1e-6;
+  const t = genau ? String(Math.round(p * f) / f) : p.toFixed(st);
+  const z = (typeof tlDezimal === 'function') ? tlDezimal(t, true) : t.replace('.', '{,}');
+  return (genau ? ' = ' : ' \\approx ') + z + '\\%';
+}
 /* ── Mental / n-Stufen ───────────────────────────── */
 const MENTAL_PROBS=[
   { html:`Ein fairer Würfel wird <b>5-mal</b> geworfen. Berechne \\(P(\\text{genau 2-mal eine 6})\\).<br><small style="color:#555">Verwende die Binomialformel: \\(\\binom{n}{k}\\cdot p^k\\cdot(1-p)^{n-k}\\)</small>`,
     hint:`\\(\\binom{5}{2}\\cdot\\left(\\tfrac{1}{6}\\right)^2\\cdot\\left(\\tfrac{5}{6}\\right)^3 = 10\\cdot\\tfrac{25}{1296}\\cdot\\tfrac{125}{216}\\)`,
-    ans:frac(10*25,1296*6), sol:`\\(10\\cdot\\tfrac{1}{36}\\cdot\\tfrac{125}{216} = ${flatex(frac(1250,7776))} \\approx ${(1250/7776*100).toFixed(2)}\\%\\)` },
+    ans:frac(10*25,1296*6), sol:`\\(10\\cdot\\tfrac{1}{36}\\cdot\\tfrac{125}{216} = ${flatex(frac(1250,7776))}${prozentRel(1250/7776, 2)}\\)` },
   { html:`Eine faire Münze wird <b>6-mal</b> geworfen. Berechne \\(P(\\text{mindestens 4-mal Kopf})\\).`,
     hint:`\\(P(k{=}4)+P(k{=}5)+P(k{=}6)\\) mit \\(\\binom{6}{4}=15,\\binom{6}{5}=6,\\binom{6}{6}=1\\)`,
     ans:frac(22,64), sol:`\\(\\tfrac{15+6+1}{64} = \\tfrac{22}{64} = ${flatex(frac(22,64))}\\)` },
   { html:`Eine Urne: <b>3 rote, 7 blaue</b> Kugeln (mit Zurücklegen). Es wird <b>4-mal</b> gezogen.<br>Berechne \\(P(\\text{genau 1-mal Rot})\\).`,
     hint:`Binomialformel mit \\(n=4,\\,k=1,\\,p=\\tfrac{3}{10}\\)`,
-    ans:frac(4*3*343,10000), sol:`\\(4\\cdot\\tfrac{3}{10}\\cdot\\left(\\tfrac{7}{10}\\right)^3 = \\tfrac{4116}{10000} = ${flatex(frac(4*3*343,10000))} \\approx ${(4*3*343/100).toFixed(2)}\\%\\)` },
+    ans:frac(4*3*343,10000), sol:`\\(4\\cdot\\tfrac{3}{10}\\cdot\\left(\\tfrac{7}{10}\\right)^3 = \\tfrac{4116}{10000} = ${flatex(frac(4*3*343,10000))}${prozentRel(4*3*343/10000, 2)}\\)` },
   { html:`Ein Zufallsexperiment mit \\(P(A)=\\tfrac{2}{5}\\) wird <b>8-mal</b> unabhängig durchgeführt.<br>Berechne \\(P(\\text{A tritt keinmal auf})\\).`,
     hint:`\\(P(\\bar{A})^8 = \\left(\\tfrac{3}{5}\\right)^8\\)`,
-    ans:frac(Math.pow(3,8),Math.pow(5,8)), sol:`\\(\\left(\\tfrac{3}{5}\\right)^8 = \\tfrac{6561}{390625} \\approx ${(6561/390625*100).toFixed(3)}\\%\\)` },
+    ans:frac(Math.pow(3,8),Math.pow(5,8)), sol:`\\(\\left(\\tfrac{3}{5}\\right)^8 = \\tfrac{6561}{390625}${prozentRel(6561/390625, 3)}\\)` },
   { html:`\\(P(A)=\\tfrac{1}{4}\\), ein Versuch wird <b>10-mal</b> wiederholt.<br>Berechne \\(P(\\text{genau 3-mal A})\\).`,
     hint:`\\(\\binom{10}{3}\\cdot\\left(\\tfrac{1}{4}\\right)^3\\cdot\\left(\\tfrac{3}{4}\\right)^7\\)`,
     ans:frac(binom(10,3)*Math.pow(3,7),Math.pow(4,10)), sol:`\\(120\\cdot\\tfrac{1}{64}\\cdot\\tfrac{2187}{16384} = ${flatex(frac(binom(10,3)*Math.pow(3,7),Math.pow(4,10)))}\\)` },

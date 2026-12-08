@@ -12,6 +12,7 @@ Kurzübersicht
     g = Gerade(A, B)                      # Gerade durch zwei Punkte
     E = Ebene("E: 2x + 3y + 4z = 12")     # Koordinatenform als Text
     S = g & E                             # Schnittpunkt
+    g(2), E(1, -1)                        # Punkte zu Parametern
 
     A.abstand(E)                          # nur das Ergebnis (exakt!)
     print(A.weg.abstand(E))               # derselbe Rechenweg, schön formatiert
@@ -40,7 +41,7 @@ import re
 import sys
 from fractions import Fraction as Bruch
 
-__version__ = '2.0'
+__version__ = '2.1'
 
 
 # ====================================================================== #
@@ -630,6 +631,9 @@ class STIL(object):
                       (``None``: die Seite im Netz, siehe ``webseite``)
     ``webseite``      Adresse der Mathe-Tools im Netz – für die
                       Visualisierungsseite und die Aufgabenseiten
+    ``normale_kuerzen`` den Normalenvektor, der aus zwei Spannvektoren (oder
+                      drei Punkten) entsteht, kürzen – Standard: nein, er
+                      bleibt so, wie das Kreuzprodukt ihn liefert
     ================  ======================================================
     """
 
@@ -642,10 +646,12 @@ class STIL(object):
     vektorpfeil = True
     seite = None
     webseite = 'https://lehrerkoch.github.io/'
+    normale_kuerzen = False
 
 
 _STIL_FELDER = ('komma', 'stellen', 'trenner', 'spalten', 'kurz',
-                'umgebung', 'vektorpfeil', 'seite', 'webseite')
+                'umgebung', 'vektorpfeil', 'seite', 'webseite',
+                'normale_kuerzen')
 
 
 def einstellen(**felder):
@@ -771,13 +777,26 @@ PFEIL = Teil(' → ', r'\;\rightarrow\;')
 NAEH = Teil(' ≈ ', r'\approx ')
 
 
+def _gebrochen(x):
+    """Ist x eine Zahl, die kein ganzes Vielfaches ist (Bruch, Wurzelterm)?"""
+    if isinstance(x, Wurzel):
+        return True
+    return isinstance(x, Bruch) and x.denominator != 1
+
+
 def mal(*teile):
-    """``a·b·c`` – negative Zahlen werden geklammert."""
+    """``a·b·c`` – negative Zahlen werden geklammert, ein Bruch hinter dem
+    Malpunkt im Text auch (``2·(1/5)``)."""
     raus = []
     for i, t in enumerate(teile):
         if i:
             raus.append(MAL)
-        raus.append(klammer(t) if _negativ(t) else t)
+        if _negativ(t):
+            raus.append(klammer(t, gross=_gebrochen(t)))
+        elif i and _gebrochen(t):
+            raus.append(_klammer_text(t))
+        else:
+            raus.append(t)
     return Ausdruck(*raus)
 
 
@@ -801,16 +820,23 @@ def betrag(x):
 
 
 def wurzel_aus(x):
-    """``√(x)`` bzw. ``\\sqrt{x}``"""
+    """``√(x)`` bzw. ``\\sqrt{x}`` – Klammern im Text nur um Summen u. Ä."""
     innen = _text_von(x)
-    offen = '√(' if len(innen) > 1 else '√'
-    zu = ')' if len(innen) > 1 else ''
-    return Ausdruck(Teil(offen, r'\sqrt{'), x, Teil(zu, '}'))
+    klammern = not _atom(innen)
+    return Ausdruck(Teil('√(' if klammern else '√', r'\sqrt{'), x,
+                    Teil(')' if klammern else '', '}'))
 
 
 def quadrat(x):
-    """``x²``"""
-    k = klammer(x) if _negativ(x) or len(_text_von(x)) > 1 else x
+    """``x²`` – negative Zahlen, Brüche und Summen in Klammern, ``10²`` nicht."""
+    if _negativ(x) or _gebrochen(x):
+        k = klammer(x, gross=True)
+    elif isinstance(x, (int, Bruch)):
+        k = x
+    elif not _atom(_text_von(x)) or len(_text_von(x)) > 1:
+        k = klammer(x)
+    else:
+        k = x
     return Ausdruck(k, Teil('²', '^{2}'))
 
 
@@ -843,7 +869,8 @@ def bruchteil(z, n):
     """Ein Bruch aus zwei Formelstücken (im Text mit Klammern)."""
     zt, nt = _text_von(z), _text_von(n)
     zo = z if _atom(zt) else _klammer_text(z)
-    no = n if _atom(nt) else _klammer_text(n)
+    # 5√2 ist ein Produkt: 4/(5√2) statt 4/5√2
+    no = n if (_atom(nt) and not re.search(r'\d√', nt)) else _klammer_text(n)
     return Ausdruck(Teil('', r'\frac{'), zo, Teil('/', r'}{'), no, Teil('', r'}'))
 
 
@@ -886,13 +913,14 @@ class Schritt(object):
         self.glieder = []
         for g in glieder:
             if isinstance(g, tuple) and len(g) == 2 and isinstance(g[0], str) \
-                    and g[0] in ('=', '≈', '⇔', '≠', '<', '>', '≤', '≥', '|'):
+                    and g[0] in ('=', '≈', '⇔', '⇒', '≠', '<', '>', '≤', '≥', '|'):
                 self.glieder.append((g[0], g[1]))
             else:
                 self.glieder.append(('=', g))
         self.hinweis = hinweis
 
     _TEX_REL = {'=': '=', '≈': r'\approx', '⇔': r'\Leftrightarrow',
+                '⇒': r'\quad\Rightarrow\quad',
                 '≠': r'\neq', '<': '<', '>': '>', '≤': r'\le', '≥': r'\ge',
                 '|': r'\mid'}
 
@@ -951,11 +979,16 @@ class Schritt(object):
         if not self._umbruch():
             z = links + ' &'
             for i, (r, g) in enumerate(self._glieder()):
-                z += ('%s ' % rel(r) if i == 0 else ' %s ' % rel(r)) + _tex_von(g)
+                if i == 0 and not links:
+                    z += _tex_von(g)
+                else:
+                    z += ('%s ' % rel(r) if i == 0 else ' %s ' % rel(r)) + _tex_von(g)
             raus.append(z)
             return raus
         for i, (r, g) in enumerate(self._glieder()):
-            if i == 0:
+            if i == 0 and not links:
+                raus.append('&%s' % _tex_von(g))
+            elif i == 0:
                 raus.append('%s &%s %s' % (links, rel(r), _tex_von(g)))
             else:
                 raus.append('&%s %s' % (rel(r), _tex_von(g)))
@@ -982,7 +1015,8 @@ _TEX_ERSATZ = (('&', r'\&'), ('%', r'\%'), ('#', r'\#'), ('_', r'\_'),
                ('≥', r'$\ge$'), ('≠', r'$\neq$'),
                ('≈', r'$\approx$'), ('⇔', r'$\Leftrightarrow$'),
                ('∈', r'$\in$'), ('ℝ', r'$\mathbb{R}$'),
-               ('⊥', r'$\perp$'), ('∥', r'$\parallel$'))
+               ('⊥', r'$\perp$'), ('∥', r'$\parallel$'),
+               ('°', r'$^\circ$'), ('✓ ', ''), ('✗ ', ''), ('✓', ''), ('✗', ''))
 
 
 def _tex_schutz(s):
@@ -1501,6 +1535,13 @@ def _name_tex(name, vektor=True):
         if STIL.kurz:
             return r'\vecp{%s}' % name
         return r'\overrightarrow{%s}' % name if STIL.vektorpfeil else name
+    # n₁, u_g: Vektorpfeil auf den Buchstaben, der Index dahinter
+    m = re.match(r'^([A-Za-z])(?:_?([0-9A-Za-z])|([₁₂₃₄]))$', name)
+    if m:
+        index = m.group(2) or '₁₂₃₄'.index(m.group(3)) + 1
+        kern = (r'\vec %s' if STIL.kurz else r'\vec{%s}') % m.group(1) \
+            if STIL.vektorpfeil else m.group(1)
+        return '%s_{%s}' % (kern, index)
     return name
 
 
@@ -1516,10 +1557,11 @@ def _bez(obj, mit_koordinaten=True, vektor=None):
 
 
 def _bez_oder(obj, ersatz):
+    """Der Name des Objekts – sonst der Ersatzname (in LaTeX mit Pfeil)."""
     name = getattr(obj, 'name', '') or ''
     if name:
         return _bez(obj)
-    return Teil(ersatz, ersatz)
+    return Teil(ersatz, _name_tex(ersatz))
 
 
 # ====================================================================== #
@@ -1814,8 +1856,8 @@ class Vektor(object):
     @mit_weg
     def volumen(self, b, c, **kw):
         """Volumen des Spats aus drei Vektoren."""
-        b = Vektor(b)
-        c = Vektor(c)
+        b = b if isinstance(b, Vektor) else Vektor(b)
+        c = c if isinstance(c, Vektor) else Vektor(c)
         kp = self.kreuz(b)
         wert = kp.dot(c)
         erg = abs(Q(wert)) if not isinstance(wert, Wurzel) else abs(wert)
@@ -1830,7 +1872,7 @@ class Vektor(object):
     @mit_weg
     def flaeche(self, other, **kw):
         """Flächeninhalt des Parallelogramms aus zwei Vektoren."""
-        o = Vektor(other)
+        o = other if isinstance(other, Vektor) else Vektor(other)
         kp = self.kreuz(o)
         erg = kp.laenge()
         schritte = [hinweis('Flächeninhalt des Parallelogramms: A = |a × b|')]
@@ -1861,7 +1903,7 @@ class Vektor(object):
         L = self.laenge()
         erg = Vektor([a / L for a in self._koo])
         schritte = [_s_laenge(self),
-                    Schritt(Ausdruck(Teil('e', 'e'), Teil('', '')),
+                    Schritt(Ausdruck(Teil('e', r'\vec{e}'), Teil('', '')),
                             [Ausdruck(bruchteil(Teil('1'), betrag(_bez(self))), MAL,
                                       _bez(self)),
                              Ausdruck(bruchteil(Teil('1'), L), MAL, self),
@@ -1950,20 +1992,18 @@ class Vektor(object):
             return self.ist_orthogonal(other.n, **kw)
         o = self._gleich_dim(other)
         if self.ist_nullvektor() or o.ist_nullvektor():
-            k = Bruch(0)
-            erg = True
+            schritte = [hinweis('Der Nullvektor ist zu jedem Vektor kollinear.')]
+            return _ausgabe(Rechnung(True, schritte, 'Kollinear?'), **_kw(kw))
+        k, schritte = _kollinear_schritte(self, o, _bez(self), _bez(o))
+        erg = k is not None
+        if erg:
+            schritte.append(hinweis('Überall derselbe Faktor k = %s – die Vektoren '
+                                    'sind kollinear.' % zahl_text(k)))
+            schritte.append(Schritt(_bez(self), [mal(k, _bez(o)) if k != 1
+                                                 else _bez(o)]))
         else:
-            k = self.faktor_zu(o)
-            erg = k is not None
-        if erg and not o.ist_nullvektor() and k is not None:
-            s = Schritt(_bez(self), [mal(k, _bez(o)) if k != 1 else _bez(o)],
-                        hinweis='Es gibt ein Vielfaches – die Vektoren sind parallel.')
-            schritte = [Schritt(_bez(self), [self]), Schritt(_bez(o), [o]), s]
-        else:
-            schritte = [Schritt(_bez(self), [self]), Schritt(_bez(o), [o]),
-                        hinweis('Es gibt kein k mit %s = k·%s – '
-                                'die Vektoren sind nicht parallel.'
-                                % (_text_von(_bez(self)), _text_von(_bez(o))))]
+            schritte.append(hinweis('Die Zeilen liefern kein gemeinsames k – die '
+                                    'Vektoren sind nicht kollinear.'))
         return _ausgabe(Rechnung(erg, schritte, 'Kollinear?'), **_kw(kw))
 
     ist_parallel = ist_kollinear
@@ -1987,8 +2027,8 @@ class Vektor(object):
     @mit_weg
     def ist_komplanar(self, other1, other2, **kw):
         """Liegen die drei Vektoren in einer Ebene?"""
-        a = Vektor(other1)
-        b = Vektor(other2)
+        a = other1 if isinstance(other1, Vektor) else Vektor(other1)
+        b = other2 if isinstance(other2, Vektor) else Vektor(other2)
         if len({self.dimension, a.dimension, b.dimension}) != 1:
             raise DimensionsFehler('verschiedene Dimensionen')
         if self.dimension == 3:
@@ -2009,22 +2049,46 @@ class Vektor(object):
 
     @mit_weg
     def als_linearkombination(self, other1, other2, **kw):
-        """Schreibt den Vektor als ``r·u + s·v`` (oder None)."""
-        u = Vektor(other1)
-        v = Vektor(other2)
-        lg = loese([u, v], self, _weg=True)
-        if lg.ergebnis.art != 'eindeutig':
-            erg = None
+        """Schreibt den Vektor als ``r·u + s·v`` (oder None).
+
+        Der Lösungsweg schreibt das Gleichungssystem zeilenweise auf, löst
+        zwei Zeilen und prüft die dritte – wie auf der Webseite."""
+        u = other1 if isinstance(other1, Vektor) else Vektor(other1)
+        v = other2 if isinstance(other2, Vektor) else Vektor(other2)
+        if len({self.dimension, u.dimension, v.dimension}) != 1:
+            raise DimensionsFehler('verschiedene Dimensionen')
+        nu, nv, nw = _bez(u), _bez(v), _bez(self)
+        schritte = [Schritt(Ausdruck(Teil('r'), MAL, nu, PLUS, Teil('s'), MAL, nv),
+                            [nw], hinweis='Ansatz: Gesucht sind Zahlen r und s mit')]
+        if any(getattr(x, 'name', '') for x in (u, v, self)):
+            schritte.append(Schritt(Ausdruck(Teil('r'), MAL, u, PLUS, Teil('s'), MAL, v),
+                                    [self]))
+        n = self.dimension
+        if n not in (2, 3):
+            lg = loese([u, v], self, _weg=True)
+            erg = tuple(lg.ergebnis.werte) if lg.ergebnis.art == 'eindeutig' else None
+            schritte += lg.schritte
         else:
-            r, s = lg.ergebnis.werte[0], lg.ergebnis.werte[1]
-            erg = (r, s)
-        schritte = [hinweis('Ansatz: %s = r·%s + s·%s'
-                            % (_text_von(_bez(self)), _text_von(_bez(u)),
-                               _text_von(_bez(v))))]
-        schritte += lg.schritte
+            zeilen = [_Zeile(0, [(u[i], 'r'), (v[i], 's')], self[i], (),
+                             marke=_ROEM[i]) for i in range(n)]
+            schritte.append(_zeilen_block(zeilen, 'Zeilenweise aufgeschrieben:'))
+            if n == 2:
+                werte, st = _loese_paar(zeilen[0], zeilen[1], ['r', 's'])
+                art = 'eindeutig' if werte else 'abhaengig'
+            else:
+                werte, st, art = _loese_drei_zwei(zeilen, ['r', 's'], sortieren=False)
+            schritte += st
+            if art == 'abhaengig':
+                lg = loese([u, v], self)
+                werte = None
+                schritte.append(hinweis(
+                    'Die beiden Vektoren sind parallel – r und s sind nicht eindeutig.'
+                    if lg.art == 'unendlich' else
+                    'Die beiden Vektoren sind parallel – so geht es nicht.'))
+            erg = (werte['r'], werte['s']) if werte else None
         if erg is not None:
-            schritte.append(Schritt(_bez(self),
-                                    [summe(mal(erg[0], _bez(u)), mal(erg[1], _bez(v)))]))
+            schritte.append(Schritt(nw, [summe(mal(erg[0], nu), mal(erg[1], nv))],
+                                    hinweis='Ergebnis:'))
         else:
             schritte.append(hinweis('Das Gleichungssystem ist nicht eindeutig '
                                     'lösbar – keine Linearkombination.'))
@@ -2044,7 +2108,7 @@ class Vektor(object):
         erg = o * k
         schritte = [hinweis('Projektion: p = (a·b)/(b·b) · b'),
                     _s_dot(self, o, sk), _s_dot(o, o, nn),
-                    Schritt(Teil('p'), [Ausdruck(bruchteil(sk, nn), MAL, _bez(o)),
+                    Schritt(Teil('p', r'\vec{p}'), [Ausdruck(bruchteil(sk, nn), MAL, _bez(o)),
                                         Ausdruck(bruchteil(sk, nn), MAL, o), erg])]
         return _ausgabe(Rechnung(erg, schritte, 'Projektion'), **_kw(kw))
 
@@ -2084,7 +2148,9 @@ class Vektor(object):
                              kos] + ([] if (isinstance(kos, Bruch) and kos.denominator == 1)
                                      else [('≈', gerundet(kos, 4))])),
                     Schritt(Teil('α', r'\alpha'),
-                            [('=' if (to_degree and abs(wert - round(wert)) < 1e-9) else '≈',
+                            [Teil('%s⁻¹(%s)' % (op, _text_von(kos)),
+                                  r'\%s^{-1}\left(%s\right)' % (op, _tex_von(kos))),
+                             ('=' if (to_degree and abs(wert - round(wert)) < 1e-9) else '≈',
                               Ausdruck(erg, GRAD) if to_degree else erg)])]
         if gegenwinkel:
             schritte.insert(0, hinweis('Der Winkel zur Ebene ergänzt den Winkel '
@@ -2103,11 +2169,13 @@ class Vektor(object):
         o = self._gleich_dim(other)
         erg = (self + o) / 2 if not isinstance(self, Punkt) else \
             Punkt([(a + b) / 2 for a, b in zip(self._koo, o._koo)])
+        summe_v = Vektor([a + b for a, b in zip(self._koo, o._koo)])
         s = Schritt(Teil('M', 'M'),
                     [Ausdruck(Teil('½', r'\tfrac{1}{2}'), MAL,
                               klammer(summe(_bez(self), _bez(o)), gross=True)),
                      Ausdruck(Teil('½', r'\tfrac{1}{2}'), MAL,
                               klammer(summe(self, o), gross=True)),
+                     Ausdruck(Teil('½', r'\tfrac{1}{2}'), MAL, summe_v),
                      erg])
         return _ausgabe(Rechnung(erg, [s], 'Mittelpunkt'), **_kw(kw))
 
@@ -2293,25 +2361,35 @@ def _zeile(name, kern, opt=None):
 # ---------------------------------------------------------------------- #
 
 def _s_laenge(v, links=None):
-    """``|a| = |(1|2|3)| = √(1²+2²+3²) = √14 ≈ 3,74``"""
-    L = wurzel(sum((a * a for a in v._koo), Bruch(0)))
+    """``|a| = |(1|2|3)| = √(1²+2²+3²) = √(1+4+9) = √14 ≈ 3,74`` – immer mit
+    der Summe unter der Wurzel, bevor die Wurzel gezogen wird
+    (``√(4 + 9 + 36) = √49 = 7``)."""
+    S = sum((a * a for a in v._koo), Bruch(0))
+    L = wurzel(S)
     glieder = [betrag(v),
                wurzel_aus(summe(*[quadrat(a) for a in v._koo])),
-               wurzel_aus(summe(*[a * a for a in v._koo])),
-               L]
+               wurzel_aus(summe(*[a * a for a in v._koo]))]
+    if len(v._koo) > 1:
+        glieder.append(wurzel_aus(S))
+    if _text_von(L) != _text_von(glieder[-1]):
+        glieder.append(L)
     if not ist_ganz(L) or isinstance(L, Wurzel):
         glieder.append(('≈', gerundet(L)))
     return Schritt(links if links is not None else betrag(_bez(v)), glieder)
 
 
 def _s_dot(a, b, erg=None, links=None):
-    """Ein Skalarprodukt-Schritt."""
+    """Ein Skalarprodukt-Schritt: ``(1|2|3)·(4|5|6) = 1·4 + 2·5 + 3·6
+    = 4 + 10 + 18 = 32`` – mit den ausgerechneten Produkten."""
     if erg is None:
         erg = a.dot(b)
+    glieder = [Ausdruck(a, MAL, b),
+               summe(*[mal(x, y) for x, y in zip(a._koo, b._koo)])]
+    if len(a._koo) > 1:
+        glieder.append(summe(*[x * y for x, y in zip(a._koo, b._koo)]))
+    glieder.append(erg)
     return Schritt(links if links is not None else Ausdruck(_bez(a), MAL, _bez(b)),
-                   [Ausdruck(a, MAL, b),
-                    summe(*[mal(x, y) for x, y in zip(a._koo, b._koo)]),
-                    erg])
+                   glieder)
 
 
 def _kreuz_zeilen(a, b, erg, links=None):
@@ -2328,6 +2406,670 @@ def _kreuz_zeilen(a, b, erg, links=None):
                        % r'\\'.join(_tex_von(x) for x in inhalt)),
                   erg])
     return [s1]
+# ---------------------------------------------------------------------- #
+#  Gleichungen wie auf der Webseite: zeilenweise, sortiert, gelöst       #
+#  (statt erweiterter Koeffizientenmatrix)                               #
+# ---------------------------------------------------------------------- #
+
+_ROEM = ('I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X')
+
+
+def _term(konst, glieder, tex=False):
+    """Linearer Term ``2 + 3r - s``: Nullen fallen weg, der Faktor 1 bleibt
+    unsichtbar.  ``glieder`` ist eine Liste von Paaren (Koeffizient, Name)."""
+    zahl = zahl_tex if tex else zahl_text
+    teile = []
+    if konst != 0:
+        teile.append((konst < 0, zahl(abs(konst))))
+    for k, name in glieder:
+        if k == 0:
+            continue
+        a = abs(k)
+        if a == 1:
+            c = name
+        elif not tex and isinstance(a, Bruch) and a.denominator != 1:
+            c = '%s·%s' % (zahl(a), name)          # 1/2·r statt 1/2r
+        else:
+            c = '%s%s' % (zahl(a), name)
+        teile.append((k < 0, c))
+    if not teile:
+        return '0'
+    s = ('-' if teile[0][0] else '') + teile[0][1]
+    for neg, c in teile[1:]:
+        s += (' - ' if neg else ' + ') + c
+    return s
+
+
+def _wert_klammer(w, tex=False):
+    """Ein eingesetzter Wert: negative (und im Text gebrochene) Zahlen in
+    Klammern, in LaTeX mit ``\\left( … \\right)``."""
+    if tex:
+        t = zahl_tex(w)
+        return r'\left(%s\right)' % t if w < 0 else t
+    t = zahl_text(w)
+    if w < 0 or '/' in t:
+        return '(%s)' % t
+    return t
+
+
+def _eingesetzt(konst, glieder, werte, tex=False):
+    """Der Term mit eingesetzten Werten: ``2 + 2·(1/5)`` bzw. LaTeX."""
+    zahl = zahl_tex if tex else zahl_text
+    punkt = r'\cdot ' if tex else '·'
+    teile = []
+    if konst != 0:
+        teile.append((konst < 0, zahl(abs(konst))))
+    for k, name in glieder:
+        if k == 0:
+            continue
+        w = werte[name]
+        if k == 1 or k == -1:
+            # ±r mit r = w: Vorzeichen zusammenfassen
+            wert = k * w
+            teile.append((wert < 0, zahl(abs(wert))))
+        else:
+            teile.append((k < 0, '%s%s%s' % (zahl(abs(k)), punkt,
+                                             _wert_klammer(w, tex))))
+    if not teile:
+        return '0'
+    s = ('-' if teile[0][0] else '') + teile[0][1]
+    for neg, c in teile[1:]:
+        s += (' - ' if neg else ' + ') + c
+    return s
+
+
+class _Zeile(object):
+    """Eine lineare Gleichung ``links = rechts``; jede Seite ist eine
+    Konstante plus Vielfache von Unbekannten."""
+
+    __slots__ = ('lk', 'lg', 'rk', 'rg', 'marke')
+
+    def __init__(self, lk, lg, rk=Bruch(0), rg=(), marke=''):
+        self.lk, self.lg = Q(lk), [(Q(k), n) for k, n in lg]
+        self.rk, self.rg = Q(rk), [(Q(k), n) for k, n in rg]
+        self.marke = marke
+
+    # ---- Werte ------------------------------------------------------- #
+    def _gedreht(self):
+        """Stehen die Unbekannten nur rechts (3 = 1 + 2r), wird beim Sortieren
+        die Seite getauscht: 2r = 2 statt -2r = -2."""
+        return not any(k != 0 for k, _ in self.lg) and any(k != 0 for k, _ in self.rg)
+
+    def koeff(self, name):
+        """Koeffizient von ``name`` nach dem Sortieren (Unbekannte links)."""
+        k = (sum((k for k, n in self.lg if n == name), Bruch(0))
+             - sum((k for k, n in self.rg if n == name), Bruch(0)))
+        return -k if self._gedreht() else k
+
+    def rechte(self):
+        """Die Zahl rechts nach dem Sortieren."""
+        return self.lk - self.rk if self._gedreht() else self.rk - self.lk
+
+    def sortiert(self, namen, marke=None):
+        return _Zeile(0, [(self.koeff(n), n) for n in namen], self.rechte(), (),
+                      marke=self.marke + "'" if marke is None else marke)
+
+    def links_wert(self, werte):
+        return self.lk + sum((k * werte[n] for k, n in self.lg), Bruch(0))
+
+    def rechts_wert(self, werte):
+        return self.rk + sum((k * werte[n] for k, n in self.rg), Bruch(0))
+
+    # ---- Schreiben --------------------------------------------------- #
+    def seiten(self, tex=False):
+        return _term(self.lk, self.lg, tex), _term(self.rk, self.rg, tex)
+
+    def eingesetzt(self, werte, tex=False):
+        return (_eingesetzt(self.lk, self.lg, werte, tex),
+                _eingesetzt(self.rk, self.rg, werte, tex))
+
+
+def _marke_tex(m):
+    return r'\text{%s}' % m if m else ''
+
+
+def _zeilen_block(zeilen, hinweis=None, anhang=None):
+    """Mehrere Gleichungen untereinander, am Gleichheitszeichen ausgerichtet –
+    im Text mit Leerzeichen, in LaTeX als ``array``.
+
+    ``anhang`` (optional): je Zeile ein Paar (Text, LaTeX), das hinter der
+    Gleichung steht, z. B. ``⇒ k = 2``.
+    """
+    anhang = anhang or [None] * len(zeilen)
+    links = [z.seiten()[0] for z in zeilen]
+    rechts = [z.seiten()[1] for z in zeilen]
+    marken = [(z.marke + ':') if z.marke else '' for z in zeilen]
+    bm = max(len(m) for m in marken)
+    bl = max(len(s) for s in links)
+    br = max(len(s) for s in rechts)
+    ztext = []
+    for m, l, r, a in zip(marken, links, rechts, anhang):
+        z = (m.ljust(bm) + '  ' if bm else '') + l.rjust(bl) + ' = ' + r
+        if a:
+            z = z.ljust((bm + 2 if bm else 0) + bl + 3 + br) + '   ' + a[0]
+        ztext.append(z.rstrip())
+    spalten = ('l@{\\quad}' if bm else '') + 'r@{\\;}c@{\\;}l' + \
+        ('@{\\quad}l' if any(anhang) else '')
+    ztex = []
+    for z, a in zip(zeilen, anhang):
+        l, r = z.seiten(tex=True)
+        zelle = ([_marke_tex(z.marke + ':')] if bm else []) + [l, '=', r]
+        if any(anhang):
+            zelle.append(a[1] if a else '')
+        ztex.append(' & '.join(zelle))
+    tex = r'&\begin{array}{%s}%s\end{array}' % (spalten, r' \\ '.join(ztex))
+    return Block(ztext, [tex], hinweis)
+
+
+def _kette(links, glieder, hinweis=None):
+    """Eine Äquivalenzkette ``a = b ⇔ c = d`` in einer Zeile.
+
+    ``links`` ist ein Paar (Text, LaTeX), ``glieder`` sind Paare
+    (Relation, (Text, LaTeX))."""
+    t = links[0]
+    x = links[1] + ' &'
+    for i, (rel, (gt, gx)) in enumerate(glieder):
+        t += ' %s %s' % (rel, gt)
+        x += (' ' if i else '') + {'=': '=', '⇔': r'\;\Leftrightarrow\;',
+                                   '≠': r'\neq', '⇒': r'\quad\Rightarrow\quad'
+                                   }.get(rel, rel) + ' ' + gx
+    return _Rohzeile(t, x, hinweis)
+
+
+class _Rohzeile(object):
+    """Eine fertige Zeile mit eigenem Text und LaTeX (für Ketten)."""
+
+    __slots__ = ('t', 'x', 'hinweis')
+
+    def __init__(self, t, x, hinweis=None):
+        self.t, self.x, self.hinweis = t, x, hinweis
+
+    def zeilen(self):
+        return ([self.hinweis] if self.hinweis else []) + [self.t]
+
+    def tex_zeilen(self):
+        raus = [r'&\text{%s}' % _tex_schutz(self.hinweis)] if self.hinweis else []
+        return raus + [self.x]
+
+    def text(self):
+        return '\n'.join(self.zeilen())
+
+    def __str__(self):
+        return self.text()
+
+
+def _aufloesen(k, name, rest):
+    """``k·name = rest`` nach ``name`` auflösen: Glieder der Kette
+    (``9t = -20 ⇔ t = -20/9``, ``4z = 12 ⇔ z = 12/4 = 3``)."""
+    wert = rest / k
+    if k == 1:
+        return [], wert
+    if k == -1 or rest == 0:
+        return [('⇔', ('%s = %s' % (name, zahl_text(wert)),
+                       '%s = %s' % (name, zahl_tex(wert))))], wert
+    z, n = (rest, k) if k > 0 else (-rest, -k)
+    if all(isinstance(x, Bruch) and x.denominator == 1 for x in (z, n)):
+        bt = '%s/%s' % (zahl_text(z), zahl_text(n))
+        bx = r'%s\frac{%s}{%s}' % ('-' if z < 0 else '', zahl_tex(abs(z)), zahl_tex(n))
+    else:
+        bt = '%s/%s' % (_wert_klammer(z), _wert_klammer(n))
+        bx = r'\frac{%s}{%s}' % (zahl_tex(z), zahl_tex(n))
+    kette_t = '%s = %s' % (name, bt)
+    kette_x = '%s = %s' % (name, bx)
+    if zahl_text(wert) != bt:
+        kette_t += ' = ' + zahl_text(wert)
+        kette_x += ' = ' + zahl_tex(wert)
+    return [('⇔', (kette_t, kette_x))], wert
+
+
+def _loese_paar(z1, z2, namen):
+    """Zwei sortierte Gleichungen ``a·p + b·q = c`` lösen – so wie auf der
+    Webseite: eine Zeile ohne Unbekannte nutzen, sonst eliminieren und
+    einsetzen.  Liefert (Werte, Schritte) oder (None, Schritte)."""
+    p, q = namen
+    a1, b1, c1 = z1.koeff(p), z1.koeff(q), z1.rechte()
+    a2, b2, c2 = z2.koeff(p), z2.koeff(q), z2.rechte()
+    m1, m2 = z1.marke, z2.marke
+    det = a1 * b2 - a2 * b1
+    if det == 0:
+        return None, []
+    schritte = []
+
+    def direkt(z, m, ohne, mit):
+        k = z.koeff(mit)
+        glieder, wert = _aufloesen(k, mit, z.rechte())
+        lt = _term(0, [(k, mit)])
+        lx = _term(0, [(k, mit)], tex=True)
+        schritte.append(_kette((lt, lx), [('=', (zahl_text(z.rechte()),
+                                                 zahl_tex(z.rechte())))] + glieder,
+                               hinweis='Zeile %s enthält kein %s – sie liefert %s '
+                                       'direkt:' % (m, ohne, mit)))
+        return wert
+
+    def einsetzen(z, m, bekannt, wert, gesucht):
+        k = z.koeff(gesucht)
+        kb = z.koeff(bekannt)
+        werte = {bekannt: wert}
+        # die Zeile in ihrer Reihenfolge, der bekannte Wert eingesetzt
+        teile_t, teile_x = [], []
+        for name in namen:
+            kk = z.koeff(name)
+            if kk == 0:
+                continue
+            if name == gesucht:
+                t_ = _term(0, [(kk, name)])
+                x_ = _term(0, [(kk, name)], tex=True)
+            else:
+                t_ = _eingesetzt(0, [(kk, name)], werte)
+                x_ = _eingesetzt(0, [(kk, name)], werte, tex=True)
+            teile_t.append(t_)
+            teile_x.append(x_)
+        gl_t, gl_x = teile_t[0], teile_x[0]
+        for t_, x_ in zip(teile_t[1:], teile_x[1:]):
+            vz = ' - ' if t_.startswith('-') else ' + '
+            gl_t += vz + t_.lstrip('-')
+            gl_x += vz + x_.lstrip('-')
+        rest = z.rechte() - kb * wert
+        kette = [('=', (zahl_text(z.rechte()), zahl_tex(z.rechte())))]
+        if kb * wert != 0:
+            kette.append(('⇔', ('%s = %s' % (_term(0, [(k, gesucht)]), zahl_text(rest)),
+                                '%s = %s' % (_term(0, [(k, gesucht)], tex=True),
+                                             zahl_tex(rest)))))
+        g2, w2 = _aufloesen(k, gesucht, rest)
+        kette += g2
+        schritte.append(_kette((gl_t, gl_x), kette,
+                               hinweis='%s in Zeile %s einsetzen:' % (bekannt, m)))
+        return w2
+
+    if a1 == 0 or a2 == 0:
+        z, m, o, om = (z1, m1, z2, m2) if a1 == 0 else (z2, m2, z1, m1)
+        wq = direkt(z, m, p, q)
+        wp = einsetzen(o, om, q, wq, p)
+    elif b1 == 0 or b2 == 0:
+        z, m, o, om = (z1, m1, z2, m2) if b1 == 0 else (z2, m2, z1, m1)
+        wp = direkt(z, m, q, p)
+        wq = einsetzen(o, om, p, wp, q)
+    else:
+        if all(isinstance(x, Bruch) and x.denominator == 1 for x in (a1, a2)):
+            g = ggt(a1, a2)
+        else:
+            g = Bruch(1)
+        f1, f2 = a2 / g, a1 / g                    # f1·I - f2·II: p fällt weg
+        if f1 < 0:
+            f1, f2 = -f1, -f2
+        nb = b1 * f1 - b2 * f2
+        nc = c1 * f1 - c2 * f2
+        vor1 = '' if f1 == 1 else zahl_text(f1) + '·'
+        vor2 = '' if abs(f2) == 1 else zahl_text(abs(f2)) + '·'
+        kombi = '%s%s %s %s%s' % (vor1, m1, '-' if f2 > 0 else '+', vor2, m2)
+        glieder, wq = _aufloesen(nb, q, nc)
+        schritte.append(_kette((_term(0, [(nb, q)]), _term(0, [(nb, q)], tex=True)),
+                               [('=', (zahl_text(nc), zahl_tex(nc)))] + glieder,
+                               hinweis='%s eliminieren: %s (dabei fällt %s weg)'
+                                       % (p, kombi, p)))
+        wp = einsetzen(z1, m1, q, wq, p)
+    return {p: wp, q: wq}, schritte
+
+
+def _probe(z, werte, original=None):
+    """Probe in einer Zeile: Werte einsetzen, beide Seiten ausrechnen
+    (``2 + 2·(1/5) = 1 + 3/5 ⇔ 12/5 = 8/5``)."""
+    zz = original if original is not None else z
+    l, r = zz.links_wert(werte), zz.rechts_wert(werte)
+    lt, rt = zz.eingesetzt(werte)
+    lx, rx = zz.eingesetzt(werte, tex=True)
+    ok = (l == r)
+    kette = [('=', (rt, rx))]
+    if (lt, rt) != (zahl_text(l), zahl_text(r)):
+        kette.append(('⇔', ('%s = %s' % (zahl_text(l), zahl_text(r)),
+                            '%s = %s' % (zahl_tex(l), zahl_tex(r)))))
+    zeile = _kette((lt, lx), kette, hinweis='Probe in Zeile %s:' % zz.marke)
+    schluss = hinweis('✓ Die Gleichung ist erfüllt.' if ok else
+                      '✗ Widerspruch – die Gleichung ist nicht erfüllt.')
+    return ok, [zeile, schluss]
+
+
+def _loese_drei_zwei(zeilen, namen, sortieren=True):
+    """Drei Gleichungen mit zwei Unbekannten (Geraden schneiden, Punktprobe in
+    der Parameterform, Linearkombination): zwei Zeilen lösen, die dritte
+    entscheidet.  Liefert (Werte oder None, Schritte, Art) mit Art
+    ``'eindeutig'``, ``'keine'`` oder ``'unendlich'``."""
+    schritte = []
+    sort = [z.sortiert(namen) for z in zeilen]
+    if sortieren:
+        schritte.append(_zeilen_block(sort, 'Nach den Unbekannten sortiert:'))
+    paare = [(0, 1), (0, 2), (1, 2)]
+    # zuerst ein Paar, in dem eine Zeile eine Unbekannte nicht enthält
+    def det(i, j):
+        a, b = sort[i], sort[j]
+        return a.koeff(namen[0]) * b.koeff(namen[1]) - b.koeff(namen[0]) * a.koeff(namen[1])
+    gueltig = [pq for pq in paare if det(*pq) != 0]
+    if not gueltig:
+        # alle Paare abhängig: die Spalten sind parallel
+        return None, schritte + [hinweis('Die Zeilen sind voneinander abhängig.')], \
+            'abhaengig'
+    leicht = [pq for pq in gueltig
+              if any(sort[i].koeff(n) == 0 for i in pq for n in namen)]
+    i, j = (gueltig[0] if (0, 1) in gueltig else (leicht or gueltig)[0])
+    k = ({0, 1, 2} - {i, j}).pop()
+    schritte.append(hinweis('Zwei Zeilen genügen, um %s und %s zu bestimmen – '
+                            'hier %s und %s:' % (namen[0], namen[1],
+                                                 sort[i].marke, sort[j].marke)))
+    werte, st = _loese_paar(sort[i], sort[j], namen)
+    schritte += st
+    ok, st = _probe(sort[k], werte, original=zeilen[k])
+    schritte += st
+    return (werte if ok else None), schritte, ('eindeutig' if ok else 'keine')
+
+
+def _zeilen_aus_vektoren(links_konst, links_vek, rechts_konst, rechts_vek, start=0):
+    """Eine Vektorgleichung ``p + r·u = q + s·v`` zeilenweise.
+
+    ``links_vek``/``rechts_vek`` sind Listen von Paaren (Vektor, Name)."""
+    n = len(links_konst)
+    raus = []
+    for i in range(n):
+        raus.append(_Zeile(links_konst[i], [(v[i], nm) for v, nm in links_vek],
+                           rechts_konst[i], [(v[i], nm) for v, nm in rechts_vek],
+                           marke=_ROEM[start + i]))
+    return raus
+
+
+def _vielfaches_zeilen(a, b, k='k'):
+    """``a = k·b`` zeilenweise prüfen (wie auf der Webseite):
+    ``I: 4 = k·2 ⇒ k = 2``.  Liefert (k oder None, Schritte)."""
+    werte = []
+    ztext, ztex = [], []
+    breite_l = max(len(zahl_text(x)) for x in a)
+    for i, (x, y) in enumerate(zip(a._koo, b._koo)):
+        m = _ROEM[i]
+        lt = zahl_text(x).rjust(breite_l)
+        rt = '%s·%s' % (k, _wert_klammer(y))
+        rx = r'%s\cdot %s' % (k, _wert_klammer(y, tex=True))
+        if y == 0:
+            if x == 0:
+                at, ax = 'für jedes %s erfüllt' % k, r'\text{für jedes }%s' % k
+                werte.append(None)
+            else:
+                at, ax = 'Widerspruch', r'\text{Widerspruch}'
+                werte.append('nie')
+        else:
+            q = x / y
+            werte.append(q)
+            at, ax = '⇒ %s = %s' % (k, zahl_text(q)), r'\Rightarrow\; %s = %s' % (k, zahl_tex(q))
+        ztext.append('%s %s = %s   %s' % ((m + ':').ljust(4), lt, rt.ljust(8), at))
+        ztex.append(r'\text{%s:} & %s & = & %s & %s' % (m, zahl_tex(x), rx, ax))
+    tex = r'&\begin{array}{l@{\quad}r@{\;}c@{\;}l@{\qquad}l}%s\end{array}' % r' \\ '.join(ztex)
+    blk = Block(ztext, [tex], None)
+    feste = [w for w in werte if w is not None]
+    if 'nie' in feste:
+        return None, [blk]
+    if not feste:
+        return Bruch(0), [blk]
+    if all(w == feste[0] for w in feste):
+        return feste[0], [blk]
+    return None, [blk]
+
+
+def _kollinear_schritte(a, b, na, nb):
+    """Ansatz ``a = k·b`` und zeilenweise k bestimmen (wie auf der Webseite).
+    Liefert (k oder None, Schritte)."""
+    schritte = [Schritt(na, [Ausdruck(Teil('k'), MAL, nb)],
+                        hinweis='Ansatz: Gibt es eine Zahl k mit')]
+    if _text_von(na) != _text_von(a) or _text_von(nb) != _text_von(b):
+        schritte.append(Schritt(a.kopie(name=''),
+                                [Ausdruck(Teil('k'), MAL, b.kopie(name=''))]))
+    k, blk = _vielfaches_zeilen(a, b)
+    return k, schritte + blk
+
+
+def _parameter_zeilen(punkt, stuetz, rv, name):
+    """Punktprobe zeilenweise: ``I: 3 = 1 + r ⇒ r = 2``.
+    Liefert (gemeinsamer Wert oder None, Block)."""
+    zeilen, anhang, werte = [], [], []
+    for i, (x, c, y) in enumerate(zip(punkt, stuetz, rv)):
+        zeilen.append(_Zeile(x, [], c, [(y, name)], marke=_ROEM[i]))
+        if y == 0:
+            if x == c:
+                anhang.append(('(für jedes %s erfüllt)' % name,
+                               r'\text{für jedes }%s\text{ erfüllt}' % name))
+                werte.append(None)
+            else:
+                anhang.append(('Widerspruch', r'\text{Widerspruch}'))
+                werte.append('nie')
+        else:
+            w = (Q(x) - c) / y
+            werte.append(w)
+            anhang.append(('⇒ %s = %s' % (name, zahl_text(w)),
+                           r'\Rightarrow\; %s = %s' % (name, zahl_tex(w))))
+    blk = _zeilen_block(zeilen, 'Zeilenweise nach %s auflösen:' % name, anhang)
+    feste = [w for w in werte if w is not None]
+    if 'nie' in feste or not feste:
+        return (None if 'nie' in feste else Bruch(0)), blk
+    if all(w == feste[0] for w in feste):
+        return feste[0], blk
+    return None, blk
+
+
+def _lage_geraden(g, h):
+    """Lage zweier Geraden wie auf der Webseite: Richtungsvektoren
+    vergleichen, dann Punktprobe oder Gleichsetzen.
+    Liefert (Lage, Schritte, Schnittpunkt oder None)."""
+    r = g.variable
+    s = h.variable if h.variable != r else ('s' if r != 's' else 't')
+    nug = _bez_oder(g.rv, 'u_%s' % g.name if g.name and len(g.name) == 1 else 'u')
+    nuh = _bez_oder(h.rv, 'u_%s' % h.name if h.name and len(h.name) == 1 else 'v')
+    gn, hn = g.name or 'g', h.name or 'h'
+    k, st = _kollinear_schritte(h.rv, g.rv, nuh, nug)
+    schritte = [hinweis('Richtungsvektoren vergleichen:')] + st
+    if k is not None:
+        schritte.append(hinweis('Vielfache – die Geraden sind parallel oder '
+                                'identisch.'))
+        schritte.append(hinweis('Punktprobe mit dem Stützpunkt von %s:' % hn))
+        probe = g.hat_punkt(h.stuetz, _weg=True)
+        schritte += probe.schritte
+        lage = 'identisch' if probe.ergebnis else 'parallel'
+        schritte.append(hinweis('Die Geraden sind identisch.' if probe.ergebnis
+                                else 'Die Geraden sind echt parallel.'))
+        return lage, schritte, None
+    schritte.append(hinweis('Keine Vielfachen – die Geraden schneiden sich oder '
+                            'sind windschief.'))
+    schritte.append(Schritt(Ausdruck(g.stuetz.ortsvektor.kopie(name=''), PLUS, Teil(r), MAL,
+                                     g.rv.kopie(name='')),
+                            [Ausdruck(h.stuetz.ortsvektor.kopie(name=''), PLUS, Teil(s),
+                                      MAL, h.rv.kopie(name=''))],
+                            hinweis='Geradengleichungen gleichsetzen:'))
+    zeilen = _zeilen_aus_vektoren(g.stuetz._koo, [(g.rv, r)], h.stuetz._koo, [(h.rv, s)])
+    schritte.append(_zeilen_block(zeilen, 'Zeilenweise aufgeschrieben:'))
+    if g.dimension == 2:
+        sort = [z.sortiert([r, s]) for z in zeilen]
+        schritte.append(_zeilen_block(sort, 'Nach den Parametern sortiert:'))
+        werte, st = _loese_paar(sort[0], sort[1], [r, s])
+        art = 'eindeutig'
+    else:
+        werte, st, art = _loese_drei_zwei(zeilen, [r, s])
+    schritte += st
+    if art == 'eindeutig':
+        P = g.punkt(werte[r])
+        schritte.append(Schritt(Teil('OS', r'\overrightarrow{OS}'),
+                                [Ausdruck(g.stuetz.ortsvektor.kopie(name=''), PLUS,
+                                          mal(werte[r], g.rv.kopie(name=''))),
+                                 P.ortsvektor.kopie(name='')],
+                                hinweis='%s = %s in die Gleichung von %s einsetzen:'
+                                        % (r, zahl_text(werte[r]), gn)))
+        schritte.append(hinweis('Die Geraden schneiden sich im Punkt S%s.'
+                                % P.text(mit_name=False)))
+        return 'schneidend', schritte, P
+    schritte.append(hinweis('Das Gleichungssystem hat keine Lösung – die Geraden '
+                            'sind windschief.'))
+    return 'windschief', schritte, None
+
+
+def _einsetzen_schritte(E, g, punktname, einleitung):
+    """Die Gerade in die Koordinatenform einsetzen, zusammenfassen, nach dem
+    Parameter auflösen und den Punkt ausrechnen (Webseite).
+    Liefert (Parameter, Punkt, Schritte)."""
+    v = g.variable
+    sk = E.n.dot(g.rv)
+    sk0 = E.n.dot(g.stuetz.ortsvektor)
+    t = (E.d - sk0) / sk
+    erg = g.punkt(t)
+    zeilen, ztex = [], []
+    for i in range(E.dimension):
+        if E.n[i] == 0:
+            continue
+        c = Q(E.n[i])
+        a = abs(c)
+        ct = '' if a == 1 else zahl_text(a) + '·'
+        cx = '' if a == 1 else zahl_tex(a) + r'\cdot '
+        kern, kernx = g._koordinate(i), g._koordinate(i, tex=True)
+        if _atom(kern):
+            st, sx = ct + kern, cx + kernx
+        else:
+            st, sx = '%s(%s)' % (ct, kern), r'%s\left(%s\right)' % (cx, kernx)
+        if not zeilen:
+            zeilen.append(('-' if c < 0 else '') + st)
+            ztex.append(('-' if c < 0 else '') + sx)
+        else:
+            zeilen.append(('- ' if c < 0 else '+ ') + st)
+            ztex.append(('- ' if c < 0 else '+ ') + sx)
+    rest = E.d - sk0
+    kette = [('=', (zahl_text(E.d), zahl_tex(E.d)))]
+    if sk0 != 0:
+        kette.append(('⇔', ('%s = %s' % (_term(0, [(sk, v)]), zahl_text(rest)),
+                            '%s = %s' % (_term(0, [(sk, v)], tex=True), zahl_tex(rest)))))
+    gl, t2 = _aufloesen(sk, v, rest)
+    kette += gl
+    links = (_term(sk0, [(sk, v)]), _term(sk0, [(sk, v)], tex=True))
+    o = 'O' + punktname
+    schritte = [hinweis(einleitung),
+                Schritt(Teil(' '.join(zeilen), ' '.join(ztex)), [E.d]),
+                _kette(links, kette, hinweis='Zusammenfassen und nach %s auflösen:' % v),
+                Schritt(Teil(o, r'\overrightarrow{%s}' % o),
+                        [Ausdruck(g.stuetz.ortsvektor.kopie(name=''), PLUS,
+                                  mal(t, g.rv.kopie(name=''))),
+                         erg.ortsvektor.kopie(name='')],
+                        hinweis='%s = %s in die Geradengleichung einsetzen:'
+                                % (v, zahl_text(t)))]
+    return t, erg, schritte
+
+
+def _koordinatenform_schritte(E):
+    """Aus der Parameterform die Koordinatenform: n = u × v, d = n·p."""
+    u, w = E.rv1, E.rv2
+    kp = u.kreuz(w)
+    schritte = [hinweis('Koordinatenform: n als Kreuzprodukt der Spannvektoren.')]
+    schritte += _kreuz_zeilen(u._koo, w._koo, kp, links=Teil('n', r'\vec{n}'))
+    if E.n != kp:
+        schritte.append(Schritt(Teil('n', r'\vec{n}'), [E.n],
+                                hinweis='Ein Vielfaches tut es auch – gekürzt:'))
+    p = E.stuetz
+    schritte.append(Schritt(Teil('d'), [Ausdruck(E.n, MAL, p.ortsvektor.kopie(name='')),
+                                        summe(*[mal(E.n[i], p[i]) for i in range(3)]),
+                                        summe(*[E.n[i] * p[i] for i in range(3)]),
+                                        E.d],
+                            hinweis='Der Stützpunkt liefert die rechte Seite:'))
+    nm = E.name or 'E'
+    schritte.append(Schritt(Teil('%s: %s' % (nm, E._kf_links()),
+                                 r'%s\colon\; %s' % (nm, E._kf_links(tex=True))), [E.d]))
+    return schritte
+
+
+def _einsetzen_loesen(z, werte, gesucht, namen, hinweis_text):
+    """Bekannte Werte in eine sortierte Zeile einsetzen und nach ``gesucht``
+    auflösen: ``x + 2·0 + 2·3 = 6 ⇔ x = 0``.  Liefert (Wert, Zeile)."""
+    teile_t, teile_x = [], []
+    bekannt = Bruch(0)
+    for name in namen:
+        kk = z.koeff(name)
+        if kk == 0:
+            continue
+        if name == gesucht:
+            teile_t.append(_term(0, [(kk, name)]))
+            teile_x.append(_term(0, [(kk, name)], tex=True))
+        elif name in werte:
+            teile_t.append(_eingesetzt(0, [(kk, name)], werte))
+            teile_x.append(_eingesetzt(0, [(kk, name)], werte, tex=True))
+            bekannt += kk * werte[name]
+    gl_t, gl_x = teile_t[0], teile_x[0]
+    for t_, x_ in zip(teile_t[1:], teile_x[1:]):
+        vz = ' - ' if t_.startswith('-') else ' + '
+        gl_t += vz + t_.lstrip('-')
+        gl_x += vz + x_.lstrip('-')
+    k = z.koeff(gesucht)
+    rest = z.rechte() - bekannt
+    kette = [('=', (zahl_text(z.rechte()), zahl_tex(z.rechte())))]
+    if bekannt != 0:
+        kette.append(('⇔', ('%s = %s' % (_term(0, [(k, gesucht)]), zahl_text(rest)),
+                            '%s = %s' % (_term(0, [(k, gesucht)], tex=True),
+                                         zahl_tex(rest)))))
+    g2, wert = _aufloesen(k, gesucht, rest)
+    return wert, _kette((gl_t, gl_x), kette + g2, hinweis=hinweis_text)
+
+
+def _additionsverfahren(zeilen, namen):
+    """Ein lineares Gleichungssystem wie im LGS-Trainer der Webseite lösen:
+    Unbekannte nacheinander eliminieren (neue Zeilen IV, V, …), dann von unten
+    einsetzen.  ``zeilen`` sind sortierte :class:`_Zeile`-Objekte.
+    Liefert (Werte oder None, Schritte, Art)."""
+    schritte = []
+    rest = list(zeilen)
+    stufen = []                         # (Zeile, Unbekannte) der Stufenform
+    nr = len(zeilen)
+    for name in namen:
+        mit = [z for z in rest if z.koeff(name) != 0]
+        if not mit:
+            continue
+        # Pivot: am liebsten eine Zeile mit Faktor ±1, sonst der kleinste Betrag
+        piv = min(mit, key=lambda z: (abs(z.koeff(name)) != 1, abs(z.koeff(name))))
+        rest.remove(piv)
+        stufen.append((piv, name))
+        neu, anhang = [], []
+        for z in [z for z in rest if z.koeff(name) != 0]:
+            a, b = piv.koeff(name), z.koeff(name)
+            if all(isinstance(x, Bruch) and x.denominator == 1 for x in (a, b)):
+                g = ggt(a, b)
+                f1, f2 = a / g, b / g
+            else:
+                f1, f2 = a, b
+            if f1 < 0:
+                f1, f2 = -f1, -f2
+            koeff = [(f1 * z.koeff(n) - f2 * piv.koeff(n), n) for n in namen]
+            neue = _Zeile(0, koeff, f1 * z.rechte() - f2 * piv.rechte(), (),
+                          marke=_ROEM[nr] if nr < len(_ROEM) else 'Z%d' % (nr + 1))
+            nr += 1
+            vor1 = '' if f1 == 1 else zahl_text(f1) + '·'
+            vor2 = '' if abs(f2) == 1 else zahl_text(abs(f2)) + '·'
+            kombi = '%s%s %s %s%s' % (vor1, z.marke, '-' if f2 > 0 else '+', vor2, piv.marke)
+            neu.append(neue)
+            anhang.append(('(= %s)' % kombi, r'\text{(= %s)}' % _tex_schutz(kombi)))
+            rest.remove(z)
+        if neu:
+            schritte.append(_zeilen_block(neu, '%s eliminieren (mit Zeile %s):'
+                                          % (name, piv.marke), anhang))
+            rest += neu
+    # Was übrig bleibt, enthält keine Unbekannte mehr: 0 = c
+    for z in rest:
+        if z.rechte() != 0:
+            schritte.append(hinweis('Zeile %s lautet 0 = %s – ein Widerspruch, das '
+                                    'System hat keine Lösung.'
+                                    % (z.marke, zahl_text(z.rechte()))))
+            return None, schritte, 'keine'
+    if len(stufen) < len(namen):
+        frei = [n for n in namen if n not in [s for _, s in stufen]]
+        schritte.append(hinweis('Es bleiben %s frei – unendlich viele Lösungen.'
+                                % ', '.join(frei)))
+        return None, schritte, 'unendlich'
+    werte = {}
+    for z, name in reversed(stufen):
+        w, zeile = _einsetzen_loesen(
+            z, werte, name, namen,
+            ('Aus Zeile %s:' % z.marke) if not werte else
+            ('%s in Zeile %s einsetzen:' % (', '.join(sorted(werte, key=namen.index)),
+                                            z.marke)))
+        werte[name] = w
+        schritte.append(zeile)
+    return werte, schritte, 'eindeutig'
 # ====================================================================== #
 #  7) Punkt                                                              #
 # ====================================================================== #
@@ -2448,28 +3190,34 @@ class Punkt(Vektor):
     @mit_weg
     def spiegeln(self, other, **kw):
         """Spiegelt den Punkt an einem Punkt, einer Geraden oder einer Ebene."""
+        nm = self.name or 'P'
+        o_p = Teil('O%s' % nm, r'\overrightarrow{O%s}' % nm)
+        o_b = Teil("O%s'" % nm, r"\overrightarrow{O%s'}" % nm)
         if isinstance(other, Punkt):
+            zn = other.name or 'Z'
             erg = Punkt([2 * b - a for a, b in zip(self._koo, other._koo)])
-            s = Schritt(Teil("A'", "A'"),
-                        [Ausdruck(_bez(self), Teil(' + 2', '+2'), MAL,
-                                  klammer(Ausdruck(_bez(other), Teil(' - ', '-'),
-                                                   _bez(self)), gross=True)),
-                         Ausdruck(Teil('2', '2'), MAL, other, Teil(' - ', '-'), self),
-                         erg])
+            s = Schritt(o_b,
+                        [Ausdruck(Teil('2'), MAL, Teil('O%s' % zn, r'\overrightarrow{O%s}' % zn),
+                                  MINUS, o_p),
+                         Ausdruck(Teil('2'), MAL, other.ortsvektor.kopie(name=''),
+                                  MINUS, self.ortsvektor.kopie(name='')),
+                         Punkt(list(erg._koo)).ortsvektor.kopie(name='')],
+                        hinweis='Das Spiegelzentrum ist die Mitte von %s und %s\':'
+                                % (nm, nm))
             return _ausgabe(Rechnung(erg, [s], 'Punktspiegelung'), **_kw(kw))
         if isinstance(other, (Gerade, Ebene)):
             lf = other.lotfusspunkt(self, _weg=True)
             f = lf.ergebnis
             erg = Punkt([2 * b - a for a, b in zip(self._koo, f._koo)])
             schritte = list(lf.schritte)
-            schritte.append(hinweis('Der Lotfußpunkt ist der Mittelpunkt von '
-                                    'Punkt und Spiegelpunkt.'))
             schritte.append(Schritt(
-                Teil("A'", "A'"),
-                [Ausdruck(_bez(self), Teil(' + 2', '+2'), MAL,
-                          klammer(Ausdruck(Teil('F', 'F'), Teil(' - ', '-'),
-                                           _bez(self)), gross=True)),
-                 Ausdruck(Teil('2', '2'), MAL, f, Teil(' - ', '-'), self), erg]))
+                o_b,
+                [Ausdruck(Teil('2'), MAL, Teil('OF', r'\overrightarrow{OF}'), MINUS, o_p),
+                 Ausdruck(Teil('2'), MAL, f.ortsvektor.kopie(name=''), MINUS,
+                          self.ortsvektor.kopie(name='')),
+                 erg.ortsvektor.kopie(name='')],
+                hinweis='F ist die Mitte von %s und %s\' – von F aus noch einmal '
+                        'dieselbe Strecke:' % (nm, nm)))
             return _ausgabe(Rechnung(erg, schritte, 'Spiegelung'), **_kw(kw))
         raise EingabeFehler('Spiegeln geht an Punkten, Geraden und Ebenen')
 
@@ -2682,7 +3430,7 @@ def _rref(M):
     return M, pivots, protokoll
 
 
-def loese(spalten, rechte=None, namen=None, **kw):
+def loese(spalten, rechte=None, namen=None, matrix=False, **kw):
     """Löst ein lineares Gleichungssystem **exakt**.
 
     ``spalten`` sind die Spalten der Koeffizientenmatrix (so, wie sie in der
@@ -2691,9 +3439,10 @@ def loese(spalten, rechte=None, namen=None, **kw):
 
         loese([u, v], w)        # w = r·u + s·v
 
-    Ergebnis ist eine :class:`Loesung`; mit ``.weg`` bzw.
-    ``loese(..., rechnung=True)`` gibt es den Rechenweg mit allen
-    Matrizen.
+    Ergebnis ist eine :class:`Loesung`; mit ``loese(..., rechnung=True)``
+    gibt es den Rechenweg – wie im LGS-Trainer der Webseite mit Gleichungen
+    (I, II, III, Unbekannte eliminieren, einsetzen).  ``matrix=True`` zeigt
+    stattdessen das Gauß-Verfahren mit der erweiterten Koeffizientenmatrix.
     """
     if isinstance(spalten, Vektor):
         spalten = [spalten]
@@ -2743,19 +3492,33 @@ def loese(spalten, rechte=None, namen=None, **kw):
             richtungen.append(Vektor(r))
         erg = Loesung('unendlich', spezial=Vektor(spez), richtungen=richtungen,
                       frei=frei, anzahl=n, namen=namen)
-    schritte = [_matrix_block(M0, 'Erweiterte Koeffizientenmatrix (Spalten: %s)'
-                              % ', '.join(namen))]
-    for was, Mi in protokoll:
-        schritte.append(_matrix_block(Mi, was))
-    if art == 'eindeutig':
-        schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())]))
-    elif art == 'keine':
-        schritte.append(hinweis('Eine Zeile lautet 0 = c mit c ≠ 0 – '
-                                'das System hat keine Lösung.'))
+    if matrix:
+        schritte = [_matrix_block(M0, 'Erweiterte Koeffizientenmatrix (Spalten: %s)'
+                                  % ', '.join(namen))]
+        for was, Mi in protokoll:
+            schritte.append(_matrix_block(Mi, was))
+        if art == 'eindeutig':
+            schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())]))
+        elif art == 'keine':
+            schritte.append(hinweis('Eine Zeile lautet 0 = c mit c ≠ 0 – '
+                                    'das System hat keine Lösung.'))
+        else:
+            schritte.append(hinweis('Es bleiben freie Variablen – '
+                                    'unendlich viele Lösungen:'))
+            schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())]))
     else:
-        schritte.append(hinweis('Es bleiben freie Variablen – '
-                                'unendlich viele Lösungen:'))
-        schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())]))
+        zeilen = [_Zeile(0, [(M0[i][j], namen[j]) for j in range(n)], M0[i][n], (),
+                         marke=_ROEM[i] if i < len(_ROEM) else 'Z%d' % (i + 1))
+                  for i in range(hoehe)]
+        schritte = [_zeilen_block(zeilen, 'Das Gleichungssystem:')]
+        _, st, _art = _additionsverfahren(zeilen, namen)
+        schritte += st
+        if art == 'eindeutig':
+            schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())],
+                                    hinweis='Lösung:'))
+        elif art == 'unendlich':
+            schritte.append(Schritt(None, [Teil(erg.text(), erg.tex())],
+                                    hinweis='Lösungsmenge:'))
     return _ausgabe(Rechnung(erg, schritte, 'Lineares Gleichungssystem'), **_kw(kw))
 
 
@@ -2882,7 +3645,7 @@ class Gerade(object):
     # ---- Punkte auf der Geraden -------------------------------------- #
     @mit_weg
     def punkt(self, parameter=1, **kw):
-        """Der Punkt zum Parameter."""
+        """Der Punkt zum Parameter – kürzer: ``g(2)``."""
         t = Q(parameter)
         erg = self.stuetz + self.rv * t
         s = Schritt(Teil('x', r'\vec x'),
@@ -2893,30 +3656,30 @@ class Gerade(object):
 
     wert = punkt
 
+    def __call__(self, parameter):
+        """``g(2)`` ist der Punkt zum Parameter 2 (wie ``g.punkt(2)``)."""
+        return self.punkt(parameter)
+
     @mit_weg
     def hat_punkt(self, other, **kw):
-        """Punktprobe."""
+        """Punktprobe: zeilenweise nach dem Parameter auflösen (wie auf der
+        Webseite) – derselbe Wert in allen Zeilen heißt: der Punkt liegt
+        auf der Geraden."""
         p = _als_punkt(other)
         if p.dimension != self.dimension:
             raise DimensionsFehler('verschiedene Dimensionen')
-        d = p - self.stuetz
-        t = d.faktor_zu(self.rv) if not d.ist_nullvektor() else Bruch(0)
-        erg = t is not None
-        zeilen = ['%s = %s' % (zahl_text(p[i]), self._koordinate(i))
-                  for i in range(self.dimension)]
-        ztex = [r'%s &= %s' % (zahl_tex(p[i]), self._koordinate(i, tex=True))
-                for i in range(self.dimension)]
-        schritte = [Schritt(p, [Ausdruck(self.stuetz, PLUS, Teil(self.variable), MAL, self.rv)],
+        v = self.variable
+        werte, block = _parameter_zeilen(p._koo, self.stuetz._koo, self.rv._koo, v)
+        erg = werte is not None
+        schritte = [Schritt(p, [Ausdruck(self.stuetz, PLUS, Teil(v), MAL, self.rv)],
                             hinweis='Ansatz: Punkt mit der Geradengleichung gleichsetzen'),
-                    Block(zeilen, ztex)]
+                    block]
         if erg:
-            schritte.append(Schritt(Teil(self.variable),
-                                    [t], hinweis='In allen Zeilen derselbe Wert – '
-                                                 'der Punkt liegt auf der Geraden.'))
+            schritte.append(hinweis('Alle Zeilen liefern denselben Wert %s = %s – der '
+                                    'Punkt liegt auf der Geraden.' % (v, zahl_text(werte))))
         else:
-            schritte.append(hinweis('Die Zeilen liefern verschiedene Werte für %s – '
-                                    'der Punkt liegt nicht auf der Geraden.'
-                                    % self.variable))
+            schritte.append(hinweis('Kein gemeinsamer Wert für %s – der Punkt liegt '
+                                    'nicht auf der Geraden.' % v))
         return _ausgabe(Rechnung(erg, schritte, 'Punktprobe'), **_kw(kw))
 
     def wann_punkt(self, *args, **kwargs):
@@ -3011,33 +3774,7 @@ class Gerade(object):
             return other.lage(self, **kw)
         if not isinstance(other, Gerade):
             raise EingabeFehler('Lage zu Geraden oder Ebenen')
-        g, h = self, other
-        par = g.rv.ist_kollinear(h.rv)
-        schritte = [Schritt(_bez_oder(g.rv, 'u'), [g.rv]),
-                    Schritt(_bez_oder(h.rv, 'v'), [h.rv])]
-        if par:
-            k = h.rv.faktor_zu(g.rv)
-            schritte.append(hinweis('Die Richtungsvektoren sind Vielfache '
-                                    '(Faktor %s) – die Geraden sind parallel.'
-                                    % zahl_text(k)))
-            probe = g.hat_punkt(h.stuetz, _weg=True)
-            schritte += probe.schritte
-            erg = 'identisch' if probe.ergebnis else 'parallel'
-            schritte.append(hinweis('Die Geraden sind %s.' % erg))
-        else:
-            schritte.append(hinweis('Die Richtungsvektoren sind keine Vielfachen – '
-                                    'gleichsetzen:'))
-            lg = loese([g.rv, -h.rv], h.stuetz - g.stuetz, _weg=True)
-            schritte += lg.schritte
-            if lg.ergebnis.art == 'keine':
-                erg = 'windschief'
-                schritte.append(hinweis('Das Gleichungssystem ist unlösbar – '
-                                        'die Geraden sind windschief.'))
-            else:
-                erg = 'schneidend'
-                s = g.punkt(lg.ergebnis.werte[0])
-                schritte.append(Schritt(Teil('S', 'S'), [s],
-                                        hinweis='Die Geraden schneiden sich.'))
+        erg, schritte, _ = _lage_geraden(self, other)
         return _ausgabe(Rechnung(erg, schritte, 'Lage zweier Geraden'), **_kw(kw))
 
     @mit_weg
@@ -3056,29 +3793,10 @@ class Gerade(object):
                                      'Punktprobe'), **_kw(kw))
         if not isinstance(other, Gerade):
             raise EingabeFehler('Schnitt mit Geraden, Ebenen oder Punkten')
-        g, h = self, other
-        if g.rv.ist_kollinear(h.rv):
-            if g.hat_punkt(h.stuetz):
-                schritte = [hinweis('Die Geraden sind identisch – '
-                                    'alle Punkte sind gemeinsam.')]
-                return _ausgabe(Rechnung(g, schritte, 'Schnitt'), **_kw(kw))
-            schritte = [hinweis('Die Geraden sind echt parallel – kein Schnittpunkt.')]
-            return _ausgabe(Rechnung(None, schritte, 'Schnitt'), **_kw(kw))
-        lg = loese([g.rv, -h.rv], h.stuetz - g.stuetz, _weg=True)
-        schritte = [Schritt(Ausdruck(g.stuetz, PLUS, Teil(g.variable), MAL, g.rv),
-                            [Ausdruck(h.stuetz, PLUS,
-                                      Teil(h.variable if h.variable != g.variable
-                                           else 's'), MAL, h.rv)],
-                            hinweis='Ansatz: Geradengleichungen gleichsetzen')]
-        schritte += lg.schritte
-        if lg.ergebnis.art == 'keine':
-            schritte.append(hinweis('Unlösbar – die Geraden sind windschief.'))
-            return _ausgabe(Rechnung(None, schritte, 'Schnitt'), **_kw(kw))
-        t = lg.ergebnis.werte[0]
-        s = g.punkt(t)
-        schritte.append(Schritt(Teil('S', 'S'),
-                                [Ausdruck(g.stuetz, PLUS, mal(t, g.rv)), s]))
-        return _ausgabe(Rechnung(s, schritte, 'Schnittpunkt'), **_kw(kw))
+        lage, schritte, punkt = _lage_geraden(self, other)
+        erg = {'schneidend': punkt, 'identisch': self}.get(lage)
+        titel = 'Schnittpunkt' if lage == 'schneidend' else 'Schnitt'
+        return _ausgabe(Rechnung(erg, schritte, titel), **_kw(kw))
 
     def __and__(self, other):
         return self.schneide(other)
@@ -3166,23 +3884,35 @@ class Gerade(object):
 
     @mit_weg
     def lotfusspunkt(self, other, **kw):
-        """Der Fußpunkt des Lots von einem Punkt auf diese Gerade."""
+        """Der Fußpunkt des Lots von einem Punkt auf diese Gerade – im Raum
+        über die Hilfsebene durch den Punkt, senkrecht zur Geraden."""
         p = _als_punkt(other)
-        ap = p - self.stuetz
-        sk1 = ap.dot(self.rv)
-        sk2 = self.rv.dot(self.rv)
-        t = sk1 / sk2
-        erg = self.stuetz + self.rv * t
-        schritte = [hinweis('Ansatz: (P − X(%s)) · u = 0' % self.variable),
-                    Schritt(_bez_oder(ap, 'AP'),
-                            [Ausdruck(p, Teil(' - ', '-'), self.stuetz), ap]),
-                    _s_dot(ap, self.rv, sk1, links=Ausdruck(
-                        _bez_oder(ap, 'AP'), MAL, _bez_oder(self.rv, 'u'))),
-                    _s_dot(self.rv, self.rv, sk2, links=Ausdruck(
-                        _bez_oder(self.rv, 'u'), MAL, _bez_oder(self.rv, 'u'))),
-                    Schritt(Teil(self.variable), [bruchteil(sk1, sk2), t]),
-                    Schritt(Teil('F'), [Ausdruck(self.stuetz, PLUS,
-                                                 mal(t, self.rv)), erg])]
+        if self.dimension != 3:
+            ap = p - self.stuetz
+            t = ap.dot(self.rv) / self.rv.dot(self.rv)
+            erg = self.stuetz + self.rv * t
+            schritte = [hinweis('Ansatz: Das Lot steht senkrecht auf dem '
+                                'Richtungsvektor.'),
+                        Schritt(Teil(self.variable),
+                                [bruchteil(ap.dot(self.rv), self.rv.dot(self.rv)), t]),
+                        Schritt(Teil('F'), [Ausdruck(self.stuetz, PLUS, mal(t, self.rv)),
+                                            erg])]
+            return _ausgabe(Rechnung(erg, schritte, 'Lotfußpunkt'), **_kw(kw))
+        nm = p.name or 'P'
+        H = Ebene(p, n=self.rv, name='H', form='KF')
+        d = H.d
+        schritte = [hinweis('Hilfsebene H durch %s, senkrecht zur Geraden:' % nm),
+                    hinweis('Ihr Normalenvektor ist der Richtungsvektor, %s liefert die '
+                            'rechte Seite.' % nm),
+                    Schritt(Teil('d'),
+                            [summe(*[mal(self.rv[i], p[i]) for i in range(3)]),
+                             summe(*[self.rv[i] * p[i] for i in range(3)]), d]),
+                    Schritt(Teil('H: %s' % H._kf_links(),
+                                 r'H\colon\; %s' % H._kf_links(tex=True)), [d])]
+        t, erg, st = _einsetzen_schritte(
+            H, self, 'F', 'Gerade mit der Hilfsebene schneiden – die Gerade in H '
+                          'einsetzen:')
+        schritte += st
         return _ausgabe(Rechnung(erg, schritte, 'Lotfußpunkt'), **_kw(kw))
 
     def lot_von(self, punkt):
@@ -3408,7 +4138,11 @@ class Ebene(object):
             self._rv2 = Vektor(rv2)
             if self._rv1.ist_kollinear(self._rv2):
                 raise GeometrieFehler('Die Spannvektoren sind parallel')
-            self.n = self._rv1.kreuz(self._rv2).gekuerzt()
+            # Normalenvektor = Kreuzprodukt der Spannvektoren; gekürzt nur,
+            # wenn es eingestellt ist: einstellen(normale_kuerzen=True)
+            self.n = self._rv1.kreuz(self._rv2)
+            if STIL.normale_kuerzen:
+                self.n = self.n.gekuerzt()
             self.form = form or 'PF'
         if self.n.ist_nullvektor():
             raise GeometrieFehler('Der Normalenvektor darf nicht 0 sein')
@@ -3510,24 +4244,78 @@ class Ebene(object):
         neu.n = self.n.gekuerzt()
         return neu
 
-    def punkt(self, r=0, s=0):
-        """Ein Punkt der Ebene zu den beiden Parametern."""
-        return self.stuetz + self.rv1 * Q(r) + self.rv2 * Q(s)
+    @mit_weg
+    def punkt(self, r=0, s=0, **kw):
+        """Ein Punkt der Ebene zu den beiden Parametern – kürzer: ``E(r, s)``."""
+        r, s = Q(r), Q(s)
+        erg = self.stuetz + self.rv1 * r + self.rv2 * s
+        schritt = Schritt(Teil('x', r'\vec x'),
+                          [Ausdruck(self.stuetz, PLUS, mal(r, self.rv1), PLUS,
+                                    mal(s, self.rv2)),
+                           Ausdruck(self.stuetz, PLUS, self.rv1 * r, PLUS, self.rv2 * s),
+                           erg])
+        return _ausgabe(Rechnung(erg, [schritt], 'Punkt der Ebene'), **_kw(kw))
+
+    wert = punkt
+
+    def __call__(self, r, s):
+        """``E(1, 2)`` ist der Punkt zu den Parametern 1 und 2
+        (wie ``E.punkt(1, 2)``)."""
+        return self.punkt(r, s)
 
     # ---- Punktprobe und Lage ----------------------------------------- #
     @mit_weg
     def hat_punkt(self, other, **kw):
-        """Liegt der Punkt in der Ebene?"""
+        """Liegt der Punkt in der Ebene?  Der Lösungsweg rechnet in der Form,
+        in der die Ebene gegeben ist (Koordinaten-, Normalen- oder
+        Parameterform) – wie auf der Webseite."""
         p = _als_punkt(other)
+        dim = self.dimension
+        if self.form == 'PF' and dim == 3:
+            rn, sn = self.variable1, self.variable2
+            zeilen = _zeilen_aus_vektoren(p._koo, [], self.stuetz._koo,
+                                          [(self.rv1, rn), (self.rv2, sn)])
+            schritte = [Schritt(p, [Ausdruck(self.stuetz, PLUS, Teil(rn), MAL, self.rv1,
+                                             PLUS, Teil(sn), MAL, self.rv2)],
+                                hinweis='Ansatz: Punkt mit der Ebenengleichung '
+                                        'gleichsetzen'),
+                        _zeilen_block(zeilen, 'Zeilenweise aufgeschrieben:')]
+            werte, st, art = _loese_drei_zwei(zeilen, [rn, sn])
+            schritte += st
+            if art == 'abhaengig':          # kommt bei echten Ebenen nicht vor
+                werte = None
+            erg = werte is not None
+            schritte.append(hinweis('Alle drei Zeilen sind erfüllt – der Punkt liegt '
+                                    'in der Ebene.' if erg else
+                                    'Die dritte Zeile ist nicht erfüllt – der Punkt '
+                                    'liegt nicht in der Ebene.'))
+            return _ausgabe(Rechnung(erg, schritte, 'Punktprobe'), **_kw(kw))
+        if self.form == 'NF':
+            d = p - self.stuetz
+            sk = d.dot(self.n)
+            erg = (sk == 0)
+            schritte = [Schritt(Ausdruck(Teil('[', r'\left['), p.ortsvektor.kopie(name=''),
+                                         MINUS, self.stuetz.ortsvektor.kopie(name=''),
+                                         Teil(']', r'\right]'), MAL, self.n),
+                                [Ausdruck(d, MAL, self.n),
+                                 summe(*[mal(d[i], self.n[i]) for i in range(dim)]),
+                                 summe(*[d[i] * self.n[i] for i in range(dim)]),
+                                 sk] + ([('≠', Bruch(0))] if not erg else []),
+                                hinweis='Ortsvektor des Punktes in die Normalenform '
+                                        'einsetzen:'),
+                        hinweis('Das Skalarprodukt ist %s0 – der Punkt liegt %sin der '
+                                'Ebene.' % ('' if erg else 'nicht ', '' if erg else 'nicht '))]
+            return _ausgabe(Rechnung(erg, schritte, 'Punktprobe'), **_kw(kw))
         links = self.n.dot(p.ortsvektor)
         erg = (links == self.d)
-        schritte = [hinweis('Punktprobe in der Koordinatenform:'),
-                    Schritt(Teil(self._kf_links(), self._kf_links(tex=True)),
-                            [summe(*[mal(self.n[i], p[i])
-                                     for i in range(self.dimension)]),
-                             links]),
-                    hinweis('Rechte Seite: %s – der Punkt liegt %sin der Ebene.'
-                            % (zahl_text(self.d), '' if erg else 'nicht '))]
+        schritte = [Schritt(Teil(self._kf_links(), self._kf_links(tex=True)),
+                            [summe(*[mal(self.n[i], p[i]) for i in range(dim)]),
+                             summe(*[self.n[i] * p[i] for i in range(dim)]),
+                             links, ('=' if erg else '≠', self.d)],
+                            hinweis='Koordinaten des Punktes in die Koordinatenform '
+                                    'einsetzen:'),
+                    hinweis('Die Gleichung ist %serfüllt – der Punkt liegt %sin der '
+                            'Ebene.' % ('' if erg else 'nicht ', '' if erg else 'nicht '))]
         return _ausgabe(Rechnung(erg, schritte, 'Punktprobe'), **_kw(kw))
 
     def __contains__(self, other):
@@ -3569,29 +4357,39 @@ class Ebene(object):
             schritte = [_s_dot(self.n, g.rv, sk,
                                links=Ausdruck(_bez_oder(self.n, 'n'), MAL,
                                               _bez_oder(g.rv, 'u')))]
+            schritte[0].hinweis = ('Steht der Richtungsvektor senkrecht zum '
+                                   'Normalenvektor?')
             if sk == 0:
                 probe = self.hat_punkt(g.stuetz, _weg=True)
-                schritte.append(hinweis('Das Skalarprodukt ist 0 – die Gerade '
-                                        'ist parallel zur Ebene.'))
+                schritte.append(hinweis('Das Skalarprodukt ist 0 – die Gerade ist '
+                                        'parallel zur Ebene oder liegt in ihr.'))
+                schritte.append(hinweis('Punktprobe mit dem Stützpunkt der Geraden:'))
                 schritte += probe.schritte
                 erg = 'in der Ebene' if probe.ergebnis else 'parallel'
+                schritte.append(hinweis('Die Gerade liegt in der Ebene.' if probe.ergebnis
+                                        else 'Die Gerade ist echt parallel zur Ebene.'))
             else:
                 schritte.append(hinweis('Das Skalarprodukt ist nicht 0 – '
                                         'die Gerade schneidet die Ebene.'))
                 erg = 'schneidend'
             return _ausgabe(Rechnung(erg, schritte, 'Lage Gerade–Ebene'), **_kw(kw))
         if isinstance(other, Ebene):
-            kol = self.n.ist_kollinear(other.n, _weg=True)
-            schritte = list(kol.schritte)
-            if kol.ergebnis:
+            k, schritte = _kollinear_schritte(
+                self.n, other.n, _bez_oder(self.n, 'n₁'), _bez_oder(other.n, 'n₂'))
+            schritte.insert(0, hinweis('Normalenvektoren vergleichen:'))
+            if k is not None:
+                schritte.append(hinweis('Die Normalenvektoren sind Vielfache – die '
+                                        'Ebenen sind parallel oder identisch.'))
+                schritte.append(hinweis('Punktprobe mit einem Punkt der zweiten Ebene:'))
                 probe = self.hat_punkt(other.stuetz, _weg=True)
                 schritte += probe.schritte
                 erg = 'identisch' if probe.ergebnis else 'parallel'
-                schritte.append(hinweis('Die Ebenen sind %s.' % erg))
+                schritte.append(hinweis('Die Ebenen sind %s.' % (
+                    'identisch' if probe.ergebnis else 'echt parallel')))
             else:
                 erg = 'schneidend'
-                schritte.append(hinweis('Die Normalenvektoren sind nicht parallel – '
-                                        'die Ebenen schneiden sich in einer Geraden.'))
+                schritte.append(hinweis('Keine Vielfachen – die Ebenen schneiden sich '
+                                        'in einer Geraden.'))
             return _ausgabe(Rechnung(erg, schritte, 'Lage zweier Ebenen'), **_kw(kw))
         raise EingabeFehler('Lage zu Geraden oder Ebenen')
 
@@ -3617,50 +4415,12 @@ class Ebene(object):
             return _ausgabe(Rechnung(None, [hinweis(
                 'Die Gerade ist echt parallel zur Ebene – kein Schnittpunkt.')],
                 'Schnitt'), **_kw(kw))
-        # n·(p + t·u) = d
-        sk0 = self.n.dot(g.stuetz.ortsvektor)
-        t = (self.d - sk0) / sk
-        erg = g.punkt(t)
-        v = g.variable
-        zeilen, ztex = [], []
-        for i in range(self.dimension):
-            if self.n[i] == 0:
-                continue
-            c = Q(self.n[i])
-            a = abs(c)
-            ct = '' if a == 1 else zahl_text(a) + '·'
-            cx = '' if a == 1 else zahl_tex(a) + r'\cdot '
-            kern, kernx = g._koordinate(i), g._koordinate(i, tex=True)
-            if _atom(kern):
-                st, sx = ct + kern, cx + kernx
-            else:
-                st, sx = '%s(%s)' % (ct, kern), r'%s\left(%s\right)' % (cx, kernx)
-            if not zeilen:                      # erstes Glied: Vorzeichen davor
-                zeilen.append(('-' if c < 0 else '') + st)
-                ztex.append(('-' if c < 0 else '') + sx)
-            else:                               # sonst » - 4·(…)« statt » + -4·(…)«
-                zeilen.append(('- ' if c < 0 else '+ ') + st)
-                ztex.append(('- ' if c < 0 else '+ ') + sx)
-
-        def _vor(z, tex=False):
-            if z == 1:
-                return ''
-            if z == -1:
-                return '-'
-            t = zahl_tex(z) if tex else zahl_text(z)
-            return t if tex or '/' not in t else t + ' '
-        links2 = '%s%s' % (_vor(sk), v)
-        links2x = '%s%s' % (_vor(sk, True), v)
-        if sk0 != 0:
-            links2 += ' %s %s' % ('+' if sk0 > 0 else '-',
-                                  zahl_text(abs(Q(sk0))))
-            links2x += ' %s %s' % ('+' if sk0 > 0 else '-',
-                                   zahl_tex(abs(Q(sk0))))
-        schritte = [hinweis('Geradengleichung in die Koordinatenform einsetzen:'),
-                    Schritt(Teil(' '.join(zeilen), ' '.join(ztex)), [self.d]),
-                    Schritt(Teil(links2, links2x), [self.d]),
-                    Schritt(Teil(v), [bruchteil(self.d - sk0, sk), t]),
-                    Schritt(Teil('S'), [Ausdruck(g.stuetz, PLUS, mal(t, g.rv)), erg])]
+        schritte = []
+        if self.form == 'PF':
+            schritte += _koordinatenform_schritte(self)
+        t, erg, st = _einsetzen_schritte(
+            self, g, 'S', 'Geradengleichung in die Koordinatenform einsetzen:')
+        schritte += st
         return _ausgabe(Rechnung(erg, schritte, 'Schnittpunkt Gerade–Ebene'),
                         **_kw(kw))
 
@@ -3672,30 +4432,36 @@ class Ebene(object):
             return _ausgabe(Rechnung(None, [hinweis(
                 'Die Ebenen sind echt parallel – keine Schnittgerade.')],
                 'Schnitt'), **_kw(kw))
-        u = self.n.kreuz(other.n).gekuerzt()
+        kp = self.n.kreuz(other.n)
+        u = kp.gekuerzt()
+        schritte = [hinweis('Richtungsvektor der Schnittgeraden: n₁ × n₂ '
+                            '(senkrecht zu beiden).')]
+        schritte += _kreuz_zeilen(self.n._koo, other.n._koo, kp,
+                                  links=Ausdruck(Teil('n₁', r'\vec{n}_{1}'), KREUZ,
+                                                 Teil('n₂', r'\vec{n}_{2}')))
+        if u != kp:
+            schritte.append(Schritt(Teil('u', r'\vec{u}'), [u],
+                                    hinweis='Ein Vielfaches beschreibt dieselbe '
+                                            'Richtung – gekürzt:'))
         # eine Koordinate auf 0 setzen, die übrigen zwei bestimmen
         i = next(k for k in range(3) if u[k] != 0)
         rest = [k for k in range(3) if k != i]
-        spalten = [Vektor(self.n[k], other.n[k]) for k in rest]
-        lg = loese(spalten, Vektor(self.d, other.d),
-                   namen=['xyz'[k] for k in rest], _weg=True)
-        werte = lg.ergebnis.werte if lg.ergebnis.art == 'eindeutig' else \
-            (lg.ergebnis.spezial if lg.ergebnis.art == 'unendlich' else None)
+        namen = ['xyz'[k] for k in rest]
+        zeilen = [_Zeile(0, [(E.n[k], 'xyz'[k]) for k in rest], E.d, (), marke=m)
+                  for E, m in ((self, 'I'), (other, 'II'))]
+        schritte.append(_zeilen_block(
+            zeilen, 'Ein gemeinsamer Punkt: %s = 0 setzen, es bleiben zwei '
+                    'Gleichungen:' % 'xyz'[i]))
+        werte, st = _loese_paar(zeilen[0], zeilen[1], namen)
+        schritte += st
         koo = [Bruch(0)] * 3
-        for nr, k in enumerate(rest):
-            koo[k] = werte[nr]
+        for k in rest:
+            koo[k] = werte['xyz'[k]]
         p = Punkt(koo)
         erg = Gerade(p, richtung=u, name='s')
-        schritte = [hinweis('Richtungsvektor der Schnittgeraden: n₁ × n₂')]
-        schritte += _kreuz_zeilen(self.n._koo, other.n._koo, u,
-                                  links=Ausdruck(Teil('n₁', 'n_1'), KREUZ,
-                                                 Teil('n₂', 'n_2')))
-        schritte.append(hinweis('Ein gemeinsamer Punkt: %s = 0 setzen und das '
-                                'Gleichungssystem der beiden Koordinatenformen '
-                                'lösen.' % 'xyz'[i]))
-        schritte += lg.schritte
-        schritte.append(Schritt(None, [Teil(erg.parameterform(),
-                                            erg.tex())]))
+        schritte.append(Schritt(Teil('P'), [p], hinweis='Gemeinsamer Punkt:'))
+        schritte.append(Schritt(None, [Teil(erg.parameterform(), erg.tex())],
+                                hinweis='Die Schnittgerade:'))
         return _ausgabe(Rechnung(erg, schritte, 'Schnittgerade zweier Ebenen'),
                         **_kw(kw))
 
@@ -3731,44 +4497,50 @@ class Ebene(object):
             return _ausgabe(Rechnung(r.ergebnis, schritte,
                                      'Abstand zweier Ebenen'), **_kw(kw))
         p = _als_punkt(other)
+        dim = self.dimension
         np_ = self.n.dot(p.ortsvektor)
         L = self.n.laenge()
         zaehler = np_ - self.d
         erg = (abs(Q(zaehler)) if not isinstance(zaehler, Wurzel)
                else abs(zaehler)) / L
-        schritte = [hinweis('Hesse’sche Normalform: d = |n·x − %s| / |n|'
-                            % zahl_text(self.d)),
-                    _s_laenge(self.n, links=betrag(_bez_oder(self.n, 'n'))),
-                    Schritt(Teil('d'),
-                            [bruchteil(betrag(Ausdruck(
-                                summe(*[mal(self.n[i], p[i])
-                                        for i in range(self.dimension)]),
-                                Teil(' - ', '-'), self.d)), L),
+        links = Teil(self._kf_links(), self._kf_links(tex=True))
+        hnf = bruchteil(betrag(Ausdruck(links, MINUS if self.d >= 0 else PLUS,
+                                        abs(Q(self.d)) if not isinstance(self.d, Wurzel)
+                                        else abs(self.d))), L) if self.d != 0 \
+            else bruchteil(betrag(links), L)
+        nm = p.name or 'P'
+        schritte = [_s_laenge(self.n, links=betrag(_bez_oder(self.n, 'n'))),
+                    Schritt(Teil('d(X;E)', r'd(X;E)'), [hnf],
+                            hinweis='Hesse’sche Normalform: die Koordinatengleichung '
+                                    'durch |n| teilen.'),
+                    Schritt(Teil('d(%s;E)' % nm, r'd(%s;E)' % nm),
+                            [bruchteil(betrag(summe(*([mal(self.n[i], p[i])
+                                                       for i in range(dim)]
+                                                      + [-self.d]))), L),
+                             bruchteil(betrag(summe(*([self.n[i] * p[i]
+                                                       for i in range(dim)]
+                                                      + [-self.d]))), L),
                              bruchteil(betrag(zaehler), L),
                              erg] + ([('≈', gerundet(erg))]
-                                     if not ist_ganz(erg) else []))]
+                                     if not ist_ganz(erg) else []),
+                            hinweis='Punkt einsetzen:')]
         return _ausgabe(Rechnung(erg, schritte, 'Abstand Punkt–Ebene'), **_kw(kw))
 
     @mit_weg
     def lotfusspunkt(self, other, **kw):
-        """Der Fußpunkt des Lots von einem Punkt auf die Ebene."""
+        """Der Fußpunkt des Lots von einem Punkt auf die Ebene – über die
+        Lotgerade (wie auf der Webseite)."""
         p = _als_punkt(other)
-        np_ = self.n.dot(p.ortsvektor)
-        nn = self.n.dot(self.n)
-        t = (self.d - np_) / nn
-        erg = p + self.n * t
-        schritte = [hinweis('Lotgerade: x = P + t·n, dann in die '
-                            'Koordinatenform einsetzen.'),
-                    _s_dot(self.n, p.ortsvektor, np_,
-                           links=Ausdruck(_bez_oder(self.n, 'n'), MAL,
-                                          Teil('OP', r'\overrightarrow{OP}'))),
-                    _s_dot(self.n, self.n, nn,
-                           links=Ausdruck(_bez_oder(self.n, 'n'), MAL,
-                                          _bez_oder(self.n, 'n'))),
-                    Schritt(Teil('t'), [bruchteil(Ausdruck(
-                        self.d, Teil(' - ', '-'), np_) if np_ != 0 else self.d,
-                        nn), t]),
-                    Schritt(Teil('F'), [Ausdruck(p, PLUS, mal(t, self.n)), erg])]
+        nm = p.name or 'P'
+        l = Gerade(p, richtung=self.n, name='l', variable='t')
+        schritte = [Schritt(Teil('l: x', r'l\colon\;\vec x'),
+                            [Ausdruck(p, PLUS, Teil('t'), MAL, self.n)],
+                            hinweis='Lotgerade l durch %s, der Normalenvektor ist ihr '
+                                    'Richtungsvektor:' % nm)]
+        t, erg, st = _einsetzen_schritte(
+            self, l, 'F', 'Lotgerade mit der Ebene schneiden – l in die '
+                          'Ebenengleichung einsetzen:')
+        schritte += st
         return _ausgabe(Rechnung(erg, schritte, 'Lotfußpunkt'), **_kw(kw))
 
     def lot_von(self, punkt):
@@ -4546,8 +5318,10 @@ Rechnen (immer exakt: Brüche und Wurzeln)
   abs(a)  a.laenge()  a.normiert()  a.gekuerzt()  a.winkel(b)
   A + a -> Punkt      B - A -> Vektor      A.mitte(B)   A.abstand(E)
   g & h   g.schneide(E)   g.lage(h)   E.schneide(F)
+  g(2)  E(1, -1)                     Punkte zu Parametern (wie g.punkt(2))
   A.spiegeln(E)   A.lot_auf(g)   g.lotfusspunkt(A)   E.spurpunkte()
   loese([u, v], w)                   lineares Gleichungssystem
+  loese([u, v], w, rechnung=True)    ... mit Lösungsweg (matrix=True: Gauß)
 
 Lösungswege
 -----------
@@ -4559,6 +5333,7 @@ Lösungswege
   A.weg.abstand(E).oeffnen()   ... und gleich im Browser öffnen
   dir(A.weg)                   alles, was einen Weg kennt
   einstellen(kurz=True, umgebung='aligned', stellen=3)
+  einstellen(normale_kuerzen=True)   Normalenvektoren aus Spannvektoren kürzen
 
 Bild
 ----

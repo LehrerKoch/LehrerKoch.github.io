@@ -1066,7 +1066,7 @@ const TX = {
 function ptTeX(name, p){
   /* Zeichenketten (z. B. Platzhalter wie x oder a) werden unverändert übernommen */
   const teil = p.map(x => (typeof x === 'string') ? x : numTeX(x));
-  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,|\\,') + ')';
+  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,\\mathpunct{|}') + ')';
 }
 function lineTeX(name, p, u, ps){
   return (name ? name + ':\\;' : '') + xsym() + ' = ' + TX.vec(p) + ' + ' + (ps || par()) + '\\cdot ' + TX.vec(u);
@@ -1231,7 +1231,9 @@ function lin2(A, B, C){
 }
 function eqChain(lhs, rhs){ return lhs === rhs ? lhs : lhs + '\\;\\Leftrightarrow\\;' + rhs; }
 /** 2x2-System A1·p + B1·q = C1 / A2·p + B2·q = C2 lösen und erklären */
-function solve2(A1, B1, C1, A2, B2, C2){
+function solve2(A1, B1, C1, A2, B2, C2, lbl){
+  /* lbl: Namen der beiden Zeilen (ohne Strich), z. B. ['I', 'III'] */
+  const L1 = (lbl && lbl[0]) || 'I', L2 = (lbl && lbl[1]) || 'II';
   const D = snap(A1 * B2 - A2 * B1);
   const t = snap((C1 * B2 - C2 * B1) / D), s = snap((A1 * C2 - A2 * C1) / D);
   const st = [];
@@ -1242,15 +1244,15 @@ function solve2(A1, B1, C1, A2, B2, C2){
     return sym + ' = ' + bruchWert(rest, coeff, snap(rest / coeff));
   };
   if (eq0(A1) || eq0(A2)){
-    const f = eq0(A1) ? [A1, B1, C1, 'I'] : [A2, B2, C2, 'II'];
-    const o = eq0(A1) ? [A2, B2, C2, 'II'] : [A1, B1, C1, 'I'];
+    const f = eq0(A1) ? [A1, B1, C1, L1] : [A2, B2, C2, L2];
+    const o = eq0(A1) ? [A2, B2, C2, L2] : [A1, B1, C1, L1];
     st.push(step(T('Zeile ', 'Row ') + f[3] + T('\' enthält kein \\(', '\' does not contain \\(') + par() + '\\)', T('Sie liefert \\(', 'It gives \\(') + par2() + T('\\) direkt:', '\\) directly:'),
       eqChain(lin2(f[0], f[1], f[2]), quotTeX(par2(), f[2], f[1], s))));
     st.push(step(T('Einsetzen in Zeile ', 'Substitute into row ') + o[3] + '\'', T('Damit ergibt sich der zweite Parameter:', 'This gives the second parameter:'),
       term(o[0], par(), true) + coef(o[1], paren(s)) + ' = ' + numTeX(o[2]) + '\\;\\Leftrightarrow\\;' + back(o[0], o[1], o[2], s, true)));
   } else if (eq0(B1) || eq0(B2)){
-    const f = eq0(B1) ? [A1, B1, C1, 'I'] : [A2, B2, C2, 'II'];
-    const o = eq0(B1) ? [A2, B2, C2, 'II'] : [A1, B1, C1, 'I'];
+    const f = eq0(B1) ? [A1, B1, C1, L1] : [A2, B2, C2, L2];
+    const o = eq0(B1) ? [A2, B2, C2, L2] : [A1, B1, C1, L1];
     st.push(step(T('Zeile ', 'Row ') + f[3] + T('\' enthält kein \\(', '\' does not contain \\(') + par2() + '\\)', T('Sie liefert \\(', 'It gives \\(') + par() + T('\\) direkt:', '\\) directly:'),
       eqChain(lin2(f[0], f[1], f[2]), quotTeX(par(), f[2], f[0], t))));
     st.push(step(T('Einsetzen in Zeile ', 'Substitute into row ') + o[3] + '\'', T('Damit ergibt sich der zweite Parameter:', 'This gives the second parameter:'),
@@ -1260,10 +1262,10 @@ function solve2(A1, B1, C1, A2, B2, C2){
     const m1 = snap(A2 / g), m2 = snap(A1 / g);
     const nB = snap(B1 * m1 - B2 * m2), nC = snap(C1 * m1 - C2 * m2);
     st.push(step(T('\\(' + par() + '\\) eliminieren', 'Eliminate \\(' + par() + '\\)'),
-      T('Zeile I\' wird mit \\(' + numTeX(m1) + '\\) und Zeile II\' mit \\(' + numTeX(m2) + '\\) multipliziert; beim Subtrahieren fällt \\(' + par() + '\\) weg:',
-        'Multiply row I\' by \\(' + numTeX(m1) + '\\) and row II\' by \\(' + numTeX(m2) + '\\); subtracting eliminates \\(' + par() + '\\).'),
+      T('Zeile ' + L1 + '\' wird mit \\(' + numTeX(m1) + '\\) und Zeile ' + L2 + '\' mit \\(' + numTeX(m2) + '\\) multipliziert; beim Subtrahieren fällt \\(' + par() + '\\) weg:',
+        'Multiply row ' + L1 + '\' by \\(' + numTeX(m1) + '\\) and row ' + L2 + '\' by \\(' + numTeX(m2) + '\\); subtracting eliminates \\(' + par() + '\\).'),
       eqChain(varTerm(nB, par2(), true) + ' = ' + numTeX(nC), quotTeX(par2(), nC, nB, s))));
-    st.push(step(T('\\(' + par() + '\\) berechnen', 'Calculate \\(' + par() + '\\)'), T('Den Wert in Zeile I\' einsetzen:', 'Substitute the value into row I\':'),
+    st.push(step(T('\\(' + par() + '\\) berechnen', 'Calculate \\(' + par() + '\\)'), T('Den Wert in Zeile ' + L1 + '\' einsetzen:', 'Substitute the value into row ' + L1 + '\':'),
       term(A1, par(), true) + coef(B1, paren(s)) + ' = ' + numTeX(C1) + '\\;\\Leftrightarrow\\;' + back(A1, B1, C1, s, true)));
   }
   return { t: t, s: s, steps: st };
@@ -3004,6 +3006,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3089,6 +3113,9 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
   } else if (f.t === 'sel'){
@@ -3101,7 +3128,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -3831,7 +3858,7 @@ function paarSteps(g, h, i, j, mitAntwort){
   const st = [ Object.assign(step(T('Zeilen ', 'Rows ') + ROM[i] + T(' und ', ' and ') + ROM[j] + T(' sortieren', ': rearrange'),
     T('Die Parameter kommen nach links, die Zahlen nach rechts:', 'The parameters go to the left, the numbers to the right:'),
     sysTeX([par(), par2()], zeilen, [ROM[i] + "'", ROM[j] + "'"])), { link: lgsPaarLink(zeilen) }) ];
-  const sol = solve2(g.u[i], -h.u[i], d[i], g.u[j], -h.u[j], d[j]);
+  const sol = solve2(g.u[i], -h.u[i], d[i], g.u[j], -h.u[j], d[j], [ROM[i], ROM[j]]);
   sol.steps.forEach(x => st.push(x));
   const pz = probeZeileTeX(g.p[k], g.u[k], sol.t, h.p[k], h.u[k], sol.s);
   const passt = pz.ok;
@@ -3948,8 +3975,11 @@ function hZahl(frage, label, soll, opt){
       if (passt(v, soll) || (opt.tol && Math.abs(v - soll) <= opt.tol)){
         /* Krumme Werte werden gerundet gezeigt - sonst stünde dort ein
            Riesenbruch wie 1856371/318365. */
-        const txt = opt.antwort || (opt.tol ? tfmt(rd(soll, 2), 2) : numTeX(soll));
-        return { ok: true, answer: '\\(' + (label ? label + ' = ' : '') + txt + '\\)' };
+        /* Krumme Werte stehen gerundet da: dann mit „≈“ und zwei festen
+           Nachkommastellen - „= 3,74“ für √14 wäre falsch. */
+        const krumm = !!opt.ungefaehr || (!!opt.tol && Math.abs(soll - rd(soll, 2)) > 1e-9);
+        const txt = opt.antwort || (krumm ? rd(soll, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}') : numTeX(soll));
+        return { ok: true, answer: '\\(' + (label ? label + (krumm ? ' \\approx ' : ' = ') : '') + txt + '\\)' };
       }
       if (passt(v, -soll) && !eq0(soll))
         return { ok: false, msg: T('Nur das Vorzeichen stimmt noch nicht.', 'Only the sign is not right yet.') };

@@ -637,6 +637,9 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const rad=d=>d*Math.PI/180;
 
 function fmtDE(x,md=4){ if(!isFinite(x))return '—'; const r=Math.round(x*10**md)/10**md; let s=r.toFixed(md); s=s.replace(/0+$/,'').replace(/\.$/,''); return s.replace('.',DEZ()); }
+/** „=“ oder „\\approx“: genau, wenn die Zahl auf st Stellen stimmt
+    (sin(30°) = 0,5, ein 3-4-5-Dreieck nach Heron, ein Quadrat als Vieleck …) */
+function relZ(x, st){ const f = Math.pow(10, st); return Math.abs(x * f - Math.round(x * f)) < 1e-6 ? '=' : '\\approx'; }
 function texNum(x,md=4){ return fmtDE(x,md).replace(',', '{,}'); }   // im Englischen bleibt der Punkt stehen
 function parseNum(s){
   if(typeof s!=='string')return NaN;
@@ -931,8 +934,8 @@ const SHAPES=[
      area:v=>v.a*v.b*Math.sin(rad(v.g)), sym:'A = a \\cdot b \\cdot \\sin(\\gamma)', invertible:false, invTargets:[], exact:null,
      fwd:(v,u)=>{const A=v.a*v.b*Math.sin(rad(v.g));return A0('A &= a \\cdot b \\cdot \\sin(\\gamma)',
         'A &= '+texNum(v.a)+U(u)+' \\cdot '+texNum(v.b)+U(u)+' \\cdot \\sin('+texNum(v.g)+'^\\circ)',
-        'A &= '+texNum(v.a*v.b)+AU(u)+' \\cdot '+texNum(Math.sin(rad(v.g)),3),
-        'A &\\approx '+texNum(A,2)+AU(u));} }
+        'A &'+relZ(Math.sin(rad(v.g)),3)+' '+texNum(v.a*v.b)+AU(u)+' \\cdot '+texNum(Math.sin(rad(v.g)),3),
+        'A &'+relZ(A,2)+' '+texNum(A,2)+AU(u));} }
   ],
   geom:(v,f,mode,seed,t)=>{
     if(f==='p2'){const a=mode==='general'?6:v.a, b=mode==='general'?4:v.b, g=mode==='general'?60:v.g;
@@ -1008,7 +1011,7 @@ const SHAPES=[
   { id:'d2', label:'A = a·b·sin(γ)', tag:'trig', trig:true,
     needs:[{sym:'a',name:'Seite',kind:'len',tex:'a'},{sym:'b',name:'Seite',kind:'len',tex:'b'},{sym:'g',name:'eingeschlossener Winkel',kind:'angle',tex:'\\gamma'}],
     area:v=>v.a*v.b*Math.sin(rad(v.g)), sym:()=>'A = a \\cdot b \\cdot \\sin(\\gamma)', invertible:false, exact:null,
-    fwd:(v,u)=>A0('A &= a \\cdot b \\cdot \\sin(\\gamma)','A &= '+texNum(v.a)+U(u)+' \\cdot '+texNum(v.b)+U(u)+' \\cdot \\sin('+texNum(v.g)+'^\\circ)','A &\\approx '+texNum(v.a*v.b*Math.sin(rad(v.g)),2)+AU(u)) }],
+    fwd:(v,u)=>A0('A &= a \\cdot b \\cdot \\sin(\\gamma)','A &= '+texNum(v.a)+U(u)+' \\cdot '+texNum(v.b)+U(u)+' \\cdot \\sin('+texNum(v.g)+'^\\circ)','A &'+relZ(v.a*v.b*Math.sin(rad(v.g)),2)+' '+texNum(v.a*v.b*Math.sin(rad(v.g)),2)+AU(u)) }],
   geom:(v,f,mode,seed,t)=>{
     if(f==='d2'){ const a=mode==='general'?5:v.a, b=mode==='general'?6.5:v.b, g=mode==='general'?70:v.g;
       const c2=Math.cos(rad(g/2)), s2=Math.sin(rad(g/2));
@@ -1053,14 +1056,14 @@ const SHAPES=[
      area:v=>0.5*v.a*v.b*Math.sin(rad(v.g)), sym:()=>'A = '+h2('a \\cdot b \\cdot \\sin(\\gamma)'), invertible:false, invTargets:[], exact:null,
      fwd:(v,u)=>{const A=0.5*v.a*v.b*Math.sin(rad(v.g));return A0('A &= '+h2('a \\cdot b \\cdot \\sin(\\gamma)'),
         'A &= '+h2(texNum(v.a)+U(u)+' \\cdot '+texNum(v.b)+U(u)+' \\cdot \\sin('+texNum(v.g)+'^\\circ)'),
-        'A &\\approx '+texNum(A,2)+AU(u));} },
+        'A &'+relZ(A,2)+' '+texNum(A,2)+AU(u));} },
    { id:'a3', label:'A = √(s(s−a)(s−b)(s−c))', tag:'Heron', 
      needs:[{sym:'a',name:'Seite',kind:'len',tex:'a'},{sym:'b',name:'Seite',kind:'len',tex:'b'},{sym:'c',name:'Seite',kind:'len',tex:'c'}],
      area:v=>{const s=(v.a+v.b+v.c)/2;return Math.sqrt(Math.max(0,s*(s-v.a)*(s-v.b)*(s-v.c)));}, sym:'A = \\sqrt{s(s-a)(s-b)(s-c)},\\ s=\\tfrac{a+b+c}{2}', invertible:false, invTargets:[], exact:null,
      fwd:(v,u)=>{const s=(v.a+v.b+v.c)/2,A=Math.sqrt(Math.max(0,s*(s-v.a)*(s-v.b)*(s-v.c)));return A0('s &= \\tfrac{a+b+c}{2}='+texNum(s)+U(u),
         'A &= \\sqrt{s(s-a)(s-b)(s-c)}',
         'A &= \\sqrt{'+texNum(s)+'\\cdot '+texNum(s-v.a)+'\\cdot '+texNum(s-v.b)+'\\cdot '+texNum(s-v.c)+'}\\,'+U(u)+'^2',
-        'A &\\approx '+texNum(A,2)+AU(u));} }
+        'A &'+relZ(A,2)+' '+texNum(A,2)+AU(u));} }
   ],
   geom:(v,f,mode,seed,t)=>{
     if(f==='a2'){const a=mode==='general'?6:v.a,b=mode==='general'?4.5:v.b,g=mode==='general'?55:v.g;
@@ -1168,7 +1171,7 @@ const SHAPES=[
      area:v=>v.n*v.a*v.a/(4*Math.tan(Math.PI/v.n)), sym:'A = \\dfrac{n\\cdot a^2}{4\\,\\tan\\!\\left(\\frac{180^\\circ}{n}\\right)}', invertible:false, invTargets:[], exact:null,
      fwd:(v,u)=>{const A=v.n*v.a*v.a/(4*Math.tan(Math.PI/v.n));return A0('A &= \\dfrac{n\\cdot a^2}{4\\,\\tan\\!\\left(\\frac{180^\\circ}{n}\\right)}',
         'A &= \\dfrac{'+v.n+'\\cdot ('+texNum(v.a)+U(u)+')^2}{4\\,\\tan('+texNum(180/v.n,2)+'^\\circ)}',
-        'A &\\approx '+texNum(A,2)+AU(u));} }
+        'A &'+relZ(A,2)+' '+texNum(A,2)+AU(u));} }
   ],
   geom:(v,f,mode,seed)=>{const n=mode==='general'?6:v.n; const a=mode==='general'?4:v.a;
     const R=a/(2*Math.sin(Math.PI/n)); const rho=R*Math.cos(Math.PI/n);

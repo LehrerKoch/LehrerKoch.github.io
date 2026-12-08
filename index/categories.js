@@ -60,7 +60,7 @@ const categoriesData = [
     "iconType": "svg",
     "tooltip": "Polynome, Potenzfunktionen und ihr Grenzverhalten",
     "tooltip_en": "Polynomials, power functions and their end behaviour",
-    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko"]
+    "cards": ["polynomgrad", "geo-potparam", "symmetrie", "grenzverhalten-poly", "polynom-reko", "polynomdivision"]
   },
   {
     "id": "gleichungen",
@@ -70,7 +70,7 @@ const categoriesData = [
     "iconType": "svg",
     "tooltip": "Potenz-, quadratische und höhere Gleichungen Schritt für Schritt lösen",
     "tooltip_en": "Solving power, quadratic and higher-degree equations step by step",
-    "cards": ["gleichungart", "quadratische-gleichungen", "potenzgleichungen", "nullprodukt", "ausklammern", "biquadratische-gleichungen", "nullstelle-raten", "polynomdivision"]
+    "cards": ["gleichungart", "quadratische-gleichungen", "potenzgleichungen", "nullprodukt", "ausklammern", "biquadratische-gleichungen", "nullstelle-raten"]
   },
   {
     "id": "ableitungen",

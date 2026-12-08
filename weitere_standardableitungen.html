@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="shortcut icon" type="image/x-icon" href="aleph_zero_logo.ico">
+<script>try{var t=localStorage.getItem('matheToolsTheme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
+<title data-de="Weitere Standardableitungen" data-en="More Standard Derivatives">Weitere Standardableitungen</title>
+<script src="theme-language.js" defer></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="aufgaben.css">
+<script src="aufgaben.js" defer></script>
+<script>
+  /* boldsymbol gleich beim Start laden (die Ableitung in der Erklärung ist fett) */
+  window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], packages: { '[+]': ['boldsymbol'] } }, loader: { load: ['[tex]/boldsymbol'] } };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script>
+/* Faellt ohne theme-language.js auf Deutsch zurueck. */
+function T(de, en){ return (typeof tlText === 'function') ? tlText(de, en) : de; }
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilligung, siehe einwilligung.js */
+</script>
+<script src="einwilligung.js" defer></script>
+<style>
+/* Nur, was diese Seite zusätzlich braucht - Kacheln, Einstellungen, Aufgabe,
+   Antwortknöpfe, Lösungsbereich und Zeichnung kommen aus aufgaben.css. */
+:root{
+  --karte-bg:#ffffff; --karte-bg-rueck:#fcfcfc; --karte-rand:#ddd; --wrap-rand:#eee; --sub-text:#888;
+  --tint-richtig:212,237,218; --tint-falsch:248,215,218;
+}
+html.dark{
+  --karte-bg:#1e2429; --karte-bg-rueck:#232a31; --karte-rand:#3a434b; --wrap-rand:#333c44; --sub-text:#9aa5a0;
+  --tint-richtig:30,70,32; --tint-falsch:74,32,32;
+}
+#flashOverlay{ position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0; transition:opacity 1s; }
+#toast{ position:fixed; bottom:30px; left:50%; transform:translateX(-50%); background:#333; color:#fff;
+  padding:12px 24px; border-radius:10px; font-size:.95em; opacity:0; pointer-events:none;
+  transition:opacity .4s; z-index:999; white-space:nowrap; }
+#toast.show{ opacity:1; }
+html.dark #toast{ background:#e7eae8; color:#14181c; }
+
+/* ---- Karteikarte (wie auf den übrigen Karten-Seiten) ---- */
+/* 165px: Brüche wie 1/x² (blass) über −2/x³ brauchen etwas Luft zwischen
+   Aufgabe und Lösung. */
+#taskWrap{ position:relative; width:100%; height:165px; margin-top:6px; border:1px solid var(--wrap-rand);
+  border-radius:10px; perspective:1000px; z-index:1; -webkit-user-select:none; user-select:none; }
+#wrongBtn, #correctBtn{ position:absolute; top:0; bottom:0; width:100px; border:none; font-size:.9em; z-index:1; cursor:pointer; margin:0; }
+#wrongBtn{ left:0; background-color:#f8d7da; color:#721c24; border-radius:10px 0 0 10px; }
+#correctBtn{ right:0; background-color:#d4edda; color:#155724; border-radius:0 10px 10px 0; }
+html.dark #wrongBtn{ background-color:#4a2020; color:#f0b0b0; }
+html.dark #correctBtn{ background-color:#1e4620; color:#a5d6a7; }
+#taskCard{ position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); text-align:center;
+  border-radius:15px; cursor:grab; width:calc(100% - 220px); max-width:330px; height:90%; z-index:2;
+  box-sizing:border-box; transition:transform .6s cubic-bezier(0.4, 0, 0.2, 1); transform-style:preserve-3d;
+  touch-action:pan-y pinch-zoom; }
+#taskCard.flipped{ transform:translate(-50%, -50%) rotateY(180deg); }
+.card-face{ position:absolute; width:100%; height:100%; backface-visibility:hidden; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; border:2px solid var(--karte-rand); border-radius:15px;
+  background:var(--karte-bg); transition:background-color .2s ease; box-sizing:border-box; }
+.card-back{ transform:rotateY(180deg); background-color:var(--karte-bg-rueck); }
+/* In Ruhe (und beim Wischen) liegt die Karte flach: Im 3D-Modus rechnet der
+   Browser sie als Bild um, Schrift wird dann (besonders bei 125 %/150 % Zoom)
+   unscharf. 3D gibt es nur, solange sie sich dreht. */
+#taskWrap.ruht{ perspective:none; }
+#taskWrap.ruht #taskCard{ transform-style:flat; }
+#taskWrap.ruht #taskCard.flipped{ transform:translate(-50%, -50%); }
+#taskWrap.ruht #taskCard:not(.flipped) #faceBack, #taskWrap.ruht #taskCard.flipped #faceFront{ visibility:hidden; }
+#taskWrap.ruht #taskCard.flipped #faceBack{ transform:none; }
+.card-formula{ font-size:1.7em; }
+.card-sub{ font-size:.8em; color:var(--sub-text); margin-top:4px; }
+/* Rückseite: zwischen der blassen Aufgabe und der Lösung etwas Abstand */
+#faceBack > .scale-wrapper + .scale-wrapper{ margin-top:8px; }
+.scale-wrapper{ overflow:hidden; width:95%; padding:.2em .5em; display:flex; justify-content:center; align-items:center; box-sizing:border-box; }
+.scale-el{ display:inline-block; transform-origin:center center; white-space:nowrap; }
+html.karte-zieht #taskWrap{ overflow:hidden; }
+@media (max-width:560px){
+  /* Die Knöpfe behalten genug Breite für „unsicher“ - die Karte wird dafür schmaler,
+     zu breite Formeln werden verkleinert (scaleToFit). */
+  #wrongBtn, #correctBtn{ width:66px; padding:0 4px; font-size:.74em; }
+  #taskCard{ width:calc(100% - 144px); }
+}
+
+/* ---- Antwortmöglichkeiten ---- */
+#mcArea[hidden]{ display:none; }
+.mc-frage{ text-align:center; font-size:1.5em; margin:6px 0 10px; }
+.mc-wahl{ display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:560px; margin:0 auto; }
+.mc-wahl .pg-wahl-knopf{ font-size:1.12em; min-height:3.1em; padding:6px 30px; overflow:hidden; position:relative; }
+/* der Buchstabe steht ganz links im Knopf, nicht direkt neben der Ableitung */
+.mc-wahl .pg-wahl-knopf .nr{ position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:.72em; font-weight:bold; opacity:.55; }
+.mc-meld{ text-align:center; min-height:1.4em; margin:8px 0 0; font-weight:bold; }
+.mc-meld.ok{ color:#2e7d32; } .mc-meld.err{ color:#c0392b; }
+html.dark .mc-meld.ok{ color:#81c784; } html.dark .mc-meld.err{ color:#ef9a9a; }
+/* „Nächste Karte“ steht nach der Antwort dort, wo vorher „Lösung anzeigen“ war -
+   gleiche Form, aber grün */
+#nextTaskBtn{ display:block; width:100%; text-align:center; font-weight:bold; font-size:1.02em; line-height:1.35;
+  padding:12px 18px; border:none; border-radius:24px; background:var(--ab-gr, #2e7d32); color:#fff; cursor:pointer;
+  margin:10px 0 2px; box-shadow:0 2px 5px var(--ab-schatten, rgba(0,0,0,.15)); font-family:inherit; }
+#nextTaskBtn:hover{ filter:brightness(1.08); }
+#nextTaskBtn[hidden], #showSolutionBtn[hidden]{ display:none; }
+
+/* ---- Erklärung unter der Aufgabe ---- */
+#erklBox[hidden]{ display:none; }
+.erkl-kopf{ display:flex; flex-direction:column; align-items:center; gap:8px; margin:2px 0 8px; }
+.erkl-kopf .erkl-fx{ font-size:1.1em; text-align:center; line-height:1.6; }
+/* f(x) grün, f′(x) rot - so auch in der Zeichnung */
+.ws-f{ color:#2e7d32; }
+.ws-abl-t{ color:#c62828; }
+.ws-pfeil{ margin:0 .3em; }
+.erkl-fx .ws-abl-gross{ font-size:1.18em; margin-top:2px; }
+/* Kopf der Erklärung: f(x) und f′(x) untereinander, am „=“ ausgerichtet -
+   jede Form der Ableitung in einer eigenen Zeile. Zu breit: verkleinert. */
+.erkl-kopf .erkl-fx{ width:100%; }
+.erkl-fx > .scale-wrapper{ width:100%; padding:2px .3em; }
+.ws-kopf{ display:inline-grid; grid-template-columns:auto auto; column-gap:0; row-gap:10px;
+  align-items:baseline; text-align:left; }
+.ws-kopf > .ws-kl{ text-align:right; }
+.ws-kopf > .ws-abl-gross{ margin-top:0; }
+html.dark .ws-f{ color:#7cc47f; }
+html.dark .ws-abl-t{ color:#ef8e8e; }
+.fn-plot .ws-abl{ fill:none; stroke:#c62828; stroke-width:2.4; }
+.fn-plot .ws-tangente{ fill:none; stroke:#8a948c; stroke-width:1.8; stroke-dasharray:8 5; }
+.fn-plot circle.ws-p{ fill:#2e7d32; }
+.fn-plot circle.ws-q{ fill:#c62828; }
+.fn-plot text.ws-p{ fill:#2e7d32; }
+.fn-plot text.ws-abl-name{ fill:#c62828; }
+html.dark .fn-plot .ws-abl{ stroke:#ef8e8e; }
+html.dark .fn-plot .ws-tangente{ stroke:#9aa5a0; }
+html.dark .fn-plot circle.ws-p, html.dark .fn-plot text.ws-p{ fill:#7cc47f; }
+html.dark .fn-plot circle.ws-q, html.dark .fn-plot text.ws-abl-name{ fill:#ef8e8e; }
+.erkl-merk{ margin:6px 0 4px; line-height:1.45; }
+.erkl-hinweis{ font-size:.85em; color:var(--ab-leise); margin:2px 0; }
+.erkl-mini-seg{ margin:0 auto; }
+/* die Zeichnung im Lösungsbereich benutzt die Klassen der Erkundung (#erkInhalt …) */
+#erkInhalt .erk-bild{ margin:4px auto; }
+#erkInhalt .ws-regler .erk-wert{ flex-basis:6.4em; }
+#erklWahl[hidden], #taskWrap[hidden], #leerHinweis[hidden]{ display:none; }
+.erkl-bed{ font-size:.85em; color:var(--ab-leise, #6b757f); white-space:nowrap; }
+.erkl-weg{ max-width:680px; margin:4px auto 6px; }
+.erkl-schritt p{ margin:10px 0 0; line-height:1.45; }
+.erkl-formel{ overflow-x:auto; overflow-y:hidden; }
+/* Formeln der Erklärung: jede in einem scale-Block (lange sind im Quelltext
+   umgebrochen und am „=“ ausgerichtet; was dann noch zu breit ist, wird
+   verkleinert) */
+.erkl-formel.scale-wrapper{ width:100%; padding:0 2px; overflow:hidden; }
+.erkl-merk{ padding:6px 10px; border-left:3px solid var(--ab-gr, #2e7d32); background:var(--ab-gr-hell, #eef7ee); border-radius:0 8px 8px 0; }
+.mc-meld .mc-warum{ font-weight:normal; }
+.mc-meld{ max-width:640px; margin-left:auto; margin-right:auto; }
+
+/* ---- Auswahl der Funktionen (Kacheln aus aufgaben.css, hier nur Zusätze) ---- */
+.pop-back{ position:fixed; inset:0; z-index:55; background:transparent; }
+.bk .bk-name sup, .bk .bk-name sub{ font-size:.75em; line-height:0; }
+/* Alle Kacheln gleich groß. Passen nicht alle in eine Zeile, stehen genau
+   fünf in jeder (Klasse „fuenf“, gesetzt von leisteAnpassen). Der Name hat
+   immer Platz für zwei Zeilen - so ändert der Zähler (3/5) nie die Höhe. */
+#fktKacheln .bk{ width:82px; height:61px; min-height:0; padding:4px 4px 3px; border-width:2.5px; border-radius:12px;
+  justify-content:flex-start; gap:2px; }
+#fktKacheln .bk svg{ flex:none; width:40px; height:30px; }
+#fktKacheln .bk .bk-name{ display:block; width:100%; height:1.15em; font-size:11.5px; line-height:1.15;
+  white-space:nowrap; text-align:center; overflow:hidden; }
+#fktKacheln .bk .bk-zahl{ font-weight:normal; font-size:.82em; color:#8a948c; margin:0; min-height:0; opacity:1; white-space:nowrap; line-height:0; }
+#fktKacheln .bk .arr{ top:1px; right:2px; }
+/* „Weitere wichtige Funktionen“: nur Text, jedes Wort eine Zeile (so reicht
+   keine Zeile unter den Pfeil); der Zähler passt hinter „Funktionen“ */
+#fktKacheln .bk.bk-text{ justify-content:center; }
+#fktKacheln .bk.bk-text .bk-name{ height:3.36em; font-size:10px; line-height:1.12; white-space:normal; }
+#fktKacheln.fuenf{ display:grid; grid-template-columns:repeat(5, 82px); justify-content:center; }
+/* Schmal: Die Kacheln werden erst kleiner, wenn fünf in voller Größe nicht
+   mehr nebeneinander passen - dann werden Bild, Schrift, Höhe und Ränder im
+   selben Maß kleiner, es bleibt keine leere Fläche und nichts springt
+   (--kb: Breite einer Kachel, cqw: Breite der Leiste). Ältere Browser ohne
+   Container-Einheiten verkleinern nur die Spalten. */
+#fktKacheln.fuenf{ grid-template-columns:repeat(5, minmax(0, 82px)); }
+#fktKacheln.fuenf .bk{ width:auto; }
+@supports (width: 1cqw){
+  #fktKacheln.fuenf{ container-type:inline-size; }
+  #fktKacheln.fuenf .bk{ --kb:min(82px, calc((100cqw - 32px) / 5)); height:calc(var(--kb) * .744);
+    padding:calc(var(--kb) * .049) calc(var(--kb) * .049) calc(var(--kb) * .037); border-radius:calc(var(--kb) * .146);
+    border-width:min(2.5px, calc(var(--kb) * .03)); gap:calc(var(--kb) * .024); }
+  #fktKacheln.fuenf .bk svg{ width:calc(var(--kb) * .488); height:calc(var(--kb) * .366); }
+  /* die Schrift schrumpft etwas langsamer als die Kachel (lesbar bleiben) */
+  #fktKacheln.fuenf .bk .bk-name{ font-size:clamp(7.5px, calc(var(--kb) * .155), 11.5px); }
+  #fktKacheln.fuenf .bk.bk-text .bk-name{ font-size:clamp(7px, calc(var(--kb) * .135), 10px); }
+  #fktKacheln.fuenf .bk .arr{ font-size:calc(var(--kb) * .12); }
+}
+/* sehr schmal: der Zähler (3/5) fällt weg - gestrichelt zeigt die Kachel
+   ohnehin, dass nur ein Teil gewählt ist */
+@container (max-width: 420px){
+  #fktKacheln.fuenf .bk .bk-zahl{ display:none; }
+}
+/* im Fenster der weiteren Funktionen: drei pro Zeile */
+.pop.bk-pop .bk-leiste.dreier{ display:grid; grid-template-columns:repeat(3, 78px); }
+/* Schreibweisen der Ableitung in den Einstellungen */
+.sw-zeile{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; margin:3px 0; }
+.sw-zeile .sw-f{ min-width:4.6em; font-size:.95em; }
+.fkt-gruppe{ margin:8px 0 4px; }
+.fkt-kopf{ display:flex; align-items:center; gap:10px; margin-bottom:3px; }
+.fkt-gname{ font-weight:bold; font-size:.88em; }
+.fkt-alle{ font-size:.72em; padding:2px 9px; margin:0; }
+.fkt-liste{ display:flex; flex-wrap:wrap; gap:4px 16px; }
+.fkt-liste label{ display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:.95em; }
+.fkt-liste input{ margin:0; }
+</style>
+</head>
+<body class="tk-seite">
+<div id="flashOverlay"></div>
+<div id="toast"></div>
+<div style="position:relative; z-index:1;">
+
+<header class="tool-kopf">
+  <div class="tk-text">
+    <h1 data-de="Weitere Standardableitungen" data-en="More Standard Derivatives">Weitere Standardableitungen</h1>
+    <p class="tk-unter" data-de="Die Ableitungen der Standardfunktionen sicher wissen - mit Merkhilfe am Graphen und Herleitung" data-en="Know the derivatives of the standard functions - with a memory aid on the graph and a derivation">Die Ableitungen der Standardfunktionen sicher wissen - mit Merkhilfe am Graphen und Herleitung</p>
+  </div>
+</header>
+
+<!-- ═══ Einstellungen ═══════════════════════════════════════════════════════
+     Hier stehen ALLE Einstellungen - auch die Auswahl der Funktionen, die
+     über der Aufgabe noch einmal als Kacheln steht. Alles steht im Link. -->
+<details class="einst" id="settingsDetails">
+<summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
+<div class="settings-grid">
+  <div class="form-block" id="blockFkt">
+    <b data-de="Funktionen" data-en="Functions">Funktionen</b>
+    <span class="d" data-de="Welche Funktionen sollen abgefragt werden? Dieselbe Auswahl steht als Kacheln über der Aufgabe." data-en="Which functions should be asked? The same choice is shown as tiles above the task.">Welche Funktionen sollen abgefragt werden? Dieselbe Auswahl steht als Kacheln über der Aufgabe.</span>
+    <div id="einstFkt"></div>
+  </div>
+  <div class="form-block">
+    <b data-de="Antwortmöglichkeiten" data-en="Multiple choice">Antwortmöglichkeiten</b>
+    <span class="d" data-de="Derselbe Schalter steht unter der Aufgabe." data-en="The same switch is shown below the task.">Derselbe Schalter steht unter der Aufgabe.</span>
+    <label class="opt"><input type="radio" name="amEinst" value="karte" checked><span><span data-de="aus" data-en="off">aus</span><span class="d" data-de="Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte" data-en="Flash cards: turn the card over and judge yourself whether you knew it">Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte</span></span></label>
+    <label class="opt"><input type="radio" name="amEinst" value="mc"><span><span data-de="an" data-en="on">an</span><span class="d" data-de="vier Ableitungen zur Auswahl, darunter die häufigsten Fehler" data-en="four derivatives to choose from, including the most common mistakes">vier Ableitungen zur Auswahl, darunter die häufigsten Fehler</span></span></label>
+  </div>
+  <div class="form-block">
+    <b data-de="Schreibweisen der Ableitung" data-en="Ways of writing the derivative">Schreibweisen der Ableitung</b>
+    <span class="d" data-de="Welche Schreibweisen sollen als Lösung stehen? Mehrere sind möglich, eine bleibt immer gewählt." data-en="Which ways of writing it should be shown as the answer? Several are possible; one always stays selected.">Welche Schreibweisen sollen als Lösung stehen? Mehrere sind möglich, eine bleibt immer gewählt.</span>
+    <div id="einstSw"></div>
+  </div>
+  <div class="form-block">
+    <b data-de="Erklärung" data-en="Explanation">Erklärung</b>
+    <label class="opt"><input type="checkbox" id="ekAn" checked><span><span data-de="Erklärung zeigen, sobald die Lösung aufgedeckt ist" data-en="show an explanation as soon as the answer is revealed">Erklärung zeigen, sobald die Lösung aufgedeckt ist</span><span class="d" data-de="am Graphen (f und f′ mit Tangente) oder als Herleitung - bei Potenzen mit negativem oder gebrochenem Exponenten zuerst über die Potenzregel" data-en="on the graph (f and f′ with a tangent) or as a derivation - for powers with a negative or fractional exponent first via the power rule">am Graphen (f und f′ mit Tangente) oder als Herleitung - bei Potenzen mit negativem oder gebrochenem Exponenten zuerst über die Potenzregel</span></span></label>
+  </div>
+</div>
+<div class="settings-foot">
+  <button class="btn-secondary" id="btnShare" type="button" data-de="🔗 Link mit allen Einstellungen kopieren" data-en="🔗 Copy link with all settings">🔗 Link mit allen Einstellungen kopieren</button>
+  <button class="btn-secondary" id="btnReset" type="button" data-de="↺ Standard wiederherstellen" data-en="↺ Restore defaults">↺ Standard wiederherstellen</button>
+</div>
+</details>
+
+<!-- ═══ Auswahl der Funktionen über der Aufgabe ═══════════════════════════ -->
+<div id="topControls" class="knapp">
+  <div class="tc-item">
+    <details class="auswahl" id="fktBox" open>
+      <summary><span data-de="Welche Funktionen?" data-en="Which functions?">Welche Funktionen?</span> <span class="ausw-zahl" id="fktZahl"></span></summary>
+      <button type="button" class="btn-secondary ausw-alle" id="fktAlle"></button>
+      <div class="bk-leiste" id="fktKacheln"></div>
+      <div class="bk-hinweis" data-de="Tippen wählt aus, langes Drücken (Rechtsklick oder ▾) öffnet die Unterfunktionen bzw. wählt nur diese." data-en="Tap to select; a long press (right click or ▾) opens the sub-functions or selects only this one.">Tippen wählt aus, langes Drücken (Rechtsklick oder ▾) öffnet die Unterfunktionen bzw. wählt nur diese.</div>
+    </details>
+  </div>
+</div>
+
+<div id="genRow">
+  <button id="genBtn" type="button" data-de='<span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren' data-en='<span class="auto-kreis">&#x27F3;</span>&nbsp;Generate a new task'><span class="auto-kreis">&#x27F3;</span>&nbsp;Neue Aufgabe generieren</button>
+  <span class="punkte rechts"><button id="btnPunkteReset" type="button" title="Punktzahl zurücksetzen" data-de-title="Punktzahl zurücksetzen" data-en-title="Reset the score">↺</button><span id="counter">Richtig: 0 / 0</span><button id="btnPunkteUndo" type="button" disabled title="Rückgängig" data-de-title="Rückgängig" data-en-title="Undo">↶</button></span>
+</div>
+
+<div class="task" id="taskBox">
+  <div class="task-head">
+    <h2 class="aufgabe-satz" data-de="Bilde die Ableitung:" data-en="Find the derivative:">Bilde die Ableitung:</h2>
+  </div>
+  <div id="leerHinweis" class="note" hidden data-de="Es ist keine Funktion ausgewählt. Wähle oben mindestens eine aus." data-en="No function is selected. Choose at least one above.">Es ist keine Funktion ausgewählt. Wähle oben mindestens eine aus.</div>
+
+  <div id="taskWrap" class="ruht">
+    <button id="wrongBtn" type="button" data-de="Noch unsicher" data-en="Not sure yet">Noch unsicher</button>
+    <div id="taskCard">
+      <div class="card-face" id="faceFront">
+        <div class="scale-wrapper"><div id="taskText" class="card-formula scale-el"></div></div>
+        <div class="card-sub" id="taskSub" data-de="Ableitung?" data-en="Derivative?">Ableitung?</div>
+      </div>
+      <div class="card-face card-back" id="faceBack">
+        <div class="scale-wrapper"><div id="taskTextBack" class="card-formula scale-el" style="opacity:0.3; font-size:1.15em;"></div></div>
+        <div class="scale-wrapper"><div id="loesung" class="card-formula scale-el"></div></div>
+        <div class="card-sub" id="loesungBed"></div>
+      </div>
+    </div>
+    <button id="correctBtn" type="button" data-de="Kann ich sicher" data-en="I know this one">Kann ich sicher</button>
+  </div>
+
+  <div id="mcArea" hidden>
+    <div class="mc-frage"><div class="scale-wrapper" style="width:100%"><div id="mcFrage" class="scale-el"></div></div><div class="card-sub" id="mcSub"></div></div>
+    <div class="mc-wahl" id="mcWahl"></div>
+    <div class="mc-meld" id="mcMeld"></div>
+  </div>
+
+  <div class="antwort-zeile">
+    <span class="az-name" data-de="Antwortmöglichkeiten:" data-en="Multiple choice:">Antwortmöglichkeiten:</span>
+    <div class="seg klein" id="segAntwort">
+      <label><input type="radio" name="amTop" value="karte" checked><span data-de="Aus" data-en="Off">Aus</span></label>
+      <label><input type="radio" name="amTop" value="mc"><span data-de="An" data-en="On">An</span></label>
+    </div>
+  </div>
+
+  <button id="showSolutionBtn" class="btn-loesung" type="button" data-de="Lösung mit Erklärung anzeigen" data-en="Show the answer with explanation">Lösung mit Erklärung anzeigen</button>
+  <button id="nextTaskBtn" class="btn-weiter" type="button" hidden data-de="Nächste Karte &#8594;" data-en="Next card &#8594;">Nächste Karte &#8594;</button>
+</div>
+
+<!-- ═══ Erklärung: erscheint, wenn die Lösung absichtlich aufgedeckt wird ═══ -->
+<details class="weg" id="erklBox" open hidden data-zuklapp-de="Erklärung einklappen" data-zuklapp-en="Collapse the explanation">
+  <summary><span class="wenn-zu" data-de="Erklärung einblenden" data-en="Show the explanation">Erklärung einblenden</span><span class="wenn-auf" data-de="Erklärung ausblenden" data-en="Hide the explanation">Erklärung ausblenden</span></summary>
+  <div class="erkl-kopf">
+    <div class="erkl-fx" id="erklFx"></div>
+    <div class="mini-seg erkl-mini-seg" id="erklWahl" role="radiogroup"></div>
+  </div>
+  <div id="erklInhalt"></div>
+</details>
+
+</div>
+
+<div id="lobby-spacer"></div>
+<footer class="site-footer">
+  <div class="footer-content">
+      M.&nbsp;Koch
+      <span class="footer-topic"><a href="./index.html">Mathe-Tools</a></span>
+      <span class="footer-update"><span class="fu-wort" data-de="Zuletzt aktualisiert:" data-en="Last updated:">Zuletzt aktualisiert:</span><span id="last-update">...</span></span>
+  </div>
+</footer>
+<script src="last-update.js" defer></script>
+
+<script>
+/* ═══ Weitere Standardableitungen ══════════════════════════════════════════
+   Flash-Cards oder Antwortmöglichkeiten zu den Ableitungen der
+   Standardfunktionen. Nach dem Aufdecken folgt eine Erklärung - am Graphen
+   (f, f′ und die Tangente) oder als Herleitung.
+   Alle Einstellungen stehen im Link:
+     an  gewählte Funktionen (z. B. an=x2.sin.tan, an=- für keine)
+     am  Antwortart (am=mc für Antwortmöglichkeiten)
+     sw  Schreibweisen der Ableitung, nur die vom Standard abweichenden
+         (z. B. sw=xm1_b.p-tan_sec; ältere Links: tv=cos.tan.sec für tan)
+     ek  Erklärung nach dem Aufdecken (ek=0 aus)
+   Die Seite läuft auch ohne aufgaben.js - dann fehlt nur die Zeichnung in
+   der Erklärung, die Herleitungen bleiben.                                  */
+
+/* ── 0. Kleinkram ─────────────────────────────────────────────────────────── */
+function $id(id){ return document.getElementById(id); }
+function el(tag, cls, html){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function mische(a){
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const t = b[i]; b[i] = b[j]; b[j] = t; }
+  return b;
+}
+function EN(){ return typeof tlSprache === 'function' && tlSprache() === 'en'; }
+/** [deutsch, englisch] oder fertiger Text */
+function TT(p){ return Array.isArray(p) ? T(p[0], p[1]) : (p || ''); }
+function rund(x, st){
+  const f = Math.pow(10, st == null ? 2 : st), r = Math.round(x * f) / f;
+  return Math.abs(r) < 1e-12 ? 0 : r;
+}
+function zahlTeX(x, st){ const s = String(rund(x, st)); return EN() ? s : s.replace('.', '{,}'); }
+/** „=“ bei glatten Werten, sonst „≈“ */
+function gleichTeX(x, st){ return Math.abs(rund(x, st) - x) < 1e-9 ? '=' : '\\approx'; }
+
+/* MathJax wird async geladen: vorher ist window.MathJax nur die
+   Konfiguration. Dann wird gewartet - den ersten Durchlauf erledigt MathJax
+   beim Laden ohnehin selbst. */
+function mjTypeset(els){
+  const M = window.MathJax;
+  const liste = els ? (Array.isArray(els) ? els.filter(Boolean) : [els]) : undefined;
+  if (M && M.typesetPromise){
+    if (liste && M.typesetClear){ try { M.typesetClear(liste); } catch (e) {} }
+    return M.typesetPromise(liste).catch(() => {});
+  }
+  if (M && M.startup && M.startup.promise){
+    return M.startup.promise.then(() => M.typesetPromise(liste)).catch(() => {});
+  }
+  return Promise.resolve();
+}
+
+/* Formeln, die zu breit sind, werden verkleinert (wie auf den übrigen
+   Karten-Seiten). */
+function scaleToFit(elm){
+  if (!elm) return;
+  const wrapper = elm.parentElement;
+  if (!wrapper) return;
+  /* um die Mitte: der Rahmen zentriert die Formel (mit „top left“ rutschte sie
+     beim Verkleinern nach links aus der Karte) */
+  elm.style.transformOrigin = 'center center';
+  elm.style.transform = 'none';
+  wrapper.style.height = 'auto';
+  /* Zweimal warten: MathJax setzt die Formel erst nach und nach zusammen. */
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ws = getComputedStyle(wrapper);
+    const avail = wrapper.clientWidth - parseFloat(ws.paddingLeft || 0) - parseFloat(ws.paddingRight || 0);
+    const nat = elm.scrollWidth;
+    elm._skalaBreite = nat;
+    if (nat > avail && avail > 0){
+      const sc = avail / nat;
+      elm.style.transform = 'scale(' + sc + ')';
+      wrapper.style.height = (elm.scrollHeight * sc + parseFloat(ws.paddingTop || 0) + parseFloat(ws.paddingBottom || 0)) + 'px';
+    }
+    skalaBeobachte(elm);
+  }));
+}
+window.scaleToFit = scaleToFit;
+let _skalaBeobachter = null;
+function skalaBeobachte(elm){
+  if (typeof ResizeObserver !== 'function') return;
+  if (!_skalaBeobachter) _skalaBeobachter = new ResizeObserver(es => es.forEach(e => {
+    if (e.target.scrollWidth !== e.target._skalaBreite) scaleToFit(e.target);
+  }));
+  if (!elm._skalaBeobachtet){ elm._skalaBeobachtet = true; _skalaBeobachter.observe(elm); }
+}
+function alleSkalieren(){ document.querySelectorAll('.scale-el').forEach(scaleToFit); }
+
+/* ── 1. Die Funktionen ─────────────────────────────────────────────────────
+   f, d     TeX ohne „f(x) =“ bzw. „f′(x) =“; d ist eine Liste
+            gleichwertiger Schreibweisen (gibt es FORMEN[id], gelten die
+            in den Einstellungen gewählten)
+   lab      kurzes TeX für die Auswahl in den Einstellungen
+   name     Name auf der Kachel (HTML)
+   notiz    Zusatz unter der Aufgabe, bed: wofür die Ableitung gilt
+   fn, dfn  zum Zeichnen; par: ein Parameter (n bzw. b) mit festen Werten
+   view     Ausschnitt [xMin, xMax, yMin, yMax], ok: zulässige Stellen
+   erkl     Erklärungen, die erste ist voreingestellt
+   wege     Herleitungen als Schritte, graph: Text unter der Zeichnung
+   falsch   typische Fehler (für die Antwortmöglichkeiten) mit Begründung  */
+const S = (de, en, m) => ({ t: [de, en], m: m });
+/* alt: dieselbe falsche Antwort in einer anderen Schreibweise (Schlüssel wie
+   in FORMEN) - steht die richtige Antwort als Potenz da, dann auch die falschen */
+/* immer: diese falsche Antwort kommt bei den Antwortmöglichkeiten jedes Mal vor
+   (der typische Fehler, z. B. bei 1/x² nur den Nenner abzuleiten) */
+const F_ = (t, de, en, alt, immer) => ({ t: t, w: [de, en], alt: alt, immer: !!immer });
+const STAMM = ['Das ist eine Stammfunktion - gefragt ist aber die Ableitung.',
+               'That is an antiderivative - but the derivative is asked for.'];
+const PI = Math.PI;
+/* Für den Parameter b: Basen mit e dazwischen */
+const B_WERTE = [0.25, 0.5, 0.75, 1.5, 2, 2.5, Math.E, 3, 4, 5, 10];
+
+const FKT = {
+  c: { name: 'c', lab: 'c', f: 'c', d: ['0'],
+    notiz: ['\\(c\\) ist eine Konstante', '\\(c\\) is a constant'],
+    fn: () => 2, dfn: () => 0, view: [-4, 4, -1.5, 3], x0: 1, erkl: ['graph', 'def'],
+    beispiel: ['Gezeichnet für \\(c = 2\\).', 'Drawn for \\(c = 2\\).'],
+    graph: ['Der Graph ist eine waagerechte Gerade. Jede Tangente ist die Gerade selbst und hat die Steigung 0 - deshalb liegt der Graph von \\(f\'\\) überall auf der x-Achse.',
+            'The graph is a horizontal line. Every tangent is the line itself and has slope 0 - so the graph of \\(f\'\\) lies on the x-axis everywhere.'],
+    wege: { def: [
+      S('Für jedes \\(h \\neq 0\\) ist der Differenzenquotient', 'For every \\(h \\neq 0\\) the difference quotient is',
+        '\\dfrac{f(x+h)-f(x)}{h} = \\dfrac{c-c}{h} = \\dfrac{0}{h} = 0'),
+      S('Er ist also immer 0 - und damit auch sein Grenzwert:', 'So it is always 0 - and so is its limit:',
+        'f\'(x) = \\lim\\limits_{h \\to 0} 0 = 0') ] },
+    falsch: [
+      F_('1', 'Die 1 ist die Ableitung von \\(x\\). Eine Konstante ändert sich gar nicht, ihre Steigung ist 0.',
+              'The 1 is the derivative of \\(x\\). A constant does not change at all; its slope is 0.'),
+      F_('c', 'Die Ableitung gibt die Steigung an, nicht den Funktionswert.', 'The derivative gives the slope, not the function value.'),
+      F_('c \\cdot x', '\\(c \\cdot x\\) ist eine Stammfunktion von \\(c\\) - gefragt ist aber die Ableitung.',
+                       '\\(c \\cdot x\\) is an antiderivative of \\(c\\) - but the derivative is asked for.') ] },
+
+  x: { name: 'x', lab: 'x', f: 'x', d: ['1'],
+    fn: x => x, dfn: () => 1, view: [-4, 4, -2.5, 3.5], x0: 1, erkl: ['graph', 'def', 'potenz'],
+    graph: ['Der Graph ist eine Gerade mit der Steigung 1. Jede Tangente ist die Gerade selbst - deshalb ist der Graph von \\(f\'\\) die waagerechte Gerade \\(y = 1\\).',
+            'The graph is a line with slope 1. Every tangent is the line itself - so the graph of \\(f\'\\) is the horizontal line \\(y = 1\\).'],
+    wege: {
+      def: [
+        S('Der Differenzenquotient:', 'The difference quotient:', '\\dfrac{f(x+h)-f(x)}{h} = \\dfrac{(x+h)-x}{h} = \\dfrac{h}{h} = 1'),
+        S('Er ist für jedes \\(h \\neq 0\\) gleich 1, also:', 'It equals 1 for every \\(h \\neq 0\\), so:', 'f\'(x) = \\lim\\limits_{h \\to 0} 1 = 1') ],
+      potenz: [
+        S('Mit der Potenzregel \\(\\left(x^n\\right)\' = n \\cdot x^{n-1}\\) und \\(x = x^1\\):',
+          'With the power rule \\(\\left(x^n\\right)\' = n \\cdot x^{n-1}\\) and \\(x = x^1\\):',
+          'f\'(x) = 1 \\cdot x^{1-1} = 1 \\cdot x^0 = 1') ] },
+    falsch: [
+      F_('0', 'Die 0 ist die Ableitung einer Konstanten - \\(x\\) wächst aber gleichmäßig mit der Steigung 1.',
+              '0 is the derivative of a constant - but \\(x\\) grows steadily with slope 1.'),
+      F_('x', 'Die Ableitung gibt die Steigung an, nicht den Funktionswert.', 'The derivative gives the slope, not the function value.'),
+      F_('\\tfrac{1}{2}x^2', '\\(\\tfrac12 x^2\\) ist eine Stammfunktion von \\(x\\) - gefragt ist aber die Ableitung.',
+                             '\\(\\tfrac12 x^2\\) is an antiderivative of \\(x\\) - but the derivative is asked for.'),
+      F_('2x', '\\(2x\\) ist die Ableitung von \\(x^2\\).', '\\(2x\\) is the derivative of \\(x^2\\).') ] },
+
+  x2: { name: 'x²', lab: 'x^2', f: 'x^2', d: ['2x'],
+    fn: x => x * x, dfn: x => 2 * x, view: [-3, 3, -1.5, 4.5], x0: 1, erkl: ['graph', 'def', 'potenz'],
+    graph: ['Links von 0 fällt die Parabel, rechts steigt sie - immer steiler. Genau das zeigt \\(f\'(x) = 2x\\): erst negativ, am Scheitel 0, dann positiv und wachsend.',
+            'Left of 0 the parabola falls, right of it it rises - ever more steeply. That is exactly what \\(f\'(x) = 2x\\) shows: negative first, 0 at the vertex, then positive and growing.'],
+    wege: {
+      def: [
+        S('Der Differenzenquotient, mit der 1. binomischen Formel ausmultipliziert:', 'The difference quotient, expanded with the binomial formula:',
+          '\\begin{aligned}\\dfrac{(x+h)^2-x^2}{h} &= \\dfrac{x^2+2xh+h^2-x^2}{h}  \\\\[6pt]  &= \\dfrac{2xh+h^2}{h} = 2x+h\\end{aligned}'),
+        S('Für \\(h \\to 0\\) bleibt:', 'For \\(h \\to 0\\) this leaves:', 'f\'(x) = \\lim\\limits_{h \\to 0}\\,(2x+h) = 2x') ],
+      potenz: [
+        S('Potenzregel: Der Exponent kommt als Faktor nach vorne, der neue Exponent ist um 1 kleiner.',
+          'Power rule: the exponent moves to the front as a factor, the new exponent is 1 smaller.',
+          'f\'(x) = 2 \\cdot x^{2-1} = 2x') ] },
+    falsch: [
+      F_('2x^2', 'Der Exponent muss um 1 kleiner werden: \\(2 \\cdot x^{2-1}\\).', 'The exponent has to decrease by 1: \\(2 \\cdot x^{2-1}\\).'),
+      F_('x', 'Der alte Exponent 2 kommt als Faktor nach vorne.', 'The old exponent 2 moves to the front as a factor.'),
+      F_('\\tfrac{1}{3}x^3', '\\(\\tfrac13 x^3\\) ist eine Stammfunktion von \\(x^2\\) - gefragt ist aber die Ableitung.',
+                             '\\(\\tfrac13 x^3\\) is an antiderivative of \\(x^2\\) - but the derivative is asked for.') ] },
+
+  x3: { name: 'x³', lab: 'x^3', f: 'x^3', d: ['3x^2'],
+    fn: x => x * x * x, dfn: x => 3 * x * x, view: [-2.5, 2.5, -3, 3], x0: 1, erkl: ['graph', 'def', 'potenz'],
+    graph: ['Der Graph steigt überall, nur bei 0 ist er kurz waagerecht. Genau so ist \\(f\'(x) = 3x^2\\) nie negativ und nur bei 0 gleich 0.',
+            'The graph rises everywhere, only at 0 it is horizontal for a moment. Likewise \\(f\'(x) = 3x^2\\) is never negative and equals 0 only at 0.'],
+    wege: {
+      def: [
+        S('Der Differenzenquotient, mit \\((x+h)^3 = x^3+3x^2h+3xh^2+h^3\\) ausmultipliziert:',
+          'The difference quotient, expanded with \\((x+h)^3 = x^3+3x^2h+3xh^2+h^3\\):',
+          '\\begin{aligned}\\dfrac{(x+h)^3-x^3}{h} &= \\dfrac{3x^2h+3xh^2+h^3}{h}  \\\\[6pt]  &= 3x^2+3xh+h^2\\end{aligned}'),
+        S('Für \\(h \\to 0\\) fallen alle Summanden mit \\(h\\) weg:', 'For \\(h \\to 0\\) all terms with \\(h\\) vanish:', 'f\'(x) = 3x^2') ],
+      potenz: [
+        S('Potenzregel: Der Exponent kommt als Faktor nach vorne, der neue Exponent ist um 1 kleiner.',
+          'Power rule: the exponent moves to the front as a factor, the new exponent is 1 smaller.',
+          'f\'(x) = 3 \\cdot x^{3-1} = 3x^2') ] },
+    falsch: [
+      F_('3x^3', 'Der Exponent muss um 1 kleiner werden: \\(3 \\cdot x^{3-1}\\).', 'The exponent has to decrease by 1: \\(3 \\cdot x^{3-1}\\).'),
+      F_('x^2', 'Der alte Exponent 3 kommt als Faktor nach vorne.', 'The old exponent 3 moves to the front as a factor.'),
+      F_('\\tfrac{1}{4}x^4', '\\(\\tfrac14 x^4\\) ist eine Stammfunktion von \\(x^3\\) - gefragt ist aber die Ableitung.',
+                             '\\(\\tfrac14 x^4\\) is an antiderivative of \\(x^3\\) - but the derivative is asked for.'),
+      F_('3x', 'Der Exponent wird nur um 1 kleiner: aus 3 wird 2.', 'The exponent only decreases by 1: 3 becomes 2.') ] },
+
+  xn: { name: 'x<sup>n</sup>', lab: 'x^n', f: 'x^n', d: ['n \\cdot x^{n-1}'],
+    notiz: ['\\(n\\) ist eine Konstante', '\\(n\\) is a constant'],
+    par: { name: 'n', werte: [1, 2, 3, 4, 5], std: 4 },
+    fn: (x, n) => Math.pow(x, n), dfn: (x, n) => n * Math.pow(x, n - 1), view: [-2.5, 2.5, -2, 3], x0: 1, erkl: ['graph', 'def'],
+    graph: n => ['Hier für \\(n = ' + n + '\\): \\(f(x) = x^{' + n + '}\\) und \\(f\'(x) = ' + (n === 1 ? '1' : (n + 'x' + (n === 2 ? '' : '^{' + (n - 1) + '}'))) + '\\). Mit dem Regler oben lässt sich \\(n\\) ändern.',
+                 'Here for \\(n = ' + n + '\\): \\(f(x) = x^{' + n + '}\\) and \\(f\'(x) = ' + (n === 1 ? '1' : (n + 'x' + (n === 2 ? '' : '^{' + (n - 1) + '}'))) + '\\). Use the slider above to change \\(n\\).'],
+    wege: { def: [
+      S('Für eine natürliche Zahl \\(n\\) liefert der binomische Lehrsatz', 'For a natural number \\(n\\) the binomial theorem gives',
+        '\\begin{aligned}(x+h)^n &= x^n + n\\,x^{n-1}h  \\\\[4pt]  &\\quad + \\tbinom{n}{2}x^{n-2}h^2 + \\ldots + h^n\\end{aligned}'),
+      S('Eingesetzt in den Differenzenquotienten: \\(x^n\\) und \\(-x^n\\) heben sich auf, danach lässt sich durch \\(h\\) kürzen:',
+        'Put into the difference quotient: \\(x^n\\) and \\(-x^n\\) cancel, then \\(h\\) can be divided out:',
+        '\\begin{aligned}&\\dfrac{(x+h)^n-x^n}{h} \\\\[6pt] '
+        + '&= \\dfrac{x^n + n\\,x^{n-1}h + \\tbinom{n}{2}x^{n-2}h^2 + \\ldots + h^n - x^n}{h} \\\\[6pt] '
+        + '&= \\dfrac{n\\,x^{n-1}h + \\tbinom{n}{2}x^{n-2}h^2 + \\ldots + h^n}{h} \\\\[6pt] '
+        + '&= n\\,x^{n-1} + \\tbinom{n}{2}x^{n-2}h + \\ldots + h^{n-1}\\end{aligned}'),
+      S('Für \\(h \\to 0\\) bleibt nur der erste Summand:', 'For \\(h \\to 0\\) only the first term remains:', 'f\'(x) = n \\cdot x^{n-1}'),
+      S('Die Regel gilt auch für negative und gebrochene Exponenten (für \\(x > 0\\)) - etwa für \\(\\tfrac1x = x^{-1}\\) oder \\(\\sqrt{x} = x^{\\frac12}\\).',
+        'The rule also holds for negative and fractional exponents (for \\(x > 0\\)) - for example for \\(\\tfrac1x = x^{-1}\\) or \\(\\sqrt{x} = x^{\\frac12}\\).') ] },
+    falsch: [
+      F_('n \\cdot x^{n}', 'Der Exponent muss um 1 kleiner werden.', 'The exponent has to decrease by 1.'),
+      F_('x^{n-1}', 'Der alte Exponent \\(n\\) kommt als Faktor nach vorne.', 'The old exponent \\(n\\) moves to the front as a factor.'),
+      F_('(n-1) \\cdot x^{n-1}', 'Als Faktor kommt der alte Exponent \\(n\\) nach vorne, nicht der neue.', 'The factor is the old exponent \\(n\\), not the new one.'),
+      F_('\\tfrac{1}{n+1}\\,x^{n+1}', 'Das ist eine Stammfunktion von \\(x^n\\) - gefragt ist aber die Ableitung.',
+                                     'That is an antiderivative of \\(x^n\\) - but the derivative is asked for.') ] },
+
+  xm1: { name: '1/x', lab: '\\tfrac{1}{x}', f: '\\dfrac{1}{x}', d: ['-\\dfrac{1}{x^2}'],
+    bed: ['für \\(x \\neq 0\\)', 'for \\(x \\neq 0\\)'],
+    fn: x => 1 / x, dfn: x => -1 / (x * x), ok: x => Math.abs(x) >= 0.3, view: [-4, 4, -3, 3], x0: 1, erkl: ['potenz', 'graph', 'def'],
+    graph: ['Die Hyperbel fällt auf beiden Seiten - die Steigung ist überall negativ. Nahe bei 0 wird sie sehr steil, weit draußen fast waagerecht: genau so verhält sich \\(-\\tfrac{1}{x^2}\\).',
+            'The hyperbola falls on both sides - the slope is negative everywhere. Close to 0 it gets very steep, far out almost horizontal: exactly like \\(-\\tfrac{1}{x^2}\\).'],
+    wege: {
+      potenz: [
+        S('Als Potenz geschrieben:', 'Written as a power:', '\\dfrac{1}{x} = x^{-1}'),
+        S('Potenzregel: Der Exponent \\(-1\\) kommt als Faktor nach vorne, der neue Exponent ist \\(-1-1 = -2\\):',
+          'Power rule: the exponent \\(-1\\) moves to the front, the new exponent is \\(-1-1 = -2\\):',
+          'f\'(x) = (-1) \\cdot x^{-1-1} = -x^{-2} = -\\dfrac{1}{x^2}') ],
+      def: [
+        S('Der Differenzenquotient, auf den Hauptnenner gebracht:', 'The difference quotient over a common denominator:',
+          '\\begin{aligned}\\dfrac{\\frac{1}{x+h}-\\frac{1}{x}}{h} &= \\dfrac{x-(x+h)}{x(x+h)\\cdot h}  \\\\[6pt]  &= \\dfrac{-h}{x(x+h)\\cdot h} = -\\dfrac{1}{x(x+h)}\\end{aligned}'),
+        S('Für \\(h \\to 0\\):', 'For \\(h \\to 0\\):', 'f\'(x) = -\\dfrac{1}{x \\cdot x} = -\\dfrac{1}{x^2}') ] },
+    falsch: [
+      F_('\\dfrac{1}{x^2}', 'Das Minus fehlt: Der Exponent \\(-1\\) kommt als Faktor nach vorne.', 'The minus is missing: the exponent \\(-1\\) moves to the front as a factor.', { p: 'x^{-2}' }),
+      F_('-1', 'Der neue Exponent ist \\(-1-1 = -2\\), nicht \\(-1+1 = 0\\).', 'The new exponent is \\(-1-1 = -2\\), not \\(-1+1 = 0\\).'),
+      F_('\\ln(x)', '\\(\\ln(x)\\) ist eine Stammfunktion von \\(\\tfrac1x\\) - gefragt ist aber die Ableitung.',
+                    '\\(\\ln(x)\\) is an antiderivative of \\(\\tfrac1x\\) - but the derivative is asked for.'),
+      F_('0', 'Zähler und Nenner einzeln abzuleiten ergibt \\(\\tfrac{0}{1} = 0\\) - so lässt sich ein Bruch nicht ableiten.',
+              'Differentiating numerator and denominator separately gives \\(\\tfrac{0}{1} = 0\\) - that is not how a fraction is differentiated.') ] },
+
+  xm2: { name: '1/x²', lab: '\\tfrac{1}{x^2}', f: '\\dfrac{1}{x^2}', d: ['-\\dfrac{2}{x^3}'],
+    bed: ['für \\(x \\neq 0\\)', 'for \\(x \\neq 0\\)'],
+    fn: x => 1 / (x * x), dfn: x => -2 / (x * x * x), ok: x => Math.abs(x) >= 0.4, view: [-3, 3, -2.5, 3.5], x0: 1, erkl: ['potenz', 'graph', 'def', 'quotient'],
+    graph: ['Links von 0 steigt der Graph, rechts fällt er. Genau so ist \\(-\\tfrac{2}{x^3}\\) links positiv und rechts negativ - und nahe bei 0 sehr groß.',
+            'Left of 0 the graph rises, right of it it falls. Likewise \\(-\\tfrac{2}{x^3}\\) is positive on the left and negative on the right - and very large close to 0.'],
+    wege: {
+      potenz: [
+        S('Als Potenz geschrieben:', 'Written as a power:', '\\dfrac{1}{x^2} = x^{-2}'),
+        S('Potenzregel: Der Exponent \\(-2\\) kommt als Faktor nach vorne, der neue Exponent ist \\(-2-1 = -3\\):',
+          'Power rule: the exponent \\(-2\\) moves to the front, the new exponent is \\(-2-1 = -3\\):',
+          'f\'(x) = (-2) \\cdot x^{-2-1} = -2x^{-3} = -\\dfrac{2}{x^3}') ],
+      def: [
+        S('Der Differenzenquotient, auf den Hauptnenner gebracht:', 'The difference quotient over a common denominator:',
+          '\\begin{aligned}\\dfrac{\\frac{1}{(x+h)^2}-\\frac{1}{x^2}}{h} &= \\dfrac{x^2-(x+h)^2}{x^2(x+h)^2\\cdot h}  \\\\[6pt]  &= \\dfrac{-2xh-h^2}{x^2(x+h)^2\\cdot h}  \\\\[6pt]  &= -\\dfrac{2x+h}{x^2(x+h)^2}\\end{aligned}'),
+        S('Für \\(h \\to 0\\):', 'For \\(h \\to 0\\):', 'f\'(x) = -\\dfrac{2x}{x^2\\cdot x^2} = -\\dfrac{2}{x^3}') ],
+      quotient: [
+        S('Mit der Quotientenregel für \\(u = 1\\) und \\(v = x^2\\), also \\(u\' = 0\\) und \\(v\' = 2x\\):',
+          'With the quotient rule for \\(u = 1\\) and \\(v = x^2\\), so \\(u\' = 0\\) and \\(v\' = 2x\\):',
+          '\\begin{aligned}f\'(x) &= \\dfrac{u\'v-uv\'}{v^2} = \\dfrac{0\\cdot x^2 - 1\\cdot 2x}{\\left(x^2\\right)^2}  \\\\[6pt]  &= \\dfrac{-2x}{x^4} = -\\dfrac{2}{x^3}\\end{aligned}') ] },
+    falsch: [
+      F_('\\dfrac{1}{2x}', 'Hier wurde nur der Nenner abgeleitet. Schreibe den Bruch als Potenz: \\(x^{-2}\\).',
+                          'Only the denominator was differentiated here. Write the fraction as a power: \\(x^{-2}\\).', { p: '\\tfrac{1}{2}\\,x^{-1}' }, true),
+      F_('-\\dfrac{2}{x}', 'Der neue Exponent ist \\(-2-1 = -3\\), nicht \\(-2+1 = -1\\).', 'The new exponent is \\(-2-1 = -3\\), not \\(-2+1 = -1\\).', { p: '-2x^{-1}' }),
+      F_('\\dfrac{2}{x^3}', 'Das Minus fehlt: Der Exponent \\(-2\\) kommt als Faktor nach vorne.', 'The minus is missing: the exponent \\(-2\\) moves to the front as a factor.', { p: '2x^{-3}' }),
+      F_('-\\dfrac{1}{x^3}', 'Als Faktor kommt der alte Exponent \\(-2\\) nach vorne.', 'The factor is the old exponent \\(-2\\).', { p: '-x^{-3}' }) ] },
+
+  sqrt: { name: '√x', lab: '\\sqrt{x}', f: '\\sqrt{x}', d: ['\\dfrac{1}{2\\sqrt{x}}'],
+    bed: ['für \\(x > 0\\)', 'for \\(x > 0\\)'],
+    fn: x => (x >= 0 ? Math.sqrt(x) : NaN), dfn: x => (x > 0 ? 1 / (2 * Math.sqrt(x)) : NaN), ok: x => x >= 0.05,
+    view: [-1, 6, -1, 3], x0: 1, erkl: ['potenz', 'graph', 'def', 'umkehr'],
+    graph: ['Der Graph steigt immer, aber immer flacher - und am Anfang bei 0 sehr steil. Genau so ist \\(\\tfrac{1}{2\\sqrt{x}}\\) positiv, bei kleinem \\(x\\) sehr groß und dann immer kleiner.',
+            'The graph always rises, but ever more gently - and very steeply at the start near 0. Likewise \\(\\tfrac{1}{2\\sqrt{x}}\\) is positive, very large for small \\(x\\) and then ever smaller.'],
+    wege: {
+      potenz: [
+        S('Als Potenz geschrieben:', 'Written as a power:', '\\sqrt{x} = x^{\\frac12}'),
+        S('Potenzregel: Der Exponent \\(\\tfrac12\\) kommt als Faktor nach vorne, der neue Exponent ist \\(\\tfrac12 - 1 = -\\tfrac12\\):',
+          'Power rule: the exponent \\(\\tfrac12\\) moves to the front, the new exponent is \\(\\tfrac12 - 1 = -\\tfrac12\\):',
+          'f\'(x) = \\tfrac12 \\cdot x^{\\frac12-1} = \\tfrac12 \\cdot x^{-\\frac12} = \\dfrac{1}{2\\sqrt{x}}') ],
+      def: [
+        S('Den Differenzenquotienten mit \\(\\sqrt{x+h}+\\sqrt{x}\\) erweitern (3. binomische Formel):',
+          'Multiply the difference quotient by \\(\\sqrt{x+h}+\\sqrt{x}\\) above and below:',
+          '\\begin{aligned}\\dfrac{\\sqrt{x+h}-\\sqrt{x}}{h} &= \\dfrac{(x+h)-x}{h\\left(\\sqrt{x+h}+\\sqrt{x}\\right)}  \\\\[6pt]  &= \\dfrac{1}{\\sqrt{x+h}+\\sqrt{x}}\\end{aligned}'),
+        S('Für \\(h \\to 0\\):', 'For \\(h \\to 0\\):', 'f\'(x) = \\dfrac{1}{\\sqrt{x}+\\sqrt{x}} = \\dfrac{1}{2\\sqrt{x}}') ],
+      umkehr: [
+        S('Die Wurzel ist die Umkehrfunktion von \\(x^2\\) (für \\(x \\geq 0\\)). Für \\(x > 0\\) gilt also:',
+          'The square root is the inverse function of \\(x^2\\) (for \\(x \\geq 0\\)). So for \\(x > 0\\):',
+          '\\left(\\sqrt{x}\\right)^2 = x'),
+        S('Beide Seiten ableiten, links mit der Kettenregel:', 'Differentiate both sides, the left one with the chain rule:',
+          '\\begin{aligned}2\\sqrt{x} \\cdot \\left(\\sqrt{x}\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\left(\\sqrt{x}\\right)\' &= \\dfrac{1}{2\\sqrt{x}}\\end{aligned}') ] },
+    falsch: [
+      F_('\\dfrac{1}{\\sqrt{x}}', 'Der Faktor \\(\\tfrac12\\) fehlt: \\(\\sqrt{x} = x^{\\frac12}\\), der Exponent \\(\\tfrac12\\) kommt nach vorne.',
+                                  'The factor \\(\\tfrac12\\) is missing: \\(\\sqrt{x} = x^{\\frac12}\\), the exponent \\(\\tfrac12\\) moves to the front.', { p: 'x^{-\\frac{1}{2}}' }),
+      F_('\\tfrac12\\sqrt{x}', 'Der Exponent muss um 1 kleiner werden: \\(\\tfrac12 - 1 = -\\tfrac12\\).', 'The exponent has to decrease by 1: \\(\\tfrac12 - 1 = -\\tfrac12\\).', { p: '\\tfrac{1}{2}\\,x^{\\frac{1}{2}}' }),
+      F_('\\tfrac{2}{3}x\\sqrt{x}', 'Das ist eine Stammfunktion von \\(\\sqrt{x}\\) - gefragt ist aber die Ableitung.',
+                                   'That is an antiderivative of \\(\\sqrt{x}\\) - but the derivative is asked for.', { p: '\\tfrac{2}{3}\\,x^{\\frac{3}{2}}' }),
+      F_('-\\dfrac{1}{2\\sqrt{x}}', 'Der Graph steigt - die Ableitung ist positiv.', 'The graph rises - the derivative is positive.', { p: '-\\tfrac{1}{2}\\,x^{-\\frac{1}{2}}' }) ] },
+
+  cbrt: { name: '∛x', lab: '\\sqrt[3]{x}', f: '\\sqrt[3]{x}', d: ['\\dfrac{1}{3\\sqrt[3]{x^2}}'],
+    bed: ['für \\(x > 0\\)', 'for \\(x > 0\\)'],
+    fn: x => (x >= 0 ? Math.cbrt(x) : NaN), dfn: x => (x > 0 ? 1 / (3 * Math.cbrt(x * x)) : NaN), ok: x => x >= 0.05,
+    view: [-1, 6, -1, 3], x0: 1, erkl: ['potenz', 'graph', 'def', 'umkehr'],
+    graph: ['Wie bei der Quadratwurzel steigt der Graph immer flacher und ist am Anfang sehr steil - er wird aber noch schneller flach.',
+            'As with the square root, the graph rises ever more gently and is very steep at the start - but it flattens even faster.'],
+    wege: {
+      potenz: [
+        S('Als Potenz geschrieben:', 'Written as a power:', '\\sqrt[3]{x} = x^{\\frac13}'),
+        S('Potenzregel: Der Exponent \\(\\tfrac13\\) kommt als Faktor nach vorne, der neue Exponent ist \\(\\tfrac13 - 1 = -\\tfrac23\\):',
+          'Power rule: the exponent \\(\\tfrac13\\) moves to the front, the new exponent is \\(\\tfrac13 - 1 = -\\tfrac23\\):',
+          'f\'(x) = \\tfrac13 \\cdot x^{\\frac13-1} = \\tfrac13 \\cdot x^{-\\frac23} = \\dfrac{1}{3\\sqrt[3]{x^2}}') ],
+      def: [
+        S('Mit \\(u = \\sqrt[3]{x+h}\\) und \\(v = \\sqrt[3]{x}\\) ist \\(u^3 - v^3 = h\\). Wegen \\(u^3-v^3 = (u-v)\\left(u^2+uv+v^2\\right)\\) lässt sich kürzen:',
+          'With \\(u = \\sqrt[3]{x+h}\\) and \\(v = \\sqrt[3]{x}\\) we have \\(u^3 - v^3 = h\\). Since \\(u^3-v^3 = (u-v)\\left(u^2+uv+v^2\\right)\\) we can cancel:',
+          '\\dfrac{\\sqrt[3]{x+h}-\\sqrt[3]{x}}{h} = \\dfrac{u-v}{u^3-v^3} = \\dfrac{1}{u^2+uv+v^2}'),
+        S('Für \\(h \\to 0\\) geht \\(u \\to v\\):', 'For \\(h \\to 0\\), \\(u \\to v\\):',
+          'f\'(x) = \\dfrac{1}{3v^2} = \\dfrac{1}{3\\sqrt[3]{x^2}}') ],
+      umkehr: [
+        S('Die dritte Wurzel ist die Umkehrfunktion von \\(x^3\\). Es gilt also:', 'The cube root is the inverse function of \\(x^3\\). So:',
+          '\\left(\\sqrt[3]{x}\\right)^3 = x'),
+        S('Beide Seiten ableiten, links mit der Kettenregel:', 'Differentiate both sides, the left one with the chain rule:',
+          '\\begin{aligned}3\\left(\\sqrt[3]{x}\\right)^2 \\cdot \\left(\\sqrt[3]{x}\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\left(\\sqrt[3]{x}\\right)\' &= \\dfrac{1}{3\\sqrt[3]{x^2}}\\end{aligned}') ] },
+    falsch: [
+      F_('\\dfrac{1}{3\\sqrt[3]{x}}', 'Der neue Exponent ist \\(\\tfrac13 - 1 = -\\tfrac23\\) - unter der Wurzel steht also \\(x^2\\).',
+                                      'The new exponent is \\(\\tfrac13 - 1 = -\\tfrac23\\) - so \\(x^2\\) goes under the root.', { p: '\\tfrac{1}{3}\\,x^{-\\frac{1}{3}}' }),
+      F_('\\tfrac13\\sqrt[3]{x^2}', 'Der neue Exponent \\(-\\tfrac23\\) ist negativ - die Potenz gehört in den Nenner.',
+                                    'The new exponent \\(-\\tfrac23\\) is negative - the power belongs in the denominator.', { p: '\\tfrac{1}{3}\\,x^{\\frac{2}{3}}' }),
+      F_('\\dfrac{1}{\\sqrt[3]{x^2}}', 'Der Faktor \\(\\tfrac13\\) fehlt: der Exponent \\(\\tfrac13\\) kommt nach vorne.',
+                                       'The factor \\(\\tfrac13\\) is missing: the exponent \\(\\tfrac13\\) moves to the front.', { p: 'x^{-\\frac{2}{3}}' }),
+      F_('\\tfrac34 x\\sqrt[3]{x}', 'Das ist eine Stammfunktion von \\(\\sqrt[3]{x}\\) - gefragt ist aber die Ableitung.',
+                                    'That is an antiderivative of \\(\\sqrt[3]{x}\\) - but the derivative is asked for.', { p: '\\tfrac{3}{4}\\,x^{\\frac{4}{3}}' }) ] },
+
+  ex: { name: 'e<sup>x</sup>', lab: 'e^x', f: 'e^x', d: ['e^x'],
+    fn: Math.exp, dfn: Math.exp, view: [-4, 2.5, -1, 5], x0: 1, erkl: ['graph', 'def'],
+    graph: ['An jeder Stelle ist die Steigung so groß wie der Funktionswert: \\(f\'(x) = f(x)\\). Der Graph von \\(f\'\\) liegt deshalb genau auf dem Graphen von \\(f\\) - der rote Punkt fällt mit \\(P\\) zusammen.',
+            'At every point the slope equals the function value: \\(f\'(x) = f(x)\\). So the graph of \\(f\'\\) lies exactly on the graph of \\(f\\) - the red point coincides with \\(P\\).'],
+    wege: { def: [
+      S('Der Differenzenquotient, mit \\(e^{x+h} = e^x \\cdot e^h\\):', 'The difference quotient, using \\(e^{x+h} = e^x \\cdot e^h\\):',
+        '\\dfrac{e^{x+h}-e^x}{h} = e^x \\cdot \\dfrac{e^h-1}{h}'),
+      S('Die Zahl \\(e\\) ist genau so gewählt, dass die Steigung von \\(e^x\\) bei 0 gleich 1 ist:',
+        'The number \\(e\\) is chosen exactly so that the slope of \\(e^x\\) at 0 equals 1:',
+        '\\lim\\limits_{h \\to 0}\\dfrac{e^h-1}{h} = 1'),
+      S('Damit:', 'Hence:', 'f\'(x) = e^x \\cdot 1 = e^x') ] },
+    falsch: [
+      F_('x \\cdot e^{x-1}', 'Die Potenzregel gilt, wenn \\(x\\) die Basis ist. Hier steht \\(x\\) im Exponenten.',
+                             'The power rule applies when \\(x\\) is the base. Here \\(x\\) is in the exponent.'),
+      F_('e^{x-1}', 'Der Exponent bleibt, wie er ist: \\(e^x\\) ist seine eigene Ableitung.', 'The exponent stays as it is: \\(e^x\\) is its own derivative.'),
+      F_('\\dfrac{1}{x}', '\\(\\tfrac1x\\) ist die Ableitung von \\(\\ln(x)\\), der Umkehrfunktion von \\(e^x\\).',
+                          '\\(\\tfrac1x\\) is the derivative of \\(\\ln(x)\\), the inverse function of \\(e^x\\).'),
+      F_('\\dfrac{e^{x+1}}{x+1}', 'Hier wurde wie beim Integrieren einer Potenz gerechnet - \\(x\\) steht aber im Exponenten.',
+                                  'This treats \\(e^x\\) like a power being integrated - but \\(x\\) is in the exponent.') ] },
+
+  ln: { name: 'ln(x)', lab: '\\ln(x)', f: '\\ln(x)', d: ['\\dfrac{1}{x}'],
+    bed: ['für \\(x > 0\\)', 'for \\(x > 0\\)'],
+    fn: x => (x > 0 ? Math.log(x) : NaN), dfn: x => (x > 0 ? 1 / x : NaN), ok: x => x >= 0.1, view: [-0.5, 6, -3, 2.5], x0: 1, erkl: ['graph', 'umkehr', 'def'],
+    graph: ['Der Graph steigt immer, aber immer flacher: \\(\\tfrac1x\\) ist positiv und wird immer kleiner. Bei \\(x = 1\\) ist die Steigung genau 1.',
+            'The graph always rises, but ever more gently: \\(\\tfrac1x\\) is positive and keeps getting smaller. At \\(x = 1\\) the slope is exactly 1.'],
+    wege: {
+      def: [
+        S('Der Differenzenquotient, mit den Logarithmusgesetzen umgeformt:', 'The difference quotient, rewritten with the laws of logarithms:',
+          '\\begin{aligned}\\dfrac{\\ln(x+h)-\\ln(x)}{h} &= \\dfrac{1}{h}\\cdot\\ln\\!\\left(1+\\dfrac{h}{x}\\right)  \\\\[6pt]  &= \\ln\\!\\left(\\left(1+\\dfrac{h}{x}\\right)^{\\frac{1}{h}}\\right)\\end{aligned}'),
+        S('Mit \\(n = \\tfrac{x}{h}\\) ist \\(\\tfrac{h}{x} = \\tfrac1n\\) und \\(\\tfrac1h = \\tfrac{n}{x}\\). Für \\(h \\to 0\\) wird \\(|n|\\) beliebig groß, und \\(\\left(1+\\tfrac1n\\right)^n \\to e\\):',
+          'With \\(n = \\tfrac{x}{h}\\) we have \\(\\tfrac{h}{x} = \\tfrac1n\\) and \\(\\tfrac1h = \\tfrac{n}{x}\\). For \\(h \\to 0\\), \\(|n|\\) becomes arbitrarily large, and \\(\\left(1+\\tfrac1n\\right)^n \\to e\\):',
+          '\\left(1+\\dfrac{h}{x}\\right)^{\\frac{1}{h}} = \\left(\\left(1+\\dfrac{1}{n}\\right)^{n}\\right)^{\\frac{1}{x}} \\to e^{\\frac{1}{x}}'),
+        S('Also:', 'So:', 'f\'(x) = \\ln\\!\\left(e^{\\frac{1}{x}}\\right) = \\dfrac{1}{x}') ],
+      umkehr: [
+      S('\\(\\ln\\) ist die Umkehrfunktion von \\(e^x\\). Für \\(x > 0\\) gilt also:', '\\(\\ln\\) is the inverse function of \\(e^x\\). So for \\(x > 0\\):',
+        'e^{\\ln(x)} = x'),
+      S('Beide Seiten ableiten, links mit der Kettenregel:', 'Differentiate both sides, the left one with the chain rule:',
+        'e^{\\ln(x)} \\cdot \\left(\\ln(x)\\right)\' = 1'),
+      S('Wegen \\(e^{\\ln(x)} = x\\):', 'Since \\(e^{\\ln(x)} = x\\):',
+        'x \\cdot \\left(\\ln(x)\\right)\' = 1 \\quad\\Rightarrow\\quad \\left(\\ln(x)\\right)\' = \\dfrac{1}{x}') ] },
+    falsch: [
+      F_('e^x', '\\(e^x\\) ist die Umkehrfunktion von \\(\\ln(x)\\), nicht ihre Ableitung.', '\\(e^x\\) is the inverse function of \\(\\ln(x)\\), not its derivative.'),
+      F_('x\\ln(x)-x', 'Das ist eine Stammfunktion von \\(\\ln(x)\\) - gefragt ist aber die Ableitung.',
+                       'That is an antiderivative of \\(\\ln(x)\\) - but the derivative is asked for.'),
+      F_('-\\dfrac{1}{x^2}', 'Das ist die Ableitung von \\(\\tfrac1x\\) - hier ist \\(\\tfrac1x\\) selbst schon die Ableitung.',
+                            'That is the derivative of \\(\\tfrac1x\\) - here \\(\\tfrac1x\\) itself is already the derivative.'),
+      F_('\\dfrac{1}{\\ln(x)}', 'Der Kehrwert von \\(\\ln(x)\\) ist nicht seine Ableitung.', 'The reciprocal of \\(\\ln(x)\\) is not its derivative.') ] },
+
+  sin: { name: 'sin(x)', lab: '\\sin(x)', f: '\\sin(x)', d: ['\\cos(x)'],
+    fn: Math.sin, dfn: Math.cos, view: [-6.5, 6.5, -2, 2], x0: 1, erkl: ['graph', 'def'],
+    merk: ['Merkhilfe - der Ableitungskreis: \\(\\sin \\to \\cos \\to -\\sin \\to -\\cos \\to \\sin\\)',
+           'Memory aid - the derivative cycle: \\(\\sin \\to \\cos \\to -\\sin \\to -\\cos \\to \\sin\\)'],
+    graph: ['Wo der Sinus am steilsten steigt (bei 0), hat er die Steigung 1 - dort hat der Kosinus seinen Hochpunkt. An den Hoch- und Tiefpunkten des Sinus ist die Steigung 0 - dort hat der Kosinus seine Nullstellen.',
+            'Where the sine rises most steeply (at 0), its slope is 1 - that is where the cosine has its maximum. At the maxima and minima of the sine the slope is 0 - that is where the cosine has its zeros.'],
+    wege: { def: [
+      S('Mit dem Additionstheorem', 'With the addition formula',
+        '\\sin(x+h) = \\sin(x)\\cos(h) + \\cos(x)\\sin(h)'),
+      S('lässt sich der Differenzenquotient aufteilen:', 'the difference quotient can be split up:',
+        '\\begin{aligned}\\dfrac{\\sin(x+h)-\\sin(x)}{h} &= \\sin(x)\\cdot\\dfrac{\\cos(h)-1}{h}  \\\\[6pt]  &\\quad + \\cos(x)\\cdot\\dfrac{\\sin(h)}{h}\\end{aligned}'),
+      S('Am Einheitskreis sieht man: Für \\(h \\to 0\\) gilt \\(\\tfrac{\\sin(h)}{h} \\to 1\\) und \\(\\tfrac{\\cos(h)-1}{h} \\to 0\\). Also:',
+        'The unit circle shows: for \\(h \\to 0\\), \\(\\tfrac{\\sin(h)}{h} \\to 1\\) and \\(\\tfrac{\\cos(h)-1}{h} \\to 0\\). So:',
+        'f\'(x) = \\sin(x)\\cdot 0 + \\cos(x)\\cdot 1 = \\cos(x)') ] },
+    falsch: [
+      F_('-\\cos(x)', '\\(-\\cos(x)\\) ist eine Stammfunktion des Sinus - abgeleitet ergibt sich \\(\\cos(x)\\) ohne Minus.',
+                      '\\(-\\cos(x)\\) is an antiderivative of the sine - its derivative is \\(\\cos(x)\\) without a minus.'),
+      F_('-\\sin(x)', 'Das ist die Ableitung von \\(\\cos(x)\\).', 'That is the derivative of \\(\\cos(x)\\).'),
+      F_('\\sin(x)', 'Der Sinus ist nicht seine eigene Ableitung: bei 0 ist er 0, die Steigung dort aber 1.',
+                     'The sine is not its own derivative: at 0 it is 0, but the slope there is 1.') ] },
+
+  cos: { name: 'cos(x)', lab: '\\cos(x)', f: '\\cos(x)', d: ['-\\sin(x)'],
+    fn: Math.cos, dfn: x => -Math.sin(x), view: [-6.5, 6.5, -2, 2], x0: 1, erkl: ['graph', 'umschreiben', 'def'],
+    merk: ['Merkhilfe - der Ableitungskreis: \\(\\sin \\to \\cos \\to -\\sin \\to -\\cos \\to \\sin\\)',
+           'Memory aid - the derivative cycle: \\(\\sin \\to \\cos \\to -\\sin \\to -\\cos \\to \\sin\\)'],
+    graph: ['Zwischen 0 und \\(\\pi\\) fällt der Kosinus - dort ist \\(-\\sin(x)\\) negativ. Am Hochpunkt bei 0 ist die Steigung 0 - dort ist auch \\(-\\sin(0) = 0\\).',
+            'Between 0 and \\(\\pi\\) the cosine falls - that is where \\(-\\sin(x)\\) is negative. At the maximum at 0 the slope is 0 - and \\(-\\sin(0) = 0\\) as well.'],
+    wege: {
+      umschreiben: [
+        S('Der Kosinus ist der um \\(\\tfrac{\\pi}{2}\\) nach links verschobene Sinus:', 'The cosine is the sine shifted left by \\(\\tfrac{\\pi}{2}\\):',
+          '\\cos(x) = \\sin\\!\\left(x+\\tfrac{\\pi}{2}\\right)'),
+        S('Ableiten (Kettenregel, innere Ableitung 1) und wieder zurückschreiben:', 'Differentiate (chain rule, inner derivative 1) and rewrite:',
+          'f\'(x) = \\cos\\!\\left(x+\\tfrac{\\pi}{2}\\right) = -\\sin(x)') ],
+      def: [
+        S('Mit dem Additionstheorem', 'With the addition formula',
+          '\\cos(x+h) = \\cos(x)\\cos(h) - \\sin(x)\\sin(h)'),
+        S('lässt sich der Differenzenquotient aufteilen:', 'the difference quotient can be split up:',
+          '\\begin{aligned}\\dfrac{\\cos(x+h)-\\cos(x)}{h} &= \\cos(x)\\cdot\\dfrac{\\cos(h)-1}{h}  \\\\[6pt]  &\\quad - \\sin(x)\\cdot\\dfrac{\\sin(h)}{h}\\end{aligned}'),
+        S('Mit \\(\\tfrac{\\sin(h)}{h} \\to 1\\) und \\(\\tfrac{\\cos(h)-1}{h} \\to 0\\) für \\(h \\to 0\\):',
+          'With \\(\\tfrac{\\sin(h)}{h} \\to 1\\) and \\(\\tfrac{\\cos(h)-1}{h} \\to 0\\) for \\(h \\to 0\\):',
+          'f\'(x) = \\cos(x)\\cdot 0 - \\sin(x)\\cdot 1 = -\\sin(x)') ] },
+    falsch: [
+      F_('\\sin(x)', 'Das Minus fehlt: Zwischen 0 und \\(\\pi\\) fällt der Kosinus, die Ableitung muss dort negativ sein.',
+                     'The minus is missing: between 0 and \\(\\pi\\) the cosine falls, so the derivative must be negative there.'),
+      F_('-\\cos(x)', 'Das ist die Ableitung von \\(-\\sin(x)\\).', 'That is the derivative of \\(-\\sin(x)\\).'),
+      F_('\\cos(x)', 'Der Kosinus ist nicht seine eigene Ableitung: am Hochpunkt bei 0 ist die Steigung 0, nicht 1.',
+                     'The cosine is not its own derivative: at the maximum at 0 the slope is 0, not 1.') ] },
+
+  bx: { name: 'b<sup>x</sup>', lab: 'b^x', f: 'b^x', d: ['\\ln(b) \\cdot b^x'],
+    notiz: ['\\(b > 0\\) ist eine Konstante', '\\(b > 0\\) is a constant'],
+    par: { name: 'b', werte: B_WERTE, std: 2 },
+    fn: (x, b) => Math.pow(b, x), dfn: (x, b) => Math.log(b) * Math.pow(b, x), view: [-3.5, 3, -1.5, 5], x0: 1, erkl: ['graph', 'umschreiben', 'def'],
+    graph: b => {
+      const lnb = Math.log(b);
+      const wert = (Math.abs(b - Math.E) < 1e-9) ? ['Für \\(b = e\\) ist \\(\\ln(e) = 1\\): Die Ableitung ist die Funktion selbst.', 'For \\(b = e\\), \\(\\ln(e) = 1\\): the derivative is the function itself.']
+        : [(lnb > 0 ? 'Hier ist \\(\\ln(' + zahlTeX(b) + ') ' + gleichTeX(lnb, 2) + ' ' + zahlTeX(lnb, 2) + '\\): Der Graph von \\(f\'\\) ist der von \\(f\\), mit diesem Faktor gestreckt bzw. gestaucht.'
+                      : 'Hier ist \\(\\ln(' + zahlTeX(b) + ') ' + gleichTeX(lnb, 2) + ' ' + zahlTeX(lnb, 2) + '\\) negativ - die Funktion fällt, ihre Ableitung ist überall negativ.'),
+           (lnb > 0 ? 'Here \\(\\ln(' + zahlTeX(b) + ') ' + gleichTeX(lnb, 2) + ' ' + zahlTeX(lnb, 2) + '\\): the graph of \\(f\'\\) is that of \\(f\\), stretched or squeezed by this factor.'
+                    : 'Here \\(\\ln(' + zahlTeX(b) + ') ' + gleichTeX(lnb, 2) + ' ' + zahlTeX(lnb, 2) + '\\) is negative - the function falls, its derivative is negative everywhere.')];
+      return wert;
+    },
+    wege: {
+      def: [
+        S('Der Differenzenquotient, mit \\(b^{x+h} = b^x \\cdot b^h\\):', 'The difference quotient, using \\(b^{x+h} = b^x \\cdot b^h\\):',
+          '\\dfrac{b^{x+h}-b^x}{h} = b^x \\cdot \\dfrac{b^h-1}{h}'),
+        S('Der Bruch rechts ist die Steigung von \\(b^x\\) bei 0. Mit \\(b^h = e^{h\\cdot\\ln(b)}\\) und \\(k = h\\cdot\\ln(b)\\) (für \\(b \\neq 1\\)) wird daraus der Grenzwert von \\(e^x\\):',
+          'The fraction on the right is the slope of \\(b^x\\) at 0. With \\(b^h = e^{h\\cdot\\ln(b)}\\) and \\(k = h\\cdot\\ln(b)\\) (for \\(b \\neq 1\\)) it becomes the limit known from \\(e^x\\):',
+          '\\begin{aligned}\\dfrac{b^h-1}{h} &= \\ln(b)\\cdot\\dfrac{e^k-1}{k}  \\\\[6pt]  &\\to \\ln(b)\\cdot 1 \\quad (h \\to 0)\\end{aligned}'),
+        S('Also:', 'So:', 'f\'(x) = b^x \\cdot \\ln(b) = \\ln(b) \\cdot b^x') ],
+      umschreiben: [
+      S('Wegen \\(b = e^{\\ln(b)}\\) lässt sich jede Exponentialfunktion mit der Basis \\(e\\) schreiben:',
+        'Since \\(b = e^{\\ln(b)}\\), every exponential function can be written with base \\(e\\):',
+        'b^x = \\left(e^{\\ln(b)}\\right)^x = e^{\\ln(b)\\cdot x}'),
+      S('Ableiten mit der Kettenregel (innere Ableitung \\(\\ln(b)\\)):', 'Differentiate with the chain rule (inner derivative \\(\\ln(b)\\)):',
+        'f\'(x) = e^{\\ln(b)\\cdot x}\\cdot\\ln(b) = \\ln(b)\\cdot b^x') ] },
+    falsch: [
+      F_('x \\cdot b^{x-1}', 'Die Potenzregel gilt, wenn \\(x\\) die Basis ist. Hier steht \\(x\\) im Exponenten.',
+                             'The power rule applies when \\(x\\) is the base. Here \\(x\\) is in the exponent.'),
+      F_('b^x', 'Nur \\(e^x\\) ist seine eigene Ableitung - bei anderen Basen kommt der Faktor \\(\\ln(b)\\) dazu.',
+                'Only \\(e^x\\) is its own derivative - for other bases the factor \\(\\ln(b)\\) appears.'),
+      F_('\\dfrac{b^x}{\\ln(b)}', 'Das ist eine Stammfunktion von \\(b^x\\) - gefragt ist aber die Ableitung.',
+                                  'That is an antiderivative of \\(b^x\\) - but the derivative is asked for.') ] },
+
+  logb: { name: 'log<sub>b</sub>(x)', lab: '\\log_b(x)', f: '\\log_b(x)', d: ['\\dfrac{1}{x \\cdot \\ln(b)}'],
+    notiz: ['\\(b > 0\\), \\(b \\neq 1\\) ist eine Konstante', '\\(b > 0\\), \\(b \\neq 1\\) is a constant'],
+    bed: ['für \\(x > 0\\)', 'for \\(x > 0\\)'],
+    par: { name: 'b', werte: B_WERTE, std: 2 },
+    fn: (x, b) => (x > 0 ? Math.log(x) / Math.log(b) : NaN), dfn: (x, b) => (x > 0 ? 1 / (x * Math.log(b)) : NaN), ok: x => x >= 0.1,
+    view: [-0.5, 6, -3, 3], x0: 1, erkl: ['graph', 'umschreiben', 'umkehr'],
+    graph: b => {
+      const lnb = Math.log(b);
+      if (Math.abs(b - Math.E) < 1e-9) return ['Für \\(b = e\\) ist \\(\\log_e(x) = \\ln(x)\\) und die Ableitung \\(\\tfrac1x\\).', 'For \\(b = e\\), \\(\\log_e(x) = \\ln(x)\\) and the derivative is \\(\\tfrac1x\\).'];
+      return lnb > 0
+        ? ['Der Graph sieht aus wie der von \\(\\ln(x)\\), nur mit dem Faktor \\(\\tfrac{1}{\\ln(b)} ' + gleichTeX(1 / lnb, 2) + ' ' + zahlTeX(1 / lnb, 2) + '\\) gestreckt bzw. gestaucht - die Ableitung ebenso.',
+           'The graph looks like that of \\(\\ln(x)\\), only stretched or squeezed by the factor \\(\\tfrac{1}{\\ln(b)} ' + gleichTeX(1 / lnb, 2) + ' ' + zahlTeX(1 / lnb, 2) + '\\) - and so does the derivative.']
+        : ['Für \\(b < 1\\) ist \\(\\ln(b)\\) negativ: Die Funktion fällt, ihre Ableitung ist überall negativ.',
+           'For \\(b < 1\\), \\(\\ln(b)\\) is negative: the function falls, its derivative is negative everywhere.'];
+    },
+    wege: {
+      umschreiben: [
+        S('Jeder Logarithmus lässt sich mit \\(\\ln\\) schreiben:', 'Every logarithm can be written with \\(\\ln\\):',
+          '\\log_b(x) = \\dfrac{\\ln(x)}{\\ln(b)} = \\dfrac{1}{\\ln(b)}\\cdot\\ln(x)'),
+        S('\\(\\tfrac{1}{\\ln(b)}\\) ist ein konstanter Faktor, er bleibt beim Ableiten stehen:', '\\(\\tfrac{1}{\\ln(b)}\\) is a constant factor; it stays when differentiating:',
+          'f\'(x) = \\dfrac{1}{\\ln(b)}\\cdot\\dfrac{1}{x} = \\dfrac{1}{x\\cdot\\ln(b)}') ],
+      umkehr: [
+        S('\\(\\log_b\\) ist die Umkehrfunktion von \\(b^x\\). Für \\(x > 0\\) gilt also:', '\\(\\log_b\\) is the inverse function of \\(b^x\\). So for \\(x > 0\\):',
+          'b^{\\log_b(x)} = x'),
+        S('Beide Seiten ableiten, links mit der Kettenregel und \\(\\left(b^u\\right)\' = \\ln(b)\\cdot b^u\\):',
+          'Differentiate both sides, the left one with the chain rule and \\(\\left(b^u\\right)\' = \\ln(b)\\cdot b^u\\):',
+          '\\begin{aligned}\\ln(b)\\cdot b^{\\log_b(x)}\\cdot \\left(\\log_b(x)\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\ln(b)\\cdot x\\cdot \\left(\\log_b(x)\\right)\' &= 1\\end{aligned}'),
+        S('Also:', 'So:', '\\left(\\log_b(x)\\right)\' = \\dfrac{1}{x\\cdot\\ln(b)}') ] },
+    falsch: [
+      F_('\\dfrac{1}{x}', 'Das gilt nur für \\(b = e\\). Bei anderen Basen kommt der Faktor \\(\\tfrac{1}{\\ln(b)}\\) dazu.',
+                          'That only holds for \\(b = e\\). For other bases the factor \\(\\tfrac{1}{\\ln(b)}\\) appears.'),
+      F_('\\dfrac{\\ln(b)}{x}', 'Der Faktor steht verkehrt herum: \\(\\log_b(x) = \\tfrac{\\ln(x)}{\\ln(b)}\\), also gehört \\(\\ln(b)\\) in den Nenner.',
+                                'The factor is upside down: \\(\\log_b(x) = \\tfrac{\\ln(x)}{\\ln(b)}\\), so \\(\\ln(b)\\) belongs in the denominator.', { f: '\\ln(b) \\cdot \\dfrac{1}{x}' }),
+      F_('\\dfrac{1}{b \\cdot x}', 'Im Nenner steht \\(\\ln(b)\\), nicht \\(b\\).', 'The denominator contains \\(\\ln(b)\\), not \\(b\\).', { f: '\\dfrac{1}{b} \\cdot \\dfrac{1}{x}' }),
+      F_('\\ln(b) \\cdot b^x', 'Das ist die Ableitung von \\(b^x\\), der Umkehrfunktion.', 'That is the derivative of \\(b^x\\), the inverse function.') ] },
+
+  tan: { name: 'tan(x)', lab: '\\tan(x)', f: '\\tan(x)', d: null,      /* Schreibweisen: FORMEN.tan */
+    bed: ['für \\(\\cos(x) \\neq 0\\)', 'for \\(\\cos(x) \\neq 0\\)'],
+    fn: Math.tan, dfn: x => 1 / (Math.cos(x) * Math.cos(x)), ok: x => Math.abs(Math.cos(x)) >= 0.25,
+    view: [-4.7, 4.7, -3.5, 3.5], x0: 0.5, erkl: ['graph', 'quotient'],
+    graph: ['Der Tangens steigt überall: Die Ableitung ist nie negativ und an den Stellen \\(0, \\pm\\pi, \\ldots\\) genau 1. Zu den Polstellen hin wird der Graph immer steiler.',
+            'The tangent function rises everywhere: the derivative is never negative and exactly 1 at \\(0, \\pm\\pi, \\ldots\\). Towards the poles the graph gets ever steeper.'],
+    wege: { quotient: [
+      S('Mit \\(\\tan(x) = \\dfrac{\\sin(x)}{\\cos(x)}\\) und der Quotientenregel:', 'With \\(\\tan(x) = \\dfrac{\\sin(x)}{\\cos(x)}\\) and the quotient rule:',
+        '\\begin{aligned}f\'(x) &= \\dfrac{\\cos(x)\\cdot\\cos(x) - \\sin(x)\\cdot\\left(-\\sin(x)\\right)}{\\cos^2(x)}  \\\\[6pt]  &= \\dfrac{\\cos^2(x)+\\sin^2(x)}{\\cos^2(x)}\\end{aligned}'),
+      S('Wegen \\(\\sin^2(x)+\\cos^2(x) = 1\\):', 'Since \\(\\sin^2(x)+\\cos^2(x) = 1\\):', 'f\'(x) = \\dfrac{1}{\\cos^2(x)}'),
+      S('Oder den Bruch aufgeteilt:', 'Or splitting the fraction:', '\\begin{aligned}f\'(x) &= \\dfrac{\\cos^2(x)}{\\cos^2(x)} + \\dfrac{\\sin^2(x)}{\\cos^2(x)}  \\\\[6pt]  &= 1 + \\tan^2(x)\\end{aligned}'),
+      { t: ['Mit \\(\\sec(x) = \\dfrac{1}{\\cos(x)}\\) (Sekans):', 'With \\(\\sec(x) = \\dfrac{1}{\\cos(x)}\\) (secant):'], m: 'f\'(x) = \\sec^2(x)', nurMit: 'sec' } ] },
+    falsch: [
+      F_('-\\dfrac{1}{\\cos^2(x)}', 'Vorzeichenfehler: In der Quotientenregel steht \\(u\'v - uv\'\\), und \\(v\' = -\\sin(x)\\).',
+                                    'Sign error: the quotient rule has \\(u\'v - uv\'\\), and \\(v\' = -\\sin(x)\\).'),
+      F_('\\dfrac{\\cos(x)}{-\\sin(x)}', 'Zähler und Nenner einzeln abzuleiten ist nicht die Quotientenregel.',
+                                         'Differentiating numerator and denominator separately is not the quotient rule.'),
+      F_('\\tan^2(x)', 'Hier fehlt die 1: \\(\\tfrac{\\cos^2(x)}{\\cos^2(x)} = 1\\).', 'The 1 is missing: \\(\\tfrac{\\cos^2(x)}{\\cos^2(x)} = 1\\).'),
+      F_('\\dfrac{1}{\\cos(x)}', 'Im Nenner steht \\(\\cos^2(x)\\) - das Quadrat fehlt.', 'The denominator is \\(\\cos^2(x)\\) - the square is missing.') ] },
+
+  asin: { name: 'arcsin(x)', lab: '\\arcsin(x)', f: '\\arcsin(x)', d: ['\\dfrac{1}{\\sqrt{1-x^2}}'],
+    bed: ['für \\(-1 < x < 1\\)', 'for \\(-1 < x < 1\\)'],
+    fn: x => (Math.abs(x) <= 1 ? Math.asin(x) : NaN), dfn: x => (Math.abs(x) < 1 ? 1 / Math.sqrt(1 - x * x) : NaN), ok: x => Math.abs(x) <= 0.95,
+    view: [-1.8, 1.8, -1.8, 2.8], x0: 0.5, erkl: ['graph', 'umkehr'],
+    graph: ['Der Graph steigt überall - in der Mitte am flachsten (Steigung 1 bei 0), zu den Rändern \\(\\pm 1\\) hin immer steiler.',
+            'The graph rises everywhere - most gently in the middle (slope 1 at 0), ever more steeply towards the ends \\(\\pm 1\\).'],
+    wege: { umkehr: [
+      S('\\(\\arcsin\\) ist die Umkehrfunktion des Sinus auf \\(\\left[-\\tfrac{\\pi}{2};\\,\\tfrac{\\pi}{2}\\right]\\). Für \\(-1 < x < 1\\) gilt also:',
+        '\\(\\arcsin\\) is the inverse function of the sine on \\(\\left[-\\tfrac{\\pi}{2},\\,\\tfrac{\\pi}{2}\\right]\\). So for \\(-1 < x < 1\\):',
+        '\\sin(\\arcsin(x)) = x'),
+      S('Beide Seiten ableiten, links mit der Kettenregel:', 'Differentiate both sides, the left one with the chain rule:',
+        '\\begin{aligned}\\cos(\\arcsin(x))\\cdot \\left(\\arcsin(x)\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\left(\\arcsin(x)\\right)\' &= \\dfrac{1}{\\cos(\\arcsin(x))}\\end{aligned}'),
+      S('\\(\\arcsin(x)\\) liegt zwischen \\(-\\tfrac{\\pi}{2}\\) und \\(\\tfrac{\\pi}{2}\\), dort ist der Kosinus positiv. Mit \\(\\cos = \\sqrt{1-\\sin^2}\\):',
+        '\\(\\arcsin(x)\\) lies between \\(-\\tfrac{\\pi}{2}\\) and \\(\\tfrac{\\pi}{2}\\), where the cosine is positive. With \\(\\cos = \\sqrt{1-\\sin^2}\\):',
+        '\\begin{aligned}\\left(\\arcsin(x)\\right)\' &= \\dfrac{1}{\\sqrt{1-\\sin^2(\\arcsin(x))}}  \\\\[6pt]  &= \\dfrac{1}{\\sqrt{1-x^2}}\\end{aligned}') ] },
+    falsch: [
+      F_('-\\dfrac{1}{\\sqrt{1-x^2}}', 'Das ist die Ableitung von \\(\\arccos(x)\\). Der Arkussinus steigt - seine Ableitung ist positiv.',
+                                       'That is the derivative of \\(\\arccos(x)\\). The arcsine rises - its derivative is positive.'),
+      F_('\\dfrac{1}{1+x^2}', 'Das ist die Ableitung von \\(\\arctan(x)\\).', 'That is the derivative of \\(\\arctan(x)\\).'),
+      F_('-\\dfrac{\\cos(x)}{\\sin^2(x)}', '\\(\\arcsin\\) ist die Umkehrfunktion des Sinus, nicht der Kehrwert \\(\\tfrac{1}{\\sin(x)}\\).',
+                                           '\\(\\arcsin\\) is the inverse function of the sine, not the reciprocal \\(\\tfrac{1}{\\sin(x)}\\).'),
+      F_('\\dfrac{1}{\\sqrt{1+x^2}}', 'Unter der Wurzel steht \\(1-x^2\\) (aus \\(\\cos^2 = 1-\\sin^2\\)).', 'Under the root is \\(1-x^2\\) (from \\(\\cos^2 = 1-\\sin^2\\)).') ] },
+
+  acos: { name: 'arccos(x)', lab: '\\arccos(x)', f: '\\arccos(x)', d: ['-\\dfrac{1}{\\sqrt{1-x^2}}'],
+    bed: ['für \\(-1 < x < 1\\)', 'for \\(-1 < x < 1\\)'],
+    fn: x => (Math.abs(x) <= 1 ? Math.acos(x) : NaN), dfn: x => (Math.abs(x) < 1 ? -1 / Math.sqrt(1 - x * x) : NaN), ok: x => Math.abs(x) <= 0.95,
+    view: [-1.8, 1.8, -2.4, 3.6], x0: 0.5, erkl: ['graph', 'umkehr', 'umschreiben'],
+    graph: ['Der Graph fällt überall - in der Mitte am flachsten (Steigung \\(-1\\) bei 0), zu den Rändern \\(\\pm 1\\) hin immer steiler.',
+            'The graph falls everywhere - most gently in the middle (slope \\(-1\\) at 0), ever more steeply towards the ends \\(\\pm 1\\).'],
+    wege: {
+      umkehr: [
+        S('\\(\\arccos\\) ist die Umkehrfunktion des Kosinus auf \\(\\left[0;\\,\\pi\\right]\\). Für \\(-1 < x < 1\\) gilt also:',
+          '\\(\\arccos\\) is the inverse function of the cosine on \\(\\left[0,\\,\\pi\\right]\\). So for \\(-1 < x < 1\\):',
+          '\\cos(\\arccos(x)) = x'),
+        S('Beide Seiten ableiten, links mit der Kettenregel:', 'Differentiate both sides, the left one with the chain rule:',
+          '\\begin{aligned}-\\sin(\\arccos(x))\\cdot \\left(\\arccos(x)\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\left(\\arccos(x)\\right)\' &= -\\dfrac{1}{\\sin(\\arccos(x))}\\end{aligned}'),
+        S('\\(\\arccos(x)\\) liegt zwischen 0 und \\(\\pi\\), dort ist der Sinus positiv. Mit \\(\\sin = \\sqrt{1-\\cos^2}\\):',
+          '\\(\\arccos(x)\\) lies between 0 and \\(\\pi\\), where the sine is positive. With \\(\\sin = \\sqrt{1-\\cos^2}\\):',
+          '\\begin{aligned}\\left(\\arccos(x)\\right)\' &= -\\dfrac{1}{\\sqrt{1-\\cos^2(\\arccos(x))}}  \\\\[6pt]  &= -\\dfrac{1}{\\sqrt{1-x^2}}\\end{aligned}') ],
+      umschreiben: [
+        S('Arkussinus und Arkuskosinus ergänzen sich zu \\(\\tfrac{\\pi}{2}\\):', 'Arcsine and arccosine add up to \\(\\tfrac{\\pi}{2}\\):',
+          '\\arccos(x) = \\dfrac{\\pi}{2} - \\arcsin(x)'),
+        S('Die Konstante fällt beim Ableiten weg:', 'The constant vanishes when differentiating:',
+          '\\left(\\arccos(x)\\right)\' = 0 - \\dfrac{1}{\\sqrt{1-x^2}} = -\\dfrac{1}{\\sqrt{1-x^2}}') ] },
+    falsch: [
+      F_('\\dfrac{1}{\\sqrt{1-x^2}}', 'Das ist die Ableitung von \\(\\arcsin(x)\\). Der Arkuskosinus fällt - seine Ableitung ist negativ.',
+                                      'That is the derivative of \\(\\arcsin(x)\\). The arccosine falls - its derivative is negative.'),
+      F_('-\\dfrac{1}{1+x^2}', 'Das ist die Ableitung von \\(-\\arctan(x)\\).', 'That is the derivative of \\(-\\arctan(x)\\).'),
+      F_('\\dfrac{\\sin(x)}{\\cos^2(x)}', '\\(\\arccos\\) ist die Umkehrfunktion des Kosinus, nicht der Kehrwert \\(\\tfrac{1}{\\cos(x)}\\).',
+                                          '\\(\\arccos\\) is the inverse function of the cosine, not the reciprocal \\(\\tfrac{1}{\\cos(x)}\\).'),
+      F_('-\\dfrac{1}{\\sqrt{1+x^2}}', 'Unter der Wurzel steht \\(1-x^2\\) (aus \\(\\sin^2 = 1-\\cos^2\\)).', 'Under the root is \\(1-x^2\\) (from \\(\\sin^2 = 1-\\cos^2\\)).') ] },
+
+  atan: { name: 'arctan(x)', lab: '\\arctan(x)', f: '\\arctan(x)', d: ['\\dfrac{1}{1+x^2}'],
+    fn: Math.atan, dfn: x => 1 / (1 + x * x), view: [-5, 5, -2, 2], x0: 1, erkl: ['graph', 'umkehr'],
+    graph: ['Der Graph steigt überall, bei 0 am steilsten (Steigung 1), und wird nach außen immer flacher - wie \\(\\tfrac{1}{1+x^2}\\), das bei 0 seinen Hochpunkt hat und nach außen gegen 0 geht.',
+            'The graph rises everywhere, most steeply at 0 (slope 1), and gets ever flatter further out - like \\(\\tfrac{1}{1+x^2}\\), which has its maximum at 0 and tends to 0 further out.'],
+    wege: { umkehr: [
+      S('\\(\\arctan\\) ist die Umkehrfunktion des Tangens auf \\(\\left]-\\tfrac{\\pi}{2};\\,\\tfrac{\\pi}{2}\\right[\\). Es gilt also:',
+        '\\(\\arctan\\) is the inverse function of the tangent on \\(\\left(-\\tfrac{\\pi}{2},\\,\\tfrac{\\pi}{2}\\right)\\). So:',
+        '\\tan(\\arctan(x)) = x'),
+      S('Beide Seiten ableiten, links mit der Kettenregel und \\(\\tan\' = 1+\\tan^2\\):', 'Differentiate both sides, the left one with the chain rule and \\(\\tan\' = 1+\\tan^2\\):',
+        '\\begin{aligned}\\left(1+\\tan^2(\\arctan(x))\\right)\\cdot \\left(\\arctan(x)\\right)\' &= 1  \\\\[4pt]  \\Rightarrow\\quad \\left(1+x^2\\right)\\cdot \\left(\\arctan(x)\\right)\' &= 1\\end{aligned}'),
+      S('Also:', 'So:', '\\left(\\arctan(x)\\right)\' = \\dfrac{1}{1+x^2}') ] },
+    falsch: [
+      F_('\\dfrac{1}{\\sqrt{1-x^2}}', 'Das ist die Ableitung von \\(\\arcsin(x)\\).', 'That is the derivative of \\(\\arcsin(x)\\).'),
+      F_('-\\dfrac{1}{1+x^2}', 'Der Arkustangens steigt - seine Ableitung ist positiv.', 'The arctangent rises - its derivative is positive.'),
+      F_('\\dfrac{1}{1-x^2}', 'Im Nenner steht \\(1+x^2\\) (aus \\(1+\\tan^2\\)).', 'The denominator is \\(1+x^2\\) (from \\(1+\\tan^2\\)).'),
+      F_('-\\dfrac{1}{\\sin^2(x)}', '\\(\\arctan\\) ist die Umkehrfunktion des Tangens, nicht der Kehrwert \\(\\tfrac{1}{\\tan(x)}\\).',
+                                    '\\(\\arctan\\) is the inverse function of the tangent, not the reciprocal \\(\\tfrac{1}{\\tan(x)}\\).') ] },
+
+  sinh: { name: 'sinh(x)', lab: '\\sinh(x)', f: '\\sinh(x)', d: ['\\cosh(x)'],
+    fn: Math.sinh, dfn: Math.cosh, view: [-3, 3, -3.5, 3.5], x0: 1, erkl: ['graph', 'umschreiben'],
+    graph: ['Der Graph steigt überall, bei 0 am flachsten (Steigung 1) - genau dort hat \\(\\cosh\\) seinen Tiefpunkt mit dem Wert 1.',
+            'The graph rises everywhere, most gently at 0 (slope 1) - exactly where \\(\\cosh\\) has its minimum with value 1.'],
+    wege: { umschreiben: [
+      S('Nach Definition:', 'By definition:', '\\sinh(x) = \\dfrac{e^x - e^{-x}}{2}'),
+      S('Ableiten, \\(e^{-x}\\) mit der Kettenregel (innere Ableitung \\(-1\\)):', 'Differentiate, \\(e^{-x}\\) with the chain rule (inner derivative \\(-1\\)):',
+        '\\begin{aligned}f\'(x) &= \\dfrac{e^x - e^{-x}\\cdot(-1)}{2}  \\\\[6pt]  &= \\dfrac{e^x + e^{-x}}{2} = \\cosh(x)\\end{aligned}') ] },
+    falsch: [
+      F_('-\\cosh(x)', 'Anders als beim Sinus kommt hier kein Minus dazu - der Graph steigt überall.', 'Unlike with the sine there is no minus here - the graph rises everywhere.'),
+      F_('\\sinh(x)', 'Bei 0 ist \\(\\sinh(0) = 0\\), die Steigung dort aber 1.', 'At 0, \\(\\sinh(0) = 0\\), but the slope there is 1.'),
+      F_('\\cos(x)', 'Das ist die Ableitung des gewöhnlichen Sinus.', 'That is the derivative of the ordinary sine.') ] },
+
+  cosh: { name: 'cosh(x)', lab: '\\cosh(x)', f: '\\cosh(x)', d: ['\\sinh(x)'],
+    fn: Math.cosh, dfn: Math.sinh, view: [-3, 3, -1.5, 4.5], x0: 1, erkl: ['graph', 'umschreiben'],
+    graph: ['Links fällt der Graph, rechts steigt er, am Tiefpunkt bei 0 ist er waagerecht - genau so verläuft \\(\\sinh\\): links negativ, bei 0 null, rechts positiv.',
+            'On the left the graph falls, on the right it rises, at the minimum at 0 it is horizontal - exactly like \\(\\sinh\\): negative on the left, zero at 0, positive on the right.'],
+    wege: { umschreiben: [
+      S('Nach Definition:', 'By definition:', '\\cosh(x) = \\dfrac{e^x + e^{-x}}{2}'),
+      S('Ableiten, \\(e^{-x}\\) mit der Kettenregel (innere Ableitung \\(-1\\)):', 'Differentiate, \\(e^{-x}\\) with the chain rule (inner derivative \\(-1\\)):',
+        '\\begin{aligned}f\'(x) &= \\dfrac{e^x + e^{-x}\\cdot(-1)}{2}  \\\\[6pt]  &= \\dfrac{e^x - e^{-x}}{2} = \\sinh(x)\\end{aligned}') ] },
+    falsch: [
+      F_('-\\sinh(x)', 'Anders als beim Kosinus kommt hier kein Minus dazu: Rechts von 0 steigt der Graph.', 'Unlike with the cosine there is no minus here: right of 0 the graph rises.'),
+      F_('\\cosh(x)', 'Am Tiefpunkt bei 0 ist die Steigung 0, aber \\(\\cosh(0) = 1\\).', 'At the minimum at 0 the slope is 0, but \\(\\cosh(0) = 1\\).'),
+      F_('-\\sin(x)', 'Das ist die Ableitung des gewöhnlichen Kosinus.', 'That is the derivative of the ordinary cosine.') ] },
+
+  tanh: { name: 'tanh(x)', lab: '\\tanh(x)', f: '\\tanh(x)', d: ['\\dfrac{1}{\\cosh^2(x)}'],
+    fn: Math.tanh, dfn: x => 1 / (Math.cosh(x) * Math.cosh(x)), view: [-4, 4, -1.6, 1.6], x0: 0.5, erkl: ['graph', 'quotient'],
+    graph: ['Der Graph steigt überall, bei 0 am steilsten (Steigung 1), und wird nach außen immer flacher - die Ableitung geht gegen 0.',
+            'The graph rises everywhere, most steeply at 0 (slope 1), and gets ever flatter further out - the derivative tends to 0.'],
+    wege: { quotient: [
+      S('Mit \\(\\tanh(x) = \\dfrac{\\sinh(x)}{\\cosh(x)}\\) und der Quotientenregel:', 'With \\(\\tanh(x) = \\dfrac{\\sinh(x)}{\\cosh(x)}\\) and the quotient rule:',
+        '\\begin{aligned}f\'(x) &= \\dfrac{\\cosh(x)\\cdot\\cosh(x) - \\sinh(x)\\cdot\\sinh(x)}{\\cosh^2(x)}  \\\\[6pt]  &= \\dfrac{\\cosh^2(x)-\\sinh^2(x)}{\\cosh^2(x)}\\end{aligned}'),
+      S('Wegen \\(\\cosh^2(x)-\\sinh^2(x) = 1\\):', 'Since \\(\\cosh^2(x)-\\sinh^2(x) = 1\\):', 'f\'(x) = \\dfrac{1}{\\cosh^2(x)}'),
+      S('Oder den Bruch aufgeteilt:', 'Or splitting the fraction:', '\\begin{aligned}f\'(x) &= \\dfrac{\\cosh^2(x)}{\\cosh^2(x)} - \\dfrac{\\sinh^2(x)}{\\cosh^2(x)}  \\\\[6pt]  &= 1-\\tanh^2(x)\\end{aligned}') ] },
+    falsch: [
+      F_('1+\\tanh^2(x)', 'Beim Tangens steht ein Plus, beim Tangens hyperbolicus ein Minus: \\(\\cosh^2 - \\sinh^2 = 1\\).',
+                          'The tangent has a plus, the hyperbolic tangent a minus: \\(\\cosh^2 - \\sinh^2 = 1\\).'),
+      F_('-\\dfrac{1}{\\cosh^2(x)}', 'Der Graph steigt überall - die Ableitung ist positiv.', 'The graph rises everywhere - the derivative is positive.'),
+      F_('\\dfrac{1}{\\cos^2(x)}', 'Das ist die Ableitung des gewöhnlichen Tangens.', 'That is the derivative of the ordinary tangent.') ] }
+};
+Object.keys(FKT).forEach(id => { FKT[id].id = id; });
+
+/* Gruppen der Kacheln. Eine Gruppe mit nur einer Funktion ist eine
+   einfache Kachel; die übrigen öffnen ihre Unterfunktionen. */
+const GRUPPEN = [
+  { id: 'pot', name: ['Potenzfkt.', 'Powers'], frage: ['Welche Potenzfunktionen?', 'Which power functions?'],
+    subs: ['c', 'x', 'x2', 'x3', 'xn'], bild: 'x2' },
+  { id: 'xm1', subs: ['xm1'] },
+  { id: 'xm2', subs: ['xm2'] },
+  { id: 'sqrt', subs: ['sqrt'] },
+  { id: 'ex', subs: ['ex'] },
+  { id: 'ln', subs: ['ln'] },
+  { id: 'sin', subs: ['sin'] },
+  { id: 'cos', subs: ['cos'] },
+  { id: 'tan', subs: ['tan'], aus: true },
+  /* im Fenster drei pro Zeile: Exponential/Logarithmus/Wurzel, Arkus-, Hyperbelfunktionen */
+  { id: 'weitere', name: ['Weitere wichtige Funktionen', 'More important functions'], frage: ['Welche weiteren Funktionen?', 'Which further functions?'],
+    subs: ['bx', 'logb', 'cbrt', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh'], bild: 'atan', mehr: true, dreier: true, aus: true }
+];
+const ALLE = [];
+GRUPPEN.forEach(g => g.subs.forEach(id => { ALLE.push(id); FKT[id].grp = g.id; }));
+
+/* Gleichwertige Schreibweisen der Ableitung - in den Einstellungen wählbar,
+   mindestens eine bleibt gewählt; std: voreingestellt */
+const FORMEN = {
+  xm1:  [{ k: 'b', t: '-\\dfrac{1}{x^2}', std: true }, { k: 'p', t: '-x^{-2}' }],
+  xm2:  [{ k: 'b', t: '-\\dfrac{2}{x^3}', std: true }, { k: 'p', t: '-2x^{-3}' }],
+  sqrt: [{ k: 'w', t: '\\dfrac{1}{2\\sqrt{x}}', std: true }, { k: 'p', t: '\\tfrac{1}{2}\\,x^{-\\frac{1}{2}}' }],
+  cbrt: [{ k: 'w', t: '\\dfrac{1}{3\\sqrt[3]{x^2}}', std: true }, { k: 'p', t: '\\tfrac{1}{3}\\,x^{-\\frac{2}{3}}' }],
+  logb: [{ k: 'b', t: '\\dfrac{1}{x \\cdot \\ln(b)}', std: true }, { k: 'f', t: '\\dfrac{1}{\\ln(b)} \\cdot \\dfrac{1}{x}' }],
+  tan:  [{ k: 'cos', t: '\\dfrac{1}{\\cos^2(x)}', std: true }, { k: 'tan', t: '1+\\tan^2(x)', std: true }, { k: 'sec', t: '\\sec^2(x)' }],
+  tanh: [{ k: 'cosh', t: '\\dfrac{1}{\\cosh^2(x)}', std: true }, { k: 'tanh', t: '1-\\tanh^2(x)', std: true }]
+};
+const FORMEN_IDS = Object.keys(FORMEN);
+function stdFormen(){
+  const o = {};
+  FORMEN_IDS.forEach(id => { o[id] = FORMEN[id].filter(f => f.std).map(f => f.k); });
+  return o;
+}
+
+/* Namen der Erklärungen */
+const ERKL_NAMEN = {
+  graph: ['am Graphen', 'on the graph'],
+  potenz: ['Potenzregel', 'power rule'],
+  def: ['Differentialquotient', 'limit definition'],
+  umkehr: ['Umkehrfunktion', 'inverse function'],
+  umschreiben: ['umschreiben', 'rewrite'],
+  quotient: ['Quotientenregel', 'quotient rule']
+};
+
+/* ── 2. Einstellungen und Link ─────────────────────────────────────────────── */
+const STD = {
+  an: GRUPPEN.filter(g => !g.aus).reduce((l, g) => l.concat(g.subs), []),
+  am: 'karte', sw: stdFormen(), ek: true
+};
+const E = { an: STD.an.slice(), am: STD.am, sw: stdFormen(), ek: STD.ek };
+
+function istAn(id){ return E.an.indexOf(id) >= 0; }
+function setzeAn(id, an){
+  const i = E.an.indexOf(id);
+  if (an && i < 0) E.an.push(id);
+  if (!an && i >= 0) E.an.splice(i, 1);
+}
+/* immer in der Reihenfolge der Kacheln - so bleibt der Link gleich */
+function ordne(){ E.an = ALLE.filter(id => E.an.indexOf(id) >= 0); }
+function gleicheListe(a, b){ return a.length === b.length && a.every((x, i) => x === b[i]); }
+
+function urlSchreiben(){
+  const p = new URLSearchParams();
+  ordne();
+  if (!gleicheListe(E.an, STD.an)) p.set('an', E.an.length ? E.an.join('.') : '-');
+  if (E.am !== STD.am) p.set('am', E.am);
+  /* Schreibweisen: nur die, die vom Standard abweichen - z. B. sw=xm1_b.p-tan_sec
+     (Zeichen, die im Link nicht umschrieben werden) */
+  const sw = FORMEN_IDS.filter(id => !gleicheListe(E.sw[id], STD.sw[id])).map(id => id + '_' + E.sw[id].join('.'));
+  if (sw.length) p.set('sw', sw.join('-'));
+  if (E.ek !== STD.ek) p.set('ek', E.ek ? '1' : '0');
+  if (!AUTO_AN) p.set('auto', '0');
+  const qs = p.toString();
+  return location.origin + location.pathname + (qs ? '?' + qs : '');
+}
+function urlLesen(){
+  const p = new URLSearchParams(location.search);
+  const an = p.get('an');
+  if (an !== null) E.an = (an === '-' || an === '') ? [] : an.split(/[.,]/).filter(id => FKT[id]);
+  const am = p.get('am');
+  if (am === 'mc' || am === 'karte') E.am = am;
+  /* ältere Links: tv=cos.tan.sec (nur tan) */
+  const tv = p.get('tv');
+  if (tv !== null) formenSetzen('tan', tv.split(/[.,]/));
+  const sw = p.get('sw');
+  if (sw) sw.split(/[-,]/).forEach(t => { const z = t.split(/[_:]/); if (FORMEN[z[0]] && z[1]) formenSetzen(z[0], z[1].split('.')); });
+  const ek = p.get('ek');
+  if (ek !== null) E.ek = !(ek === '0' || ek === 'false');
+  AUTO_AN = p.get('auto') !== '0';
+  ordne();
+}
+function urlMerken(){ try { history.replaceState({}, '', urlSchreiben()); } catch (e) {} }
+/** gewählte Schreibweisen setzen - in fester Reihenfolge, mindestens eine */
+function formenSetzen(id, keys){
+  const l = FORMEN[id].map(f => f.k).filter(k => keys.indexOf(k) >= 0);
+  if (l.length) E.sw[id] = l;
+}
+function linkKopieren(text, knopf){
+  if (window.abKopiere){ abKopiere(text, knopf, T('✓ Link kopiert', '✓ Link copied')); return; }
+  try { if (navigator.clipboard) navigator.clipboard.writeText(text); } catch (e) {}
+}
+
+/* ── 3. Kleine Bilder für die Kacheln ─────────────────────────────────────── */
+/** Punkte eines Graphen; null trennt die Äste (Polstellen, Definitionslücken). */
+function kurvenPunkte(f, v, n){
+  const pts = [], spanne = v[3] - v[2];
+  let vorher = null;
+  for (let i = 0; i <= n; i++){
+    const x = v[0] + (v[1] - v[0]) * i / n, y = f(x);
+    if (!isFinite(y)){ if (vorher !== null) pts.push(null); vorher = null; continue; }
+    /* ein Sprung über eine Polstelle: nicht verbinden */
+    if (vorher !== null && Math.abs(y - vorher) > 2 * spanne && (y > v[3] || y < v[2] || vorher > v[3] || vorher < v[2])) pts.push(null);
+    pts.push([x, y]);
+    vorher = y;
+  }
+  return pts;
+}
+let MK_NR = 0;
+function miniSVG(id){
+  const nr = ++MK_NR;
+  const F = FKT[id];
+  const p = F.par ? F.par.std : undefined;
+  const v = F.mini || F.view, W = 46, H = 34, r = 2;
+  const sx = x => r + (x - v[0]) / (v[1] - v[0]) * (W - 2 * r);
+  const sy = y => H - r - (y - v[2]) / (v[3] - v[2]) * (H - 2 * r);
+  let achsen = '';
+  if (v[2] <= 0 && v[3] >= 0) achsen += '<line x1="0" y1="' + sy(0).toFixed(1) + '" x2="' + W + '" y2="' + sy(0).toFixed(1) + '"/>';
+  if (v[0] <= 0 && v[1] >= 0) achsen += '<line x1="' + sx(0).toFixed(1) + '" y1="0" x2="' + sx(0).toFixed(1) + '" y2="' + H + '"/>';
+  let d = '', auf = false;
+  kurvenPunkte(x => F.fn(x, p), v, 90).forEach(q => {
+    if (!q || q[1] < v[2] - (v[3] - v[2]) || q[1] > v[3] + (v[3] - v[2])){ auf = false; return; }
+    d += (auf ? 'L' : 'M') + sx(q[0]).toFixed(1) + ' ' + sy(q[1]).toFixed(1) + ' ';
+    auf = true;
+  });
+  return '<svg viewBox="0 0 46 34" aria-hidden="true"><defs><clipPath id="mk' + nr + '"><rect width="46" height="34"/></clipPath></defs>'
+    + '<g stroke="#9aa59a" stroke-width="1" opacity=".75">' + achsen + '</g>'
+    + '<path d="' + d + '" clip-path="url(#mk' + nr + ')" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+/* ── 4. Kacheln über der Aufgabe ───────────────────────────────────────────
+   Tippen schaltet eine Gruppe ganz an oder aus. Langes Drücken, Rechtsklick
+   oder ▾ öffnet bei Gruppen die Unterfunktionen; bei einer einzelnen
+   Funktion wählt es nur diese.                                            */
+const LANG_MS = 450;
+/* menue: öffnet der lange Druck ein Menü? Nur dann wirkt auch ein Rechtsklick -
+   „nur diese“ gibt es allein beim langen Drücken. */
+function langDruck(knoten, kurz, lang, menue){
+  let uhr = null, warLang = false, unten = false, sx = 0, sy = 0, rechts = false;
+  const stopp = () => { if (uhr){ clearTimeout(uhr); uhr = null; } };
+  knoten.addEventListener('pointerdown', e => {
+    /* jede neue Berührung (auch mit der rechten Taste) beginnt von vorn - sonst
+       ließ sich ein Menü nach einem Rechtsklick nicht noch einmal öffnen */
+    warLang = false;
+    rechts = e.pointerType === 'mouse' && e.button === 2;
+    if (e.button && e.button !== 0) return;
+    unten = true; sx = e.clientX; sy = e.clientY;
+    stopp();
+    uhr = setTimeout(() => { uhr = null; warLang = true; lang(e); }, LANG_MS);
+  });
+  knoten.addEventListener('pointermove', e => { if (uhr && (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9)) stopp(); });
+  knoten.addEventListener('pointerup', e => {
+    stopp();
+    if (!unten) return;
+    unten = false;
+    if (e.button && e.button !== 0) return;
+    if (!warLang) kurz(e);
+  });
+  knoten.addEventListener('pointercancel', () => { stopp(); unten = false; });
+  knoten.addEventListener('pointerleave', () => { stopp(); unten = false; });
+  knoten.addEventListener('contextmenu', e => {
+    if (rechts && !(typeof menue === 'function' ? menue() : menue)){ rechts = false; return; }
+    rechts = false;
+    e.preventDefault(); stopp();
+    if (warLang) return;                        /* Touch: kommt nach dem langen Druck hinterher */
+    warLang = true; lang(e);
+  });
+  /* Tastatur (Enter, Leertaste): ein click ohne Zeiger */
+  knoten.addEventListener('click', e => { if (e.detail === 0) kurz(e); });
+}
+
+function gruppeVon(id){ return GRUPPEN.filter(g => g.subs.indexOf(id) >= 0)[0]; }
+function gName(g){ return g.name ? TT(g.name) : FKT[g.subs[0]].name; }
+/** Name auf der Kachel - bei der Textkachel steht jedes Wort in einer eigenen Zeile */
+function kachelName(g){ return g.mehr ? gName(g).split(' ').join('<br>') : gName(g); }
+
+function kachelnBauen(){
+  const host = $id('fktKacheln');
+  if (!host) return;
+  host.innerHTML = '';
+  GRUPPEN.forEach(g => {
+    const viele = g.subs.length > 1;
+    /* „Weitere wichtige Funktionen“ ist eine reine Textkachel */
+    const b = el('button', 'bk' + (g.mehr ? ' bk-text' : ''));
+    b.type = 'button';
+    b.dataset.g = g.id;
+    b.innerHTML = (g.mehr ? '' : miniSVG(g.bild || g.subs[0]))
+      + '<span class="bk-name"></span>'
+      + (viele ? '<span class="arr" aria-hidden="true">▾</span>' : '');
+    langDruck(b, e => {
+      if (viele && e && e.target && e.target.classList && e.target.classList.contains('arr')){ popAuf(b, g); return; }
+      /* Ist etwas gewählt (auch nur ein Teil, gestrichelt), geht die Gruppe aus - sonst ganz an. */
+      const etwasAn = g.subs.some(istAn);
+      g.subs.forEach(id => setzeAn(id, !etwasAn));
+      auswahlGeaendert();
+    }, () => {
+      if (viele) popAuf(b, g);
+      else { E.an = g.subs.slice(); auswahlGeaendert(); }
+    }, viele);
+    host.appendChild(b);
+  });
+  kachelnMalen();
+  leisteAnpassen();
+}
+/* Passen nicht alle Kacheln in eine Zeile, stehen genau fünf in jeder
+   (Breite und Abstand wie im CSS von #fktKacheln). */
+const KACHEL_B = 82, KACHEL_ABSTAND = 8;
+function leisteAnpassen(){
+  const host = $id('fktKacheln');
+  if (!host || !host.children.length || !host.clientWidth) return;
+  const n = host.children.length;
+  host.classList.toggle('fuenf', host.clientWidth < n * KACHEL_B + (n - 1) * KACHEL_ABSTAND);
+}
+function kachelnMalen(){
+  document.querySelectorAll('#fktKacheln .bk').forEach(b => {
+    const g = GRUPPEN.filter(x => x.id === b.dataset.g)[0];
+    const n = g.subs.filter(istAn).length;
+    b.classList.toggle('on', n > 0);
+    b.classList.toggle('teil', n > 0 && n < g.subs.length);
+    /* der Zähler klein und grau hinter dem Namen - die Kachel hat dafür festen Platz */
+    b.querySelector('.bk-name').innerHTML = kachelName(g)
+      + ((g.subs.length > 1 && n > 0 && n < g.subs.length) ? ' <span class="bk-zahl">(' + n + '/' + g.subs.length + ')</span>' : '');
+    b.title = g.subs.length > 1 ? T('Tippen: alle an oder aus - lang drücken: einzeln wählen', 'Tap: all on or off - long press: choose individually')
+                                : T('Tippen: an oder aus - lang drücken: nur diese', 'Tap: on or off - long press: only this one');
+    b.setAttribute('aria-pressed', n > 0 ? 'true' : 'false');
+  });
+  const z = $id('fktZahl');
+  if (z) z.textContent = ' (' + E.an.length + '/' + ALLE.length + ')';
+  const alle = $id('fktAlle');
+  if (alle) alle.textContent = (E.an.length === ALLE.length) ? T('keine', 'none') : T('alle', 'all');
+  if (POP) popMalen();
+}
+
+/* Das kleine Fenster mit den Unterfunktionen */
+let POP = null, POPHINTER = null, POPGRUPPE = null;
+function popZu(){
+  if (POP){ POP.remove(); POP = null; }
+  if (POPHINTER){ POPHINTER.remove(); POPHINTER = null; }
+  POPGRUPPE = null;
+}
+function popAuf(anker, g){
+  popZu();
+  POPGRUPPE = g;
+  POPHINTER = el('div', 'pop-back');
+  POPHINTER.addEventListener('pointerdown', e => { e.preventDefault(); popZu(); });
+  document.body.appendChild(POPHINTER);
+  POP = el('div', 'pop bk-pop');
+  POP.setAttribute('role', 'dialog');
+  const h = el('h4');
+  h.appendChild(el('span', 'pop-frage'));
+  const alle = el('button', 'btn-secondary allbtn');
+  alle.type = 'button';
+  alle.addEventListener('click', () => {
+    const allesAn = g.subs.every(istAn);
+    g.subs.forEach(id => setzeAn(id, !allesAn));
+    auswahlGeaendert();
+  });
+  h.appendChild(alle);
+  POP.appendChild(h);
+  const leiste = el('div', 'bk-leiste' + (g.dreier ? ' dreier' : ''));
+  g.subs.forEach(id => {
+    const b = el('button', 'bk');
+    b.type = 'button';
+    b.dataset.f = id;
+    b.innerHTML = miniSVG(id) + '<span class="bk-name"></span>';
+    langDruck(b, () => { setzeAn(id, !istAn(id)); auswahlGeaendert(); },
+                 () => { E.an = [id]; auswahlGeaendert(); });
+    leiste.appendChild(b);
+  });
+  POP.appendChild(leiste);
+  POP.appendChild(el('div', 'bk-hinweis'));
+  document.body.appendChild(POP);
+  popMalen();
+  /* unter die Kachel, notfalls darüber; nie aus dem Fenster heraus */
+  const r = anker.getBoundingClientRect(), pw = POP.offsetWidth, ph = POP.offsetHeight;
+  let x = r.left + window.scrollX, y = r.bottom + window.scrollY + 6;
+  x = Math.min(x, window.scrollX + document.documentElement.clientWidth - pw - 8);
+  x = Math.max(x, window.scrollX + 8);
+  if (r.bottom + ph + 10 > window.innerHeight && r.top - ph - 6 > 0) y = r.top + window.scrollY - ph - 6;
+  POP.style.left = x + 'px';
+  POP.style.top = y + 'px';
+}
+function popMalen(){
+  if (!POP || !POPGRUPPE) return;
+  const g = POPGRUPPE;
+  POP.querySelector('.pop-frage').textContent = TT(g.frage || g.name);
+  POP.querySelector('.allbtn').textContent = g.subs.every(istAn) ? T('keine', 'none') : T('alle', 'all');
+  POP.querySelectorAll('.bk').forEach(b => {
+    const id = b.dataset.f;
+    b.classList.toggle('on', istAn(id));
+    b.setAttribute('aria-pressed', istAn(id) ? 'true' : 'false');
+    b.querySelector('.bk-name').innerHTML = FKT[id].name;
+    b.title = T('Tippen: an oder aus - lang drücken: nur diese', 'Tap: on or off - long press: only this one');
+  });
+  POP.querySelector('.bk-hinweis').textContent = T('Langes Drücken (oder Rechtsklick) wählt nur diese Funktion.', 'A long press (or right click) selects only this function.');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && POP) popZu(); });
+window.addEventListener('resize', () => { if (POP) popZu(); });
+
+/* ── 5. Der Einstellungsbereich ───────────────────────────────────────────── */
+function einstellungenBauen(){
+  const host = $id('einstFkt');
+  if (host){
+    host.innerHTML = '';
+    GRUPPEN.forEach(g => {
+      const blk = el('div', 'fkt-gruppe');
+      blk.dataset.g = g.id;
+      if (g.subs.length > 1){
+        const kopf = el('div', 'fkt-kopf');
+        kopf.appendChild(el('span', 'fkt-gname'));
+        const k = el('button', 'btn-secondary fkt-alle');
+        k.type = 'button';
+        k.addEventListener('click', () => {
+          const allesAn = g.subs.every(istAn);
+          g.subs.forEach(id => setzeAn(id, !allesAn));
+          auswahlGeaendert();
+        });
+        kopf.appendChild(k);
+        blk.appendChild(kopf);
+      }
+      const liste = el('div', 'fkt-liste');
+      g.subs.forEach(id => {
+        const l = el('label');
+        const c = el('input');
+        c.type = 'checkbox';
+        c.dataset.f = id;
+        c.addEventListener('change', () => { setzeAn(id, c.checked); auswahlGeaendert(); });
+        l.appendChild(c);
+        l.appendChild(el('span', null, '\\(' + FKT[id].lab + '\\)'));
+        liste.appendChild(l);
+      });
+      blk.appendChild(liste);
+      host.appendChild(blk);
+    });
+  }
+  /* Schreibweisen der Ableitung: je Funktion eine Zeile, eine bleibt immer gewählt */
+  const sw = $id('einstSw');
+  if (sw){
+    sw.innerHTML = '';
+    FORMEN_IDS.forEach(id => {
+      const zeile = el('div', 'fkt-liste sw-zeile');
+      zeile.appendChild(el('span', 'sw-f', '\\(' + FKT[id].lab + '\\)'));
+      FORMEN[id].forEach(f => {
+        const l = el('label');
+        const c = el('input');
+        c.type = 'checkbox';
+        c.dataset.sw = id + ':' + f.k;
+        c.addEventListener('change', () => {
+          let l2 = E.sw[id].slice();
+          if (c.checked){ if (l2.indexOf(f.k) < 0) l2.push(f.k); }
+          else {
+            if (l2.length <= 1){ c.checked = true; return; }
+            l2 = l2.filter(k => k !== f.k);
+          }
+          formenSetzen(id, l2);
+          einstellungenMalen();
+          urlMerken();
+          if (AKT === id) aufgabeNeuZeigen(true);
+        });
+        l.appendChild(c);
+        l.appendChild(el('span', null, '\\(' + f.t.replace(/\\dfrac/g, '\\frac') + '\\)'));
+        zeile.appendChild(l);
+      });
+      sw.appendChild(zeile);
+    });
+  }
+  mjTypeset([host, sw]);
+}
+function einstellungenMalen(){
+  document.querySelectorAll('#einstFkt .fkt-gruppe').forEach(blk => {
+    const g = GRUPPEN.filter(x => x.id === blk.dataset.g)[0];
+    const n = blk.querySelector('.fkt-gname');
+    if (n) n.textContent = TT(g.name);
+    const k = blk.querySelector('.fkt-alle');
+    if (k) k.textContent = g.subs.every(istAn) ? T('keine', 'none') : T('alle', 'all');
+  });
+  document.querySelectorAll('#einstFkt input[data-f]').forEach(c => { c.checked = istAn(c.dataset.f); });
+  document.querySelectorAll('#einstSw input[data-sw]').forEach(c => { const z = c.dataset.sw.split(':'); c.checked = E.sw[z[0]].indexOf(z[1]) >= 0; });
+  document.querySelectorAll('input[name="amEinst"], input[name="amTop"]').forEach(r => { r.checked = (r.value === E.am); });
+  const ek = $id('ekAn');
+  if (ek) ek.checked = E.ek;
+}
+/** die gewählten Schreibweisen der Ableitung (null: es gibt nur eine) */
+function formenWahl(F){ return FORMEN[F.id] ? FORMEN[F.id].filter(f => E.sw[F.id].indexOf(f.k) >= 0) : null; }
+/** die richtigen Schreibweisen, die als Lösung stehen */
+function formen(F){ const w = formenWahl(F); return w ? w.map(f => f.t) : F.d; }
+/** alle gleichwertigen Schreibweisen - keine davon darf eine „falsche“ Antwort sein */
+function alleFormen(F){ return FORMEN[F.id] ? FORMEN[F.id].map(f => f.t) : F.d; }
+
+/** Nach jeder Änderung der Auswahl */
+function auswahlGeaendert(){
+  ordne();
+  kachelnMalen();
+  einstellungenMalen();
+  urlMerken();
+  stapelNeu();
+  /* Die laufende Karte bleibt, solange ihre Funktion gewählt ist. */
+  if (!AKT || !istAn(AKT)) naechsteAufgabe();
+  else leerZeigen();
+}
+
+/* ── 6. Stapel, Karte und Antwortmöglichkeiten ─────────────────────────────── */
+let STAPEL = [], AKT = null, LETZTE = null, RICHTIG = 0, GESAMT = 0, STAND = null;
+let AUFGEDECKT = false, SPERRE = false, WEITER_UHR = null, KARTE_NR = 0;
+let MC = null;                 /* { opts, gewaehlt, fertig, aufgedeckt } */
+/* Automatische Aufgabe (nur mit Antwortmöglichkeiten): nach einer richtigen
+   Antwort kommt die nächste von selbst. Langes Drücken auf „Neue Aufgabe“
+   schaltet sie um; die Wahl steht in der Adresszeile (auto=0). */
+let AUTO_AN = true;
+function autoStopp(){ if (window.abAutoStopp) abAutoStopp(); }
+
+function stapelNeu(){ STAPEL = E.an.slice(); }
+function zaehlerZeigen(){
+  const z = $id('counter');
+  if (z) z.textContent = T('Richtig', 'Correct') + ': ' + RICHTIG + ' / ' + GESAMT;
+}
+function toast(text, dauer){
+  const t = $id('toast');
+  if (!t) return;
+  t.textContent = text;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dauer || 1800);
+}
+function blitz(richtig){
+  if (window.abBlitz){ abBlitz(richtig); return; }
+  const ov = $id('flashOverlay');
+  if (!ov) return;
+  const dunkel = document.documentElement.classList.contains('dark');
+  ov.style.transition = 'none';
+  ov.style.backgroundColor = richtig ? (dunkel ? '#1e4620' : '#d4edda') : (dunkel ? '#4a2020' : '#f8d7da');
+  ov.style.opacity = '1';
+  setTimeout(() => { ov.style.transition = 'opacity 1s'; ov.style.opacity = '0'; }, 50);
+}
+
+/** Kein Stapel, keine Aufgabe: Hinweis statt Karte */
+function leerZeigen(){
+  const leer = !AKT;
+  const hinweis = $id('leerHinweis');
+  if (hinweis) hinweis.hidden = !leer;
+  $id('taskWrap').hidden = leer || E.am !== 'karte';
+  $id('mcArea').hidden = leer || E.am !== 'mc';
+  const fertig = E.am === 'mc' && MC && MC.fertig;
+  $id('showSolutionBtn').hidden = leer || fertig;
+  $id('nextTaskBtn').hidden = leer || !fertig;
+}
+
+function naechsteAufgabe(){
+  if (WEITER_UHR){ clearTimeout(WEITER_UHR); WEITER_UHR = null; }
+  autoStopp();
+  SPERRE = false;
+  STAPEL = STAPEL.filter(istAn);
+  if (!E.an.length){ AKT = null; MC = null; erklaerungVerstecken(); leerZeigen(); return; }
+  if (!STAPEL.length){
+    stapelNeu();
+    if (GESAMT > 0) toast(T('🎉 Alle Karten geschafft! Stapel wird neu gemischt…', '🎉 All cards done! Reshuffling the deck…'));
+  }
+  let kand = STAPEL.filter(id => id !== LETZTE);
+  if (!kand.length) kand = STAPEL;
+  AKT = pick(kand);
+  LETZTE = AKT;
+  aufgabeZeigen(true);
+}
+/** neu: neue Antwortmöglichkeiten würfeln (sonst bleiben sie stehen) */
+function aufgabeZeigen(neu){
+  erklaerungVerstecken();
+  AUFGEDECKT = false;
+  if (!AKT){ leerZeigen(); return; }
+  if (E.am === 'mc'){
+    if (neu || !MC || MC.id !== AKT) mcNeu();
+    else { MC.fertig = false; MC.gewaehlt = -1; MC.aufgedeckt = false; }
+    mcMalen();
+  } else karteZeigen();
+  leerZeigen();
+}
+/** dieselbe Aufgabe neu beschriften (Sprache, Schreibweisen);
+    neuWuerfeln: die Antwortmöglichkeiten neu ziehen */
+function aufgabeNeuZeigen(neuWuerfeln){
+  if (!AKT) return;
+  if (E.am === 'mc'){
+    if (MC && neuWuerfeln && !MC.fertig) mcNeu();
+    if (MC) mcMalen();
+  } else {
+    const F = FKT[AKT];
+    $id('taskSub').innerHTML = F.notiz ? TT(F.notiz) : T('Ableitung?', 'Derivative?');
+    const els = [$id('taskSub')];
+    if (AUFGEDECKT){
+      $id('loesung').innerHTML = '\\(f\'(x) = ' + formen(F).join(' = ') + '\\)';
+      $id('loesungBed').innerHTML = F.bed ? TT(F.bed) : '';
+      els.push($id('loesung'), $id('loesungBed'));
+    }
+    mjTypeset(els).then(alleSkalieren);
+  }
+  const box = $id('erklBox');
+  if (box && !box.hidden) erklaerungZeigen(box.open, true);
+}
+
+/* --- Flash-Card --- */
+/* Karte: flach (scharf), nur zum Umdrehen 3D. karte3D() schaltet ohne
+   sichtbaren Unterschied auf 3D um (gleiche Lage, ohne Übergang),
+   karteRuht() nach dem Drehen zurück - nur, wenn nichts mehr läuft und
+   niemand zieht. Flach zeigt die Klasse ruht die richtige Seite ungedreht;
+   Wischen verschiebt die Karte nur. */
+let RUHE_UHR = null;
+function karte3D(){
+  const w = $id('taskWrap'), c = $id('taskCard');
+  if (RUHE_UHR){ clearTimeout(RUHE_UHR); RUHE_UHR = null; }
+  if (!w || !c || !w.classList.contains('ruht')) return;
+  const alt = c.style.transition;
+  c.style.transition = 'none';
+  /* eine Lage vom Wischen bekommt die passende Drehung dazu */
+  if (c.style.transform) c.style.transform = c.style.transform.replace(/\s*rotateY\([^)]*\)/g, '') + ' rotateY(' + (c.classList.contains('flipped') ? 180 : 0) + 'deg)';
+  w.classList.remove('ruht');
+  void c.offsetWidth;                          /* die 3D-Lage übernehmen, ohne Übergang */
+  c.style.transition = alt;
+}
+function karteRuht(){
+  const w = $id('taskWrap'), c = $id('taskCard');
+  if (!w || !c || w.classList.contains('ruht')) return;
+  if (document.documentElement.classList.contains('karte-zieht')) return;
+  if (c.getAnimations && c.getAnimations().some(a => a.playState === 'running')){ karteRuhtSpaeter(); return; }
+  c.style.transition = 'none';
+  c.style.transform = '';
+  w.classList.add('ruht');
+  void c.offsetWidth;                          /* flach übernehmen, ohne Übergang */
+  c.style.transition = '';
+}
+/** die Drehung für eine Lage beim Wischen: flach keine, in 3D die der Seite */
+function karteDrehung(){
+  const w = $id('taskWrap'), c = $id('taskCard');
+  return (w && w.classList.contains('ruht')) ? '' : ' rotateY(' + (c && c.classList.contains('flipped') ? 180 : 0) + 'deg)';
+}
+function karteRuhtSpaeter(ms){
+  if (RUHE_UHR) clearTimeout(RUHE_UHR);
+  RUHE_UHR = setTimeout(() => { RUHE_UHR = null; karteRuht(); }, ms == null ? 680 : ms);
+}
+function karteZeigen(){
+  const F = FKT[AKT], card = $id('taskCard');
+  const vorn = $id('taskText'), sub = $id('taskSub'), hinten = $id('taskTextBack');
+  vorn.innerHTML = '\\(f(x) = ' + F.f + '\\)';
+  sub.innerHTML = F.notiz ? TT(F.notiz) : T('Ableitung?', 'Derivative?');
+  if (hinten.innerHTML === '') hinten.innerHTML = vorn.innerHTML;
+  const gedreht = card.classList.contains('flipped');
+  if (gedreht) karte3D();                      /* zurückdrehen in 3D, danach wieder flach */
+  card.classList.remove('flipped');
+  card.removeAttribute('style');
+  if (gedreht) karteRuhtSpaeter(); else karteRuht();
+  document.querySelectorAll('.card-face').forEach(f => { f.style.backgroundColor = ''; });
+  mjTypeset([vorn, sub, hinten]).then(alleSkalieren);
+  /* Die Rückseite erst füllen, wenn sie nicht mehr zu sehen ist - sonst
+     blitzt beim Zurückdrehen schon die neue Lösung auf. */
+  const nr = ++KARTE_NR;
+  setTimeout(() => {
+    if (nr !== KARTE_NR || AUFGEDECKT) return;
+    hinten.innerHTML = '\\(f(x) = ' + F.f + '\\)';
+    $id('loesung').innerHTML = '';
+    $id('loesungBed').innerHTML = '';
+    mjTypeset([hinten]).then(alleSkalieren);
+  }, 600);
+}
+/** absichtlich: von Hand aufgedeckt (dann kommt die Erklärung dazu) */
+function loesungZeigen(absichtlich){
+  if (!AKT) return;
+  if (E.am === 'mc'){ mcAufdecken(); return; }
+  const F = FKT[AKT];
+  KARTE_NR++;                      /* eine noch wartende Rückseite nicht mehr leeren */
+  $id('taskTextBack').innerHTML = '\\(f(x) = ' + F.f + '\\)';
+  $id('loesung').innerHTML = '\\(f\'(x) = ' + formen(F).join(' = ') + '\\)';
+  $id('loesungBed').innerHTML = F.bed ? TT(F.bed) : '';
+  /* nur wenn sie sich wirklich dreht: dafür kurz 3D */
+  if (!$id('taskCard').classList.contains('flipped')) karte3D();
+  $id('taskCard').classList.add('flipped');
+  karteRuhtSpaeter();
+  AUFGEDECKT = true;
+  mjTypeset([$id('taskTextBack'), $id('loesung'), $id('loesungBed')]).then(alleSkalieren);
+  if (absichtlich) erklaerungZeigen(true);
+}
+function bewerten(richtig){
+  if (!AKT || E.am !== 'karte' || SPERRE) return;
+  SPERRE = true;
+  blitz(richtig);
+  punkteMerken();
+  GESAMT++;
+  if (richtig){ RICHTIG++; STAPEL = STAPEL.filter(id => id !== AKT); }
+  zaehlerZeigen();
+  loesungZeigen(false);
+  WEITER_UHR = setTimeout(() => { WEITER_UHR = null; naechsteAufgabe(); }, 1200);
+}
+
+/* Wischen und Antippen - wie auf den übrigen Karten-Seiten */
+function kartenGesten(){
+  const card = $id('taskCard');
+  if (!card) return;
+  const flaechen = () => document.querySelectorAll('.card-face');
+  let startX = null, aktX = 0, startZeit = 0, mausIgnorieren = false;
+  const antippen = () => {
+    startX = null; aktX = 0;
+    document.documentElement.classList.remove('karte-zieht');
+    requestAnimationFrame(() => {
+      card.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+      requestAnimationFrame(() => loesungZeigen(true));
+    });
+  };
+  const anfang = e => {
+    document.documentElement.classList.add('karte-zieht');
+    startX = e.clientX || (e.touches && e.touches[0].clientX);
+    card.style.transition = 'none';
+  };
+  const bewegen = e => {
+    if (startX === null) return;
+    aktX = (e.clientX || (e.touches && e.touches[0].clientX)) - startX;
+    card.style.transform = 'translate(calc(-50% + ' + aktX + 'px), -50%)' + karteDrehung();
+    const staerke = Math.min(Math.abs(aktX) / (card.parentElement.offsetWidth * 0.25), 0.8);
+    const tint = getComputedStyle(document.documentElement).getPropertyValue(aktX > 0 ? '--tint-richtig' : '--tint-falsch').trim();
+    flaechen().forEach(f => { f.style.backgroundColor = 'rgba(' + tint + ',' + staerke + ')'; });
+  };
+  const ende = () => {
+    document.documentElement.classList.remove('karte-zieht');
+    if (startX === null) return;
+    const schwelle = card.parentElement.offsetWidth * 0.25;
+    const ausgeloest = aktX > schwelle || aktX < -schwelle, richtig = aktX > 0;
+    flaechen().forEach(f => { f.style.backgroundColor = ''; });
+    card.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+    if (ausgeloest){
+      bewerten(richtig);
+      requestAnimationFrame(() => {
+        card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
+        setTimeout(() => card.removeAttribute('style'), 600);
+      });
+    } else {
+      card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
+      setTimeout(() => { if (startX === null) card.removeAttribute('style'); }, 600);
+    }
+    startX = null; aktX = 0;
+    karteRuhtSpaeter();
+  };
+  /* nach jeder Drehung: wieder flach */
+  card.addEventListener('transitionend', e => { if (e.target === card && e.propertyName === 'transform') karteRuhtSpaeter(30); });
+  card.addEventListener('mousedown', e => { if (e.button) return; startZeit = Date.now(); anfang(e); });
+  card.addEventListener('mouseup', e => {
+    if (mausIgnorieren){ mausIgnorieren = false; return; }
+    if (startX === null) return;
+    if (Date.now() - startZeit < 250 && Math.abs(aktX) < 20){ antippen(); return; }
+    ende();
+  });
+  card.addEventListener('touchstart', e => { startZeit = Date.now(); anfang(e); }, { passive: true });
+  card.addEventListener('touchmove', bewegen, { passive: true });
+  card.addEventListener('touchend', () => {
+    mausIgnorieren = true;
+    if (Date.now() - startZeit < 250 && Math.abs(aktX) < 20){ antippen(); return; }
+    ende();
+  });
+  document.addEventListener('mousemove', bewegen);
+  document.addEventListener('mouseup', () => { if (startX !== null) ende(); });
+}
+
+/* --- Antwortmöglichkeiten --- */
+function mcNeu(){
+  const F = FKT[AKT], wahl = formenWahl(F), alle = alleFormen(F);
+  /* die richtige Antwort in einer der gewählten Schreibweisen - die falschen
+     möglichst in derselben, sonst verrät sich die richtige */
+  const form = wahl ? pick(wahl) : null;
+  const opts = [{ t: form ? form.t : pick(F.d), ok: true }];
+  const kandidaten = F.falsch.filter(x => alle.indexOf(x.t) < 0);
+  kandidaten.filter(x => x.immer).concat(mische(kandidaten.filter(x => !x.immer))).slice(0, 3)
+    .forEach(x => opts.push({ t: (form && x.alt && x.alt[form.k]) || x.t, w: x.w, ok: false }));
+  MC = { id: AKT, opts: mische(opts), gewaehlt: -1, fertig: false, aufgedeckt: false };
+}
+function mcMalen(){
+  const F = FKT[AKT];
+  const frage = $id('mcFrage'), sub = $id('mcSub'), host = $id('mcWahl');
+  frage.innerHTML = '\\(f(x) = ' + F.f + '\\)';
+  if (sub) sub.innerHTML = F.notiz ? TT(F.notiz) : '';
+  host.innerHTML = '';
+  MC.opts.forEach((o, i) => {
+    const b = el('button', 'pg-wahl-knopf');
+    b.type = 'button';
+    b.innerHTML = '<span class="nr">' + 'ABCD'.charAt(i) + '</span>\\(' + o.t + '\\)';
+    b.addEventListener('click', () => mcWahl(i));
+    host.appendChild(b);
+  });
+  mcStand();
+  mjTypeset([frage, sub, host, $id('mcMeld')]).then(alleSkalieren);
+}
+/** Farben der Knöpfe und die Rückmeldung zum Stand */
+function mcStand(){
+  const knoepfe = document.querySelectorAll('#mcWahl .pg-wahl-knopf');
+  knoepfe.forEach((b, i) => {
+    const o = MC.opts[i];
+    b.disabled = MC.fertig;
+    b.classList.toggle('ok', MC.fertig && o.ok);
+    b.classList.toggle('err', MC.fertig && i === MC.gewaehlt && !o.ok);
+  });
+  const m = $id('mcMeld');
+  m.className = 'mc-meld';
+  if (!MC.fertig){ m.innerHTML = ''; }
+  else if (MC.aufgedeckt){ m.innerHTML = T('Die richtige Antwort ist grün markiert.', 'The correct answer is marked in green.'); }
+  else if (MC.opts[MC.gewaehlt].ok){ m.classList.add('ok'); m.innerHTML = '✓ ' + T('Richtig!', 'Correct!'); }
+  else { m.classList.add('err'); m.innerHTML = '✗ ' + T('Leider nicht.', 'Not quite.') + ' <span class="mc-warum">' + TT(MC.opts[MC.gewaehlt].w) + '</span>'; }
+  leerZeigen();
+}
+function mcWahl(i){
+  if (!MC || MC.fertig || !MC.opts[i]) return;
+  MC.fertig = true;
+  MC.gewaehlt = i;
+  const ok = MC.opts[i].ok;
+  punkteMerken();
+  GESAMT++;
+  if (ok){ RICHTIG++; STAPEL = STAPEL.filter(id => id !== AKT); }
+  zaehlerZeigen();
+  blitz(ok);
+  mcStand();
+  mjTypeset([$id('mcMeld')]);
+  /* Nach einem Fehler steht die Erklärung offen da, sonst zugeklappt. */
+  erklaerungZeigen(!ok);
+  if (ok && window.abAutoBald) abAutoBald();
+}
+function mcAufdecken(){
+  if (!MC || MC.fertig) return;
+  MC.fertig = true;
+  MC.gewaehlt = -1;
+  MC.aufgedeckt = true;
+  mcStand();
+  erklaerungZeigen(true);
+}
+
+/* --- Punktestand: zurücksetzen und rückgängig --- */
+function undoKnopf(an){ const u = $id('btnPunkteUndo'); if (u) u.disabled = !an; }
+function punkteMerken(){
+  STAND = { r: RICHTIG, g: GESAMT, stapel: STAPEL.slice(), akt: AKT, letzte: LETZTE,
+            mc: MC ? { id: MC.id, opts: MC.opts.slice() } : null };
+  undoKnopf(true);
+}
+function punkteZuruecksetzen(){
+  RICHTIG = 0; GESAMT = 0; STAND = null; undoKnopf(false);
+  zaehlerZeigen();
+  stapelNeu();
+  naechsteAufgabe();
+}
+function punkteRueckgaengig(){
+  if (!STAND) return;
+  if (WEITER_UHR){ clearTimeout(WEITER_UHR); WEITER_UHR = null; }
+  autoStopp();
+  SPERRE = false;
+  RICHTIG = STAND.r; GESAMT = STAND.g; STAPEL = STAND.stapel; LETZTE = STAND.letzte;
+  AKT = (STAND.akt && istAn(STAND.akt)) ? STAND.akt : null;
+  if (AKT && STAND.mc && STAND.mc.id === AKT) MC = { id: AKT, opts: STAND.mc.opts, gewaehlt: -1, fertig: false, aufgedeckt: false };
+  STAND = null;
+  undoKnopf(false);
+  zaehlerZeigen();
+  /* dieselbe Aufgabe noch einmal */
+  if (AKT) aufgabeZeigen(false); else naechsteAufgabe();
+}
+
+/* ── 7. Erklärung ──────────────────────────────────────────────────────────── */
+const ERKL_WAHL = {}, ERKL_X = {}, ERKL_PAR = {};
+let GRAPH = null;
+function hatZeichnung(){ return !!(window.abErk && abErk.plot); }
+function erklVarianten(F){ return F.erkl.filter(v => (v === 'graph' ? hatZeichnung() : !!(F.wege && F.wege[v]))); }
+
+function erklaerungVerstecken(){
+  const box = $id('erklBox');
+  if (box) box.hidden = true;
+  GRAPH = null;
+}
+/** offen: aufgeklappt zeigen; still: Klappzustand nicht ändern */
+function erklaerungZeigen(offen, still){
+  const box = $id('erklBox');
+  if (!box) return;
+  if (!E.ek || !AKT){ erklaerungVerstecken(); return; }
+  const F = FKT[AKT], vars = erklVarianten(F);
+  if (!vars.length){ erklaerungVerstecken(); return; }
+  box.hidden = false;
+  if (!still) box.open = offen !== false;
+  let w = ERKL_WAHL[AKT];
+  if (vars.indexOf(w) < 0) w = vars[0];
+  /* Kopf: Funktion und Ableitung */
+  const fx = $id('erklFx');
+  /* f(x) oben, darunter die Ableitung - etwas größer und fett, auf sie kommt
+     es an. Links steht der Name, rechts „= …“: so stehen alle „=“
+     untereinander, jede Form der Ableitung in einer eigenen Zeile. „{}=“
+     gibt dem „=“ links denselben Abstand wie mitten in einer Formel. */
+  const fo = formen(F), A = 'ws-abl-t ws-abl-gross';
+  let kopf = '<div class="ws-kl ws-f">\\(f(x)\\)</div><div class="ws-kr ws-f">\\({} = ' + F.f + '\\)</div>';
+  fo.forEach((d, i) => {
+    kopf += '<div class="ws-kl ' + A + '">' + (i === 0 ? '\\(\\boldsymbol{f\'(x)}\\)' : '') + '</div>'
+      + '<div class="ws-kr ' + A + '">\\(\\boldsymbol{{} = ' + d + '}\\)'
+      + ((F.bed && i === fo.length - 1) ? ' <span class="erkl-bed">' + TT(F.bed) + '</span>' : '') + '</div>';
+  });
+  fx.innerHTML = '<div class="scale-wrapper"><div class="scale-el"><div class="ws-kopf">' + kopf + '</div></div></div>';
+  /* Auswahl der Erklärung */
+  const wahl = $id('erklWahl');
+  wahl.innerHTML = '';
+  wahl.hidden = vars.length < 2;
+  wahl.setAttribute('aria-label', T('Art der Erklärung', 'Kind of explanation'));
+  vars.forEach(v => {
+    const l = el('label');
+    const r = el('input');
+    r.type = 'radio'; r.name = 'erklWahl'; r.value = v; r.checked = (v === w);
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      ERKL_WAHL[AKT] = v;
+      wahl.querySelectorAll('label').forEach(x => x.classList.toggle('on', x.querySelector('input').checked));
+      erklInhalt(FKT[AKT], v);
+    });
+    l.appendChild(r);
+    l.appendChild(el('span', null, TT(ERKL_NAMEN[v])));
+    if (v === w) l.classList.add('on');
+    wahl.appendChild(l);
+  });
+  mjTypeset([fx]).then(() => scaleToFit(fx.querySelector('.scale-el')));
+  erklInhalt(F, w);
+}
+/* Formeln der Erklärung: jede steht in einem scale-Block und wird, wenn sie
+   breiter ist als die Zeile, verkleinert. Lange Formeln sind schon im
+   Quelltext umgebrochen und am „=“ ausgerichtet (aligned). */
+function formelKasten(tex){
+  const w = el('div', 'erkl-formel scale-wrapper');
+  w.appendChild(el('div', 'scale-el', '\\[' + tex + '\\]'));
+  return w;
+}
+function erklSkalieren(){
+  document.querySelectorAll('#erklBox .scale-el').forEach(scaleToFit);
+}
+function erklInhalt(F, w){
+  const host = $id('erklInhalt');
+  host.innerHTML = '';
+  GRAPH = null;
+  if (w === 'graph'){ graphBauen(F, host); return; }
+  const weg = el('div', 'erkl-weg');
+  (F.wege[w] || []).filter(s => !s.nurMit || (E.sw[F.id] || []).indexOf(s.nurMit) >= 0).forEach(s => {
+    const st = el('div', 'erkl-schritt');
+    st.appendChild(el('p', null, TT(s.t)));
+    if (s.m) st.appendChild(formelKasten(s.m));
+    weg.appendChild(st);
+  });
+  if (F.merk) weg.appendChild(el('p', 'erkl-merk', TT(F.merk)));
+  host.appendChild(weg);
+  mjTypeset([host]).then(erklSkalieren);
+}
+
+/* --- am Graphen: f, f′ und die Tangente in P --- */
+function parWert(g){ return g.F.par ? g.F.par.werte[g.pi] : undefined; }
+function parTeX(F, v){ return Math.abs(v - Math.E) < 1e-9 ? 'e' : zahlTeX(v); }
+/** Schrittweite der Stelle x0 */
+function stellenSchritt(F){ return (F.view[1] - F.view[0] > 6.5) ? 0.1 : 0.05; }
+function stellenListe(F, p){
+  const v = F.view, st = stellenSchritt(F), hy = v[3] - v[2], xs = [];
+  for (let k = Math.ceil((v[0] + 0.1) / st); k * st <= v[1] - 0.1 + 1e-9; k++){
+    const x = Math.round(k * st * 100) / 100;
+    if (F.ok && !F.ok(x, p)) continue;
+    const y = F.fn(x, p), m = F.dfn(x, p);
+    if (!isFinite(y) || !isFinite(m)) continue;
+    if (y < v[2] + 0.04 * hy || y > v[3] - 0.04 * hy) continue;
+    xs.push(x);
+  }
+  return xs.length ? xs : [F.x0];
+}
+function naechsterIndex(liste, x){
+  let best = 0;
+  liste.forEach((w, i) => { if (Math.abs(w - x) < Math.abs(liste[best] - x)) best = i; });
+  return best;
+}
+/** eine Stelle für den Namen einer Kurve: weit genug weg von P, nicht auf
+    einer Achse, nicht dicht an der anderen Kurve oder dem anderen Namen */
+function namensStelle(f, v, P, vonRechts, andere, schonDa){
+  const bx = v[1] - v[0], hy = v[3] - v[2];
+  let best = null, bestWert = -Infinity;
+  for (let i = 0; i <= 80; i++){
+    const t = vonRechts ? 1 - i / 80 : i / 80;
+    const x = v[0] + bx * (0.04 + 0.88 * t), y = f(x);
+    if (!isFinite(y) || y < v[2] + 0.08 * hy || y > v[3] - 0.12 * hy) continue;
+    /* Ohne Punkt P (Erkundung mit Regler): feste Stelle, damit die Namen nicht
+       mit dem Regler mitwandern. */
+    let wert = 0.35;
+    if (P){ const dx = (x - P.x) / bx, dy = (y - P.y) / hy; wert = Math.min(Math.sqrt(dx * dx + dy * dy), 0.35); }
+    if (Math.abs(y) < 0.05 * hy) wert -= 0.2;
+    if (Math.abs(x) < 0.04 * bx) wert -= 0.2;
+    if (andere){ const z = andere(x); if (isFinite(z) && Math.abs(z - y) < 0.07 * hy) wert -= 0.15; }
+    if (schonDa){ const ex = (x - schonDa.x) / bx, ey = (y - schonDa.y) / hy; if (Math.sqrt(ex * ex + ey * ey) < 0.12) wert -= 0.3; }
+    if (wert > bestWert + 1e-9){ bestWert = wert; best = { x: x, y: y }; }
+  }
+  return best;
+}
+function schieber(wert, anzahl, aria, onIdx){
+  const row = el('div', 'erk-regler ws-regler');
+  const w = el('span', 'erk-wert');
+  row.appendChild(w);
+  const sl = el('input', 'sl');
+  sl.type = 'range'; sl.min = 0; sl.max = anzahl - 1; sl.step = 1; sl.value = wert;
+  sl.setAttribute('aria-label', aria);
+  sl.addEventListener('input', () => onIdx(parseInt(sl.value, 10)));
+  row.appendChild(sl);
+  return { row: row, sl: sl, wert: w };
+}
+function graphBauen(F, host){
+  const box = el('div');
+  box.id = 'erkInhalt';
+  host.appendChild(box);
+  const g = GRAPH = { F: F, pi: -1 };
+  if (F.par){
+    g.pi = (ERKL_PAR[F.id] != null) ? ERKL_PAR[F.id] : Math.max(0, F.par.werte.indexOf(F.par.std));
+  }
+  g.xs = stellenListe(F, parWert(g));
+  g.idx = naechsterIndex(g.xs, ERKL_X[F.id] != null ? ERKL_X[F.id] : F.x0);
+  g.bild = el('div', 'erk-bild');
+  box.appendChild(g.bild);
+  /* der Regler für x0 genau unter der x-Achse; der für n bzw. b steht über der Zeichnung */
+  g.stelle = stelleRegler(g);
+  box.appendChild(g.stelle.row);
+  if (F.par){
+    g.par = schieber(g.pi, F.par.werte.length, F.par.name, i => {
+      if (GRAPH !== g) return;
+      g.pi = i;
+      ERKL_PAR[F.id] = i;
+      const x = g.xs[g.idx];
+      g.xs = stellenListe(F, parWert(g));
+      g.idx = naechsterIndex(g.xs, x);
+      g.stelle.ausrichten(g.xs[0], g.xs[g.xs.length - 1]);
+      g.stelle.setze(g.xs[g.idx]);
+      graphZeichnen(true);
+    });
+    box.insertBefore(g.par.row, g.bild);
+  }
+  g.info = el('div', 'erk-info');
+  g.info.innerHTML = '<div class="erk-zeile"><span class="erk-lbl"></span><span class="erk-teil ws-m"></span></div>'
+    + '<p class="erk-legende"></p><p class="erk-text ws-text"></p>';
+  box.appendChild(g.info);
+  if (abErk.ziehen) abErk.ziehen(g.bild, {
+    view: () => F.view, min: F.view[0], max: F.view[1], step: 0.01,
+    onX: x => {
+      if (GRAPH !== g) return;
+      const i = naechsterIndex(g.xs, x);
+      if (i === g.idx) return;
+      g.idx = i;
+      g.stelle.setze(g.xs[i]);
+      ERKL_X[F.id] = g.xs[i];
+      graphZeichnen(false);
+    }
+  });
+  graphZeichnen(true);
+}
+/** Regler für die Stelle x0: genau unter der x-Achse der Zeichnung; Stellen,
+    an denen nichts zu sehen ist (Polstellen, außerhalb), springen zur nächsten */
+function stelleRegler(g){
+  const F = g.F;
+  const nimm = i => {
+    if (GRAPH !== g || i === g.idx) return;
+    g.idx = i;
+    ERKL_X[F.id] = g.xs[i];
+    graphZeichnen(false);
+  };
+  if (abErk.xRegler){
+    const r = abErk.xRegler({ name: 'x_0', aria: 'x0', min: g.xs[0], max: g.xs[g.xs.length - 1], step: stellenSchritt(F),
+      wert: g.xs[g.idx], st: 2, view: () => F.view,
+      onInput: v => {
+        const i = naechsterIndex(g.xs, v);
+        if (Math.abs(g.xs[i] - v) > 1e-9) r.setze(g.xs[i]);
+        nimm(i);
+      } });
+    return r;
+  }
+  /* ältere aufgaben.js: einfacher Regler über die erlaubten Stellen */
+  const s = schieber(g.idx, g.xs.length, 'x0', nimm);
+  s.setze = x => { s.sl.value = naechsterIndex(g.xs, x); };
+  s.ausrichten = () => { s.sl.max = g.xs.length - 1; };
+  return s;
+}
+/** alles: auch die Texte unter der Zeichnung neu setzen */
+function graphZeichnen(alles){
+  const g = GRAPH;
+  if (!g || !hatZeichnung()) return;
+  const F = g.F, p = parWert(g), v = F.view;
+  const fx = x => F.fn(x, p), dx = x => F.dfn(x, p);
+  const x0 = g.xs[g.idx], y0 = fx(x0), m = dx(x0);
+  const punkte = [{ x: x0, y: m, cls: 'ws-q', r: 5 }, { x: x0, y: y0, name: 'P', cls: 'ws-p erk-ziehbar', r: 7 }];
+  const texte = [];
+  /* Die Namen f und f′ bleiben stehen, wenn man x verschiebt. */
+  const nf = namensStelle(fx, v, null, true, dx, null);
+  const nd = namensStelle(dx, v, null, false, fx, nf);
+  if (nf) texte.push({ x: nf.x, y: nf.y, t: 'f', cls: 'fn-kname' });
+  if (nd) texte.push({ x: nd.x, y: nd.y, t: 'f\u2032', cls: 'fn-pname ws-abl-name' });
+  const bx = v[1] - v[0], hy = v[3] - v[2];
+  g.bild.innerHTML = abErk.plot({
+    view: v, hoehe: Math.max(190, Math.min(520, Math.round(56 + 424 * hy / bx))),
+    label: T('Graph von f mit der Tangente in P und der Graph von f′', 'Graph of f with the tangent at P and the graph of f′'),
+    kurven: [{ pts: kurvenPunkte(dx, v, 600), cls: 'ws-abl' }, { pts: kurvenPunkte(fx, v, 600), cls: 'fn-kurve' }],
+    strecken: [{ a: [v[0] - 1, y0 + m * (v[0] - 1 - x0)], b: [v[1] + 1, y0 + m * (v[1] + 1 - x0)], cls: 'ws-tangente' },
+               { a: [x0, y0], b: [x0, m], cls: 'fn-lot' }],
+    punkte: punkte, texte: texte
+  });
+  /* Werte: Stelle, Steigung */
+  if (g.par) abErk.texSofort(g.par.wert, F.par.name + ' = ' + parTeX(F, p));
+  if (g.stelle.wert) abErk.texSofort(g.stelle.wert, 'x_0 = ' + zahlTeX(x0));   /* der ausgerichtete Regler zeigt x0 selbst */
+  g.info.querySelector('.erk-lbl').textContent = T('Steigung in P', 'Slope at P');
+  abErk.texSofort(g.info.querySelector('.ws-m'), 'm = f\'(' + zahlTeX(x0) + ') ' + gleichTeX(m, 2) + ' ' + zahlTeX(m, 2));
+  if (alles){
+    g.info.querySelector('.erk-legende').innerHTML = T(
+      'Grün: der Graph von \\(f\\) - rot: der Graph von \\(f\'\\) - grau gestrichelt: die Tangente in \\(P\\). Der rote Punkt liegt bei \\(x_0\\) genau so hoch, wie die Tangente steil ist. Ziehe \\(P\\) oder nimm den Regler.',
+      'Green: the graph of \\(f\\) - red: the graph of \\(f\'\\) - grey dashed: the tangent at \\(P\\). At \\(x_0\\) the red point is exactly as high as the tangent is steep. Drag \\(P\\) or use the slider.');
+    const text = (typeof F.graph === 'function') ? F.graph(p) : F.graph;
+    g.info.querySelector('.ws-text').innerHTML = TT(text)
+      + (F.beispiel ? ' ' + TT(F.beispiel) : '')
+      + (F.merk ? '<br>' + TT(F.merk) : '');
+    mjTypeset([g.info.querySelector('.erk-legende'), g.info.querySelector('.ws-text')]);
+  }
+}
+
+/* ── 8. Verdrahten und Start ───────────────────────────────────────────────── */
+function antwortartSetzen(am){
+  if (am !== 'mc' && am !== 'karte') return;
+  if (E.am === am){ einstellungenMalen(); return; }
+  E.am = am;
+  einstellungenMalen();
+  urlMerken();
+  if (WEITER_UHR){ clearTimeout(WEITER_UHR); WEITER_UHR = null; SPERRE = false; }
+  autoStopp();
+  if (window.abAutoMalen) abAutoMalen();       /* die Automatik gibt es nur mit Antwortmöglichkeiten */
+  MC = null;
+  aufgabeZeigen(true);
+}
+function verdrahten(){
+  document.querySelectorAll('input[name="amEinst"], input[name="amTop"]').forEach(r => {
+    r.addEventListener('change', () => { if (r.checked) antwortartSetzen(r.value); });
+  });
+  const ek = $id('ekAn');
+  if (ek) ek.addEventListener('change', () => {
+    E.ek = ek.checked;
+    urlMerken();
+    if (!E.ek) erklaerungVerstecken();
+    else if (AUFGEDECKT || (E.am === 'mc' && MC && MC.fertig)) erklaerungZeigen(true);
+  });
+  const alle = $id('fktAlle');
+  if (alle) alle.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    E.an = (E.an.length === ALLE.length) ? [] : ALLE.slice();
+    auswahlGeaendert();
+  });
+  $id('genBtn').addEventListener('click', () => naechsteAufgabe());
+  $id('nextTaskBtn').addEventListener('click', () => naechsteAufgabe());
+  $id('showSolutionBtn').addEventListener('click', () => loesungZeigen(true));
+  $id('wrongBtn').addEventListener('click', () => bewerten(false));
+  $id('correctBtn').addEventListener('click', () => bewerten(true));
+  const r = $id('btnPunkteReset');
+  if (r) r.addEventListener('click', punkteZuruecksetzen);
+  const u = $id('btnPunkteUndo');
+  if (u) u.addEventListener('click', punkteRueckgaengig);
+  const share = $id('btnShare');
+  if (share) share.addEventListener('click', function(){ linkKopieren(urlSchreiben(), this); });
+  const reset = $id('btnReset');
+  if (reset) reset.addEventListener('click', () => {
+    E.an = STD.an.slice(); E.am = STD.am; E.sw = stdFormen(); E.ek = STD.ek;
+    MC = null;
+    einstellungenMalen();
+    kachelnMalen();
+    urlMerken();
+    stapelNeu();
+    naechsteAufgabe();
+  });
+  kartenGesten();
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || POP || !AKT) return;
+    const t = e.target;
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+    const knopf = t && t.tagName === 'BUTTON';
+    if (E.am === 'karte'){
+      if (e.code === 'Space' && !knopf){ e.preventDefault(); loesungZeigen(true); }
+      else if (e.code === 'ArrowLeft') bewerten(false);
+      else if (e.code === 'ArrowRight') bewerten(true);
+    } else if (MC){
+      /* Antwort A-D: Taste a-d oder 1-4 */
+      const taste = (e.key || '').toLowerCase(), i = taste.length === 1 ? Math.max('abcd'.indexOf(taste), '1234'.indexOf(taste)) : -1;
+      if (i >= 0 && !MC.fertig){
+        if (i < MC.opts.length){ e.preventDefault(); mcWahl(i); }
+      } else if (MC.fertig && (e.code === 'ArrowRight' || (e.key === 'Enter' && !knopf))){ e.preventDefault(); naechsteAufgabe(); }
+      else if (!MC.fertig && e.code === 'Space' && !knopf){ e.preventDefault(); mcAufdecken(); }
+    }
+  });
+  window.addEventListener('tl-sprache', () => {
+    kachelnMalen();
+    einstellungenMalen();
+    zaehlerZeigen();
+    aufgabeNeuZeigen();
+  });
+  window.addEventListener('resize', alleSkalieren);
+  /* Erklärung aufgeklappt: erst jetzt lassen sich die Formeln messen */
+  const eb = $id('erklBox');
+  if (eb) eb.addEventListener('toggle', () => { if (eb.open) erklSkalieren(); });
+  /* Kacheln: eine Zeile oder genau fünf pro Zeile */
+  const leiste = $id('fktKacheln');
+  if (leiste && typeof ResizeObserver === 'function') new ResizeObserver(leisteAnpassen).observe(leiste);
+  else window.addEventListener('resize', leisteAnpassen);
+  const fb = $id('fktBox');
+  if (fb) fb.addEventListener('toggle', leisteAnpassen);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(alleSkalieren).catch(() => {});
+}
+/* Beim Klick auf „Fehler melden" geht die gerade gezeigte Aufgabe mit. */
+window.fehlerKontext = function(){
+  if (!AKT) return '';
+  return 'f(x) = ' + FKT[AKT].f + ' [' + (E.am === 'mc' ? 'Antwortmöglichkeiten' : 'Karteikarte') + ']';
+};
+
+function start(){
+  urlLesen();
+  /* Diese Texte setzt das Skript selbst - die Sprachumschaltung soll sie
+     nicht mit dem festen Text überschreiben. */
+  const sub = $id('taskSub');
+  if (sub){ sub.removeAttribute('data-de'); sub.removeAttribute('data-en'); }
+  kachelnBauen();
+  einstellungenBauen();
+  einstellungenMalen();
+  verdrahten();
+  zaehlerZeigen();
+  stapelNeu();
+  naechsteAufgabe();
+  if (window.abAutoStart) abAutoStart({
+    an: AUTO_AN,
+    naechste: () => naechsteAufgabe(),
+    moeglich: () => E.am === 'mc',
+    gemerkt: an => { AUTO_AN = an; urlMerken(); }
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+else start();
+</script>
+</body>
+</html>

@@ -3040,6 +3040,8 @@ function paintMode(){
   if (box) box.style.display = eigen ? '' : 'none';
   const mb = $('#manualBtn');
   if (mb){ mb.classList.toggle('on', eigen); mb.setAttribute('aria-expanded', eigen ? 'true' : 'false'); }
+  const ar = $('#ansichtRow');
+  if (ar && !ar.hidden && typeof ansichtWert === 'function') safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
 }
 function buildManualPanel(){
   const host = $('#manualBox');
@@ -3095,6 +3097,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3180,6 +3204,9 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
   } else if (f.t === 'sel'){
@@ -3192,7 +3219,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -5313,6 +5340,9 @@ function genWink(m0){
   const fs = pAbl(P), m = pWert(fs, x0), y0 = pWert(P, x0);
   const a = Math.atan(m) * 180 / Math.PI;
   const az = rd(a, 2);
+  /* m = 0 oder ±1: genau 0° bzw. ±45° - sonst gerundet, dann mit „≈“ */
+  const genau = Math.abs(a - Math.round(a)) < 1e-7, rel = genau ? ' = ' : ' \\approx ';
+  const aTeX = (genau ? numTeX(Math.round(a)) : rd(a, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}')) + '^\\circ';
   return {
     id: 'abl.wink', hdat: { P: P, x0: x0 }, kap: T('Steigungswinkel', 'Angle of inclination'),
     q: T('Gegeben ist \\(', 'Consider \\(') + fTeX(fn(), P) + '\\).',
@@ -5321,18 +5351,19 @@ function genWink(m0){
     stages: [
       stageZahl(T('Steigung an der Stelle \\(' + numTeX(x0) + '\\)', 'Gradient at \\(' + numTeX(x0) + '\\)'), m, { label: 'm =' }),
       stageZahl(T('Steigungswinkel in Grad', 'Angle in degrees'), az,
-        { label: '\\alpha \\approx', nach: '^\\circ', tol: 0.06, antwort: fmt(az, 2) + '^\\circ',
-          sub: T('\\(\\tan\\left(\\alpha\\right) = m\\), also \\(\\alpha = \\tan^{-1}(m)\\). Auf zwei Stellen runden.',
-                 '\\(\\tan\\left(\\alpha\\right) = m\\); so \\(\\alpha = \\tan^{-1}(m)\\). Round to two decimal places.') })
+        { label: genau ? '\\alpha =' : '\\alpha \\approx', nach: '^\\circ', tol: 0.06, antwort: aTeX,
+          sub: genau ? T('\\(\\tan\\left(\\alpha\\right) = m\\), also \\(\\alpha = \\tan^{-1}(m)\\).', '\\(\\tan\\left(\\alpha\\right) = m\\); so \\(\\alpha = \\tan^{-1}(m)\\).')
+                     : T('\\(\\tan\\left(\\alpha\\right) = m\\), also \\(\\alpha = \\tan^{-1}(m)\\). Auf zwei Stellen runden.',
+                         '\\(\\tan\\left(\\alpha\\right) = m\\); so \\(\\alpha = \\tan^{-1}(m)\\). Round to two decimal places.') })
     ],
-    sol: '\\[m = ' + numTeX(m) + ',\\qquad \\alpha = \\tan^{-1}\\left(' + numTeX(m) + '\\right) \\approx ' + tfmt(az, 2) + '^\\circ\\]',
+    sol: '\\[m = ' + numTeX(m) + ',\\qquad \\alpha = \\tan^{-1}\\left(' + numTeX(m) + '\\right)' + rel + aTeX + '\\]',
     variants: [{
       label: T('über den Tangens', 'Using the tangent'),
       steps: ablSchritte(P, fn(), 1).concat([
         wertSchritt(fs, x0, fn(), 1),
         step(T('Winkel bestimmen', 'Find the angle'),
           T('Die Steigung ist der Tangens des Steigungswinkels:', 'The gradient is the tangent of the angle of inclination:'),
-          '\\tan\\left(\\alpha\\right) = ' + numTeX(m) + ' \\;\\Rightarrow\\; \\alpha = \\tan^{-1}\\left(' + numTeX(m) + '\\right) \\approx ' + tfmt(az, 2) + '^\\circ'),
+          '\\tan\\left(\\alpha\\right) = ' + numTeX(m) + ' \\;\\Rightarrow\\; \\alpha = \\tan^{-1}\\left(' + numTeX(m) + '\\right)' + rel + aTeX),
         step(T('Was der Winkel bedeutet', 'What the angle means'),
           T(a < 0 ? 'Ein negativer Winkel bedeutet: der Graph fällt dort.' : (eq0(a) ? 'Der Graph verläuft dort waagerecht.' : 'Der Graph steigt dort an.'),
             a < 0 ? 'A negative angle means the graph is falling there.' : (eq0(a) ? 'The graph is horizontal there.' : 'The graph is rising there.')), '')
@@ -6180,8 +6211,11 @@ function hZahl(frage, label, soll, opt){
       const v = parseNum($('#inH', box).value);
       if (v === null) return { ok: false, cls: 'warn', msg: T('Bitte eine Zahl eintragen.', 'Please enter a number.') };
       if (passt(v, soll) || (opt.tol && Math.abs(v - soll) <= opt.tol)){
-        const txt = opt.antwort || (opt.tol ? tfmt(rd(soll, 2), 2) : numTeX(soll));
-        return { ok: true, answer: '\\(' + (name ? name + ' = ' : '') + txt + '\\)' };
+        /* Krumme Werte stehen gerundet da: dann mit „≈“ und zwei festen
+           Nachkommastellen - „= 3,74“ für √14 wäre falsch. */
+        const krumm = !!opt.ungefaehr || (!!opt.tol && Math.abs(soll - rd(soll, 2)) > 1e-9);
+        const txt = opt.antwort || (krumm ? rd(soll, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}') : numTeX(soll));
+        return { ok: true, answer: '\\(' + (name ? name + (krumm ? ' \\approx ' : ' = ') : '') + txt + '\\)' };
       }
       if (passt(v, -soll) && !eq0(soll))
         return { ok: false, msg: T('Nur das Vorzeichen stimmt noch nicht.', 'Only the sign is not right yet.') };
@@ -6708,7 +6742,17 @@ const ERK_H = 374;          /* Höhe der Zeichnung: auf 8 Einheiten Breite 6 Ein
 let ERK_D = null;           /* Funktion, Ausschnitt und erlaubter Bereich der Stelle */
 let ERK_EIGTXT = null;      /* so, wie die eigene Funktion eingetippt wurde */
 let ERK_LAUF = null;        /* läuft die Animation? */
-const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }];
+const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }, { v: 'eigen', t: 'Eigene Aufgabe' }];
+/** Stellung des Schalters oben: Erkundung, Training oder Eingabe der eigenen Aufgabe */
+function ansichtWert(){ return S.erk ? 'erk' : (S.mode === 'manuell' ? 'eigen' : 'train'); }
+/** Der Schalter oben; der Knopf „✎ Eigene Aufgabe" stellt ihn ebenfalls um. */
+function ansichtSetzen(v){
+  if (v === 'erk'){ erkSchalten(true); return; }
+  S.mode = (v === 'eigen') ? 'manuell' : 'auto';
+  paintMode();
+  if (S.erk) erkSchalten(false);
+  else safe(save);
+}
 Object.assign(WB, { 'Training': 'Practice', 'Erkundung': 'Exploration' });
 
 /* ---------- Zeichnen für die Erkundung ----------
@@ -7164,10 +7208,17 @@ function erkBild(d, x0){
     kurven.push({ f: x => pWert(A, x), cls: 'fn-gerade', n: 300 });
     strecken.push({ a: [x0, y0], b: [x0, m], cls: 'fn-lot' });
     punkte.push({ x: x0, y: m, cls: 'fn-hilf', r: 5 });
-    for (let x = v[0] + 0.4; x < v[1] - 0.3; x += 0.15){
-      const y = pWert(A, x);
-      if (y > v[2] + 0.3 && y < v[3] - 0.45 && Math.abs(x - x0) > 0.9){ texte.push({ x: x, y: y, t: fn() + '′', cls: 'fn-pname fn-hilf' }); break; }
+    /* Der Name f′ bleibt an einer festen Stelle (nicht vom Regler abhängig):
+       möglichst links und nicht direkt auf dem Graphen von f. */
+    let nAbl = null;
+    for (const abstand of [0.45, 0]){
+      for (let x = v[0] + 0.4; x < v[1] - 0.3 && !nAbl; x += 0.15){
+        const y = pWert(A, x);
+        if (y > v[2] + 0.3 && y < v[3] - 0.45 && Math.abs(y - pWert(P, x)) >= abstand) nAbl = { x: x, y: y };
+      }
+      if (nAbl) break;
     }
+    if (nAbl) texte.push({ x: nAbl.x, y: nAbl.y, t: fn() + '′', cls: 'fn-pname fn-hilf' });
   }
   kurven.push({ f: x => pWert(P, x), cls: 'fn-kurve', n: 400 });
   /* Steigungsdreieck: eine Einheit nach rechts, m nach oben (oder unten) */
@@ -7447,7 +7498,7 @@ function erkSchalten(an){
   document.body.classList.toggle('erk-an', S.erk);
   const eb = $('#erkBox');
   if (eb) eb.hidden = !S.erk;
-  safe(() => paintSegSwitch($('#segAnsicht'), () => (S.erk ? 'erk' : 'train')));
+  safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
   if (S.erk) erkZeigen();
   else { erkLaufStop(); $$('.seg-switch').forEach(h => safe(() => moveGlider(h))); }
   safe(save);
@@ -7455,7 +7506,7 @@ function erkSchalten(an){
 function erkVerdrahten(){
   const host = $('#segAnsicht');
   if (!host) return;
-  buildSegSwitch(host, 'ansicht', ANSICHTEN, () => (S.erk ? 'erk' : 'train'), v => erkSchalten(v === 'erk'));
+  buildSegSwitch(host, 'ansicht', ANSICHTEN, ansichtWert, ansichtSetzen);
   /* „Standard wiederherstellen" setzt auch die Erkundung zurück */
   const r = $('#btnReset');
   if (r) r.addEventListener('click', () => setTimeout(() => erkSchalten(S.erk), 0));

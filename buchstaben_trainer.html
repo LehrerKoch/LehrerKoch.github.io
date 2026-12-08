@@ -953,6 +953,45 @@ function showToast(msg, duration = 1800) {
   setTimeout(() => t.classList.remove('show'), duration);
 }
 
+/* Rückseite einer Karte: die Lösung gilt sofort (wer gleich aufdeckt, sieht
+   die Lösung DIESER Karte, nicht die der vorigen), den Text auf der Rückseite
+   setzt rueckseiteSetzen() erst, wenn sie nicht mehr zu sehen ist - oder
+   spätestens beim Aufdecken. */
+let _rueckseite = null;
+function rueckseiteVorbereiten(selected, mode) {
+  window.currentSolution = mode === 'recognize'
+    ? `${selected.base}<span class="loesung-type">(${typName(selected.type)})</span>`
+    : `${displayVal(selected.val)}`;
+  _rueckseite = { selected: selected, mode: mode };
+}
+function rueckseiteSetzen() {
+  if (!_rueckseite) return;
+  const selected = _rueckseite.selected, mode = _rueckseite.mode;
+  _rueckseite = null;
+  const taskTextBack = document.getElementById('taskTextBack');
+  if (mode === 'recognize') {
+    taskTextBack.innerHTML = displayVal(selected.val);
+    taskTextBack.classList.add('char-display');    // Ghost = Zeichen → kursiv
+  } else {
+    taskTextBack.innerHTML = selected.base;
+    taskTextBack.classList.remove('char-display'); // Ghost = Name → nicht kursiv
+  }
+  if (isMathContent(mode === 'recognize' ? selected.val : selected.base)) typesetMath(document.getElementById('faceBack'));
+  scheduleScale();
+}
+/* nach 600 ms (die alte Rückseite ist weggedreht): Rückseite der Karte gen
+   setzen - nicht, wenn inzwischen eine andere Karte da ist oder diese schon
+   aufgedeckt wurde (dann steht ihre Rückseite schon). */
+function rueckseiteSpaeter(gen) {
+  setTimeout(() => {
+    if (gen() !== _taskGen) return;
+    if (document.getElementById('taskCard').classList.contains('flipped')) return;
+    document.getElementById('loesung').innerHTML = '';
+    document.querySelectorAll('.card-face').forEach(f => { f.style.backgroundColor = 'white'; });
+    rueckseiteSetzen();
+  }, 600);
+}
+
 function generateTask() {
   pendingTaskTimer = null;
   if (taskPool.length === 0) {
@@ -983,22 +1022,8 @@ function generateTask() {
     card.removeAttribute('style');
   }
   card.classList.remove('flipped');
-  setTimeout(() => {
-    document.getElementById('loesung').innerHTML = '';
-    document.querySelectorAll('.card-face').forEach(f => { f.style.backgroundColor = 'white'; });
-    const taskTextBack = document.getElementById('taskTextBack');
-    if (mode === 'recognize') {
-      taskTextBack.innerHTML = displayVal(selected.val);
-      taskTextBack.classList.add('char-display');    // Ghost = Zeichen → kursiv
-      window.currentSolution = `${selected.base}<span class="loesung-type">(${typName(selected.type)})</span>`;
-    } else {
-      taskTextBack.innerHTML = selected.base;
-      taskTextBack.classList.remove('char-display'); // Ghost = Name → nicht kursiv
-      window.currentSolution = `${displayVal(selected.val)}`;
-    }
-    if (isMathContent(mode === 'recognize' ? selected.val : selected.base)) typesetMath(document.getElementById('faceBack'));
-    scheduleScale();
-  }, 600);
+  rueckseiteVorbereiten(selected, mode);
+  rueckseiteSpaeter(() => gen);
 
   const faceFront = document.getElementById('faceFront');
   const gen = ++_taskGen;
@@ -1122,6 +1147,7 @@ function flipToSolution() {
   if (window.currentSolution) {
     const card = document.getElementById('taskCard');
     if (card.classList.contains('flipped')) return; // already showing — don't re-render
+    rueckseiteSetzen();                             // Rückseite dieser Karte, falls noch nicht gesetzt
     const faceBack = document.getElementById('faceBack');
     const loesungEl = document.getElementById('loesung');
     loesungEl.innerHTML = window.currentSolution;
@@ -1297,15 +1323,8 @@ function undoLastAction() {
   else help.open = false;
   updateLockState();
   generateChoices();
-  setTimeout(() => {
-    document.getElementById('loesung').innerHTML = '';
-    document.querySelectorAll('.card-face').forEach(f => { f.style.backgroundColor = 'white'; });
-    const taskTextBackU = document.getElementById('taskTextBack');
-    if (mode === 'recognize') { taskTextBackU.innerHTML = displayVal(selected.val); taskTextBackU.classList.add('char-display'); window.currentSolution = `${selected.base}<span class="loesung-type">(${typName(selected.type)})</span>`; }
-    else { taskTextBackU.innerHTML = selected.base; taskTextBackU.classList.remove('char-display'); window.currentSolution = `${displayVal(selected.val)}`; }
-    if (isMathContent(mode === 'recognize' ? selected.val : selected.base)) typesetMath(document.getElementById('faceBack'));
-    scheduleScale();
-  }, 600);
+  rueckseiteVorbereiten(selected, mode);
+  rueckseiteSpaeter(() => gen);
   const faceFront = document.getElementById('faceFront');
   const gen = ++_taskGen;
   faceFront.style.opacity = '0';

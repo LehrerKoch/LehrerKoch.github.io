@@ -3087,6 +3087,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3172,6 +3194,9 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
   } else if (f.t === 'sel'){
@@ -3184,7 +3209,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -6080,8 +6105,11 @@ function hZahl(frage, label, soll, opt){
       const v = parseNum($('#inH', box).value);
       if (v === null) return { ok: false, cls: 'warn', msg: T('Bitte eine Zahl eintragen.', 'Please enter a number.') };
       if (passt(v, soll) || (opt.tol && Math.abs(v - soll) <= opt.tol)){
-        const txt = opt.antwort || (opt.tol ? tfmt(rd(soll, 2), 2) : numTeX(soll));
-        return { ok: true, answer: '\\(' + (name ? name + ' = ' : '') + txt + '\\)' };
+        /* Krumme Werte stehen gerundet da: dann mit „≈“ und zwei festen
+           Nachkommastellen - „= 3,74“ für √14 wäre falsch. */
+        const krumm = !!opt.ungefaehr || (!!opt.tol && Math.abs(soll - rd(soll, 2)) > 1e-9);
+        const txt = opt.antwort || (krumm ? rd(soll, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}') : numTeX(soll));
+        return { ok: true, answer: '\\(' + (name ? name + (krumm ? ' \\approx ' : ' = ') : '') + txt + '\\)' };
       }
       if (passt(v, -soll) && !eq0(soll))
         return { ok: false, msg: T('Nur das Vorzeichen stimmt noch nicht.', 'Only the sign is not right yet.') };

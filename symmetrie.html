@@ -42,6 +42,20 @@ window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilli
 #antwortBereich .pg-jn { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .weg-schritt { margin: .35em 0; }
 .weg-merke { color: var(--ab-leise); font-size: .9em; }
+/* Erkundung: Spiegeln von P - P rot, Achse bzw. Ursprung hervorgehoben */
+/* auf schmalen Schirmen die drei Felder untereinander statt halb umgebrochen */
+@media (max-width: 560px) { .sy-spiegel { flex-direction: column; } }
+.sy-spiegel .sy-p { color: #c62828; }
+.sy-spiegel input:checked + span .sy-p { color: #ffd0d0; }
+html.dark .sy-spiegel .sy-p { color: #ef8e8e; }
+.fn-plot line.sy-achse { stroke: #1565c0; stroke-width: 6; stroke-opacity: .28; stroke-linecap: butt; }
+.fn-plot circle.sy-zentrum { fill: #c05a00; fill-opacity: .22; stroke: #c05a00; stroke-width: 2.2; }
+.fn-plot text.fn-sp-y-name { fill: #1565c0; }
+.fn-plot text.fn-sp-o-name { fill: #c05a00; }
+html.dark .fn-plot line.sy-achse { stroke: #7fb6ff; stroke-opacity: .35; }
+html.dark .fn-plot circle.sy-zentrum { fill: #ffb27f; stroke: #ffb27f; }
+html.dark .fn-plot text.fn-sp-y-name { fill: #7fb6ff; }
+html.dark .fn-plot text.fn-sp-o-name { fill: #ffb27f; }
 /* Der Umschalter über dem Lösungsweg */
 .weg-wahl { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin: 0 0 10px; }
 /* Legende zu den Farben im Lösungsweg */
@@ -151,6 +165,7 @@ html.dark .slider-row .gradwert{ color:#a5d6a7; }
 <div class="seg-block" hidden><div id="mode-switch" class="seg-switch" role="radiogroup" aria-label="Ansicht" data-de-aria-label="Ansicht" data-en-aria-label="View">
   <input type="radio" name="modus" id="modusErk" value="erkundung"><label for="modusErk" data-de="Erkundung" data-en="Exploration">Erkundung</label>
   <input type="radio" name="modus" id="modusTrain" value="training" checked><label for="modusTrain" data-de="Training" data-en="Practice">Training</label>
+  <input type="radio" name="modus" id="modusEigen" value="eigen"><label for="modusEigen" data-de="Eigene Funktion" data-en="Your own function">Eigene Funktion</label>
   <span class="seg-glider"></span>
 </div></div>
 <div id="erkBox" hidden>
@@ -962,28 +977,17 @@ function wegExponenten(){
       + '</p>\\[f(x) = ' + polyTeX(P, { farbe: function(ex){ return farbF(ex); }, nurExp: true }) + '\\]');
   z.push('<p class="weg-schritt">' + T('Vorkommende Exponenten: ', 'Exponents that occur: ')
     + exps.map(function(ex){ return '\\(' + farbe(String(ex), farbF(ex)) + '\\)'; }).join(', ')
-    + (Math.abs(P[0] || 0) > 1e-12 ? T(' (die Zahl ganz hinten ist \\(x^{0}\\), auch sie zählt als gerade)',
-                                       ' (a constant counts as \\(x^{0}\\); that is even, too)') : '') + '</p>');
+    + (Math.abs(P[0] || 0) > 1e-12 ? T(' (die Zahl ganz hinten ist \\(x^{0}\\), sie zählt als gerade)',
+                                       ' (a constant counts as \\(x^{0}\\); that is even)') : '') + '</p>');
   if (A.art === 'achse')
     z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>gerade</b>, damit ist der Graph achsensymmetrisch zur \\(y\\)-Achse.',
                                          'All exponents are <b>even</b>; so the graph is symmetric about the \\(y\\)-axis.') + '</p>');
   else if (A.art === 'punkt')
     z.push('<p class="weg-schritt">' + T('Alle Exponenten sind <b>ungerade</b>, damit ist der Graph punktsymmetrisch zum Ursprung.',
                                          'All exponents are <b>odd</b>; so the graph is symmetric about the origin.') + '</p>');
-  else {
-    /* Störend ist die kleinere Gruppe; sind beide gleich groß, zählt die,
-       die nicht zum höchsten Exponenten passt. */
-    var g = exps.filter(function(ex){ return ex % 2 === 0; });
-    var u = exps.filter(function(ex){ return ex % 2 === 1; });
-    var stoerer = (g.length < u.length) ? g
-                : (u.length < g.length) ? u
-                : (exps[0] % 2 === 0 ? u : g);
+  else
     z.push('<p class="weg-schritt">' + T('Es kommen <b>gerade und ungerade</b> Exponenten vor, damit liegt keine der beiden Symmetrien vor.',
-                                         'There are <b>even and odd</b> exponents; so neither symmetry holds.')
-      + (stoerer.length ? ' ' + T('Schon ', 'Already ')
-          + stoerer.map(function(ex){ return '\\(' + farbe(termTeX(P[ex], ex), FARBEN.passtNicht()) + '\\)'; }).join(', ')
-          + T(' passt nicht dazu.', ' does not fit.') : '') + '</p>');
-  }
+                                         'There are <b>even and odd</b> exponents; so neither symmetry holds.') + '</p>');
   z.push('<p class="weg-merke">' + T('Merke:', 'Remember:')
     + '<br>' + T('nur gerade Hochzahlen → achsensymmetrisch zur \\(y\\)-Achse', 'only even exponents → symmetric about the \\(y\\)-axis')
     + '<br>' + T('nur ungerade Hochzahlen → punktsymmetrisch zum Ursprung', 'only odd exponents → symmetric about the origin')
@@ -1406,8 +1410,7 @@ function eigeneUebernehmen(){
   meld.textContent = '';
   A = { stil: 'gleichung', P: P, fakt: null, art: symArt(P) };
   zeichne();
-  document.getElementById('manualPanel').hidden = true;
-  var mk = document.getElementById('manualBtn'); if (mk) mk.classList.remove('on');
+  eigenSchalten(false);
 }
 /** Eine Aufgabe aus der Adresszeile. */
 function aufgabeAusURL(){
@@ -1505,15 +1508,9 @@ window.addEventListener('load', function(){
   });
   var mKnopf = document.getElementById('manualBtn');
   var mFeld  = document.getElementById('manualPanel');
-  function manualAuf(zeigen){
-    if (!mFeld) return;
-    mFeld.hidden = !zeigen;
-    if (mKnopf) mKnopf.classList.toggle('on', !!zeigen);
-    if (zeigen){ var e = document.getElementById('eigeneEingabe'); if (e){ try { e.focus(); } catch (x) {} } }
-  }
-  if (mKnopf) mKnopf.addEventListener('click', function(){ manualAuf(mFeld.hidden); });
+  if (mKnopf) mKnopf.addEventListener('click', function(){ eigenSchalten(mFeld.hidden); });
   var mAb = document.getElementById('eigeneAbbruch');
-  if (mAb) mAb.addEventListener('click', function(){ manualAuf(false); });
+  if (mAb) mAb.addEventListener('click', function(){ eigenSchalten(false); });
   document.getElementById('eigeneBtn').addEventListener('click', eigeneUebernehmen);
   document.getElementById('eigeneEingabe').addEventListener('keydown', function(ev){
     if (ev.key === 'Enter') eigeneUebernehmen();
@@ -1557,7 +1554,8 @@ window.fehlerKontext = function(){
    Bild). Daneben stehen der Punkt des Graphen an der Gegenstelle -x0 und die
    Spiegelbilder von P an der y-Achse bzw. am Ursprung - liegen sie
    aufeinander, ist der Graph symmetrisch. Bausteine: abErk in aufgaben.js. */
-var SY = { bsp: 's1', P: [0, 0, -3, 0, 1], x0: 1.5, faelle: { achse: true, punkt: true, keine: true }, spY: true, spO: true, eigTxt: null };
+/* sp: Punkt P spiegeln - 'aus', 'y' (an der y-Achse) oder 'o' (am Ursprung) */
+var SY = { bsp: 's1', P: [0, 0, -3, 0, 1], x0: 1.5, faelle: { achse: true, punkt: true, keine: true }, sp: 'aus', eigTxt: null };
 var SY_AN = false, SY_X = null, SY_ZOPT = null;
 var SY_BSP = [
   { id: 's1', P: [0, 0, -3, 0, 1], name: function(){ return T('Nur gerade Exponenten', 'Only even exponents'); } },
@@ -1626,13 +1624,28 @@ function syZeichnen(){
   /* Spiegelbild an der y-Achse blau, am Ursprung orange - wie die geraden und
      ungeraden Exponenten -, P und Q rot, mit ihren Koordinaten im Bild */
   var punkte = [], strecken = [], texte = [];
-  if (SY.spY){ punkte.push({ x: -x0, y: y0, name: '', cls: 'fn-sp-y', r: 7 }); strecken.push({ a: [x0, y0], b: [-x0, y0], cls: 'fn-sp-y' }); }
-  if (SY.spO){ punkte.push({ x: -x0, y: -y0, name: '', cls: 'fn-sp-o', r: 7 }); strecken.push({ a: [x0, y0], b: [-x0, -y0], cls: 'fn-sp-o' }); }
+  var koord = function(n, x, y){ return n + '(' + E.dez(x, 2).replace('-', '\u2212') + ' | ' + E.dez(y, 2).replace('-', '\u2212') + ')'; };
+  var hy = SY_VIEW[3] - SY_VIEW[2];
+  /* P' = Spiegelbild von P: an der y-Achse (blau) oder am Ursprung (orange);
+     die Spiegelachse bzw. der Spiegelpunkt ist hervorgehoben */
+  var Ps = null, klasse = '';
+  if (SY.sp === 'y'){ Ps = { x: -x0, y: y0 }; klasse = 'fn-sp-y'; strecken.push({ a: [0, SY_VIEW[2] - hy], b: [0, SY_VIEW[3] + hy], cls: 'sy-achse' }); }
+  if (SY.sp === 'o'){ Ps = { x: -x0, y: -y0 }; klasse = 'fn-sp-o'; punkte.push({ x: 0, y: 0, name: '', cls: 'sy-zentrum', r: 9 }); }
+  var deckt = Ps && Math.abs(Ps.y - y1) < 1e-9;           /* P' liegt genau auf Q */
+  if (Ps){
+    strecken.push({ a: [x0, y0], b: [Ps.x, Ps.y], cls: klasse });
+    punkte.push({ x: Ps.x, y: Ps.y, name: '', cls: klasse, r: 7 });
+  }
   punkte.push({ x: -x0, y: y1, name: '', cls: 'fn-erg', r: 5 });
   punkte.push({ x: x0, y: y0, name: '', cls: 'fn-erg', r: 7, ziehbar: true });
-  var koord = function(n, x, y){ return n + '(' + E.dez(x, 2).replace('-', '\u2212') + ' | ' + E.dez(y, 2).replace('-', '\u2212') + ')'; };
   texte.push({ x: x0, y: y0, t: koord('P', x0, y0), cls: 'fn-pname fn-erg', links: x0 < 0 });
-  texte.push({ x: -x0, y: y1, t: koord('Q', -x0, y1), cls: 'fn-pname fn-erg', links: x0 > 0 });
+  texte.push({ x: -x0, y: y1, t: deckt ? koord('Q = P\u2032', -x0, y1) : koord('Q', -x0, y1), cls: 'fn-pname fn-erg', links: x0 > 0 });
+  if (Ps && !deckt){
+    /* liegt P' dicht bei Q, steht sein Name unter dem Punkt */
+    var nah = Math.abs(Ps.y - y1) < 0.09 * hy;
+    texte.push({ x: Ps.x, y: (nah && Ps.y < y1) ? Ps.y - 0.075 * hy : Ps.y, t: koord('P\u2032', Ps.x, Ps.y),
+                 cls: 'fn-pname ' + klasse + '-name', links: x0 > 0 });
+  }
   var bild = box.querySelector('.erk-bild');
   bild.innerHTML = E.plot({ view: SY_VIEW, label: T('Graph mit Punkt und Spiegelbildern', 'Graph with a point and its mirror images'),
     kurven: [{ f: function(x){ return pWert(P, x); }, cls: 'fn-kurve', n: 500 }],
@@ -1646,20 +1659,23 @@ function syZeichnen(){
     'f(-x_0)' + bez + (bez ? '' : '\\neq \\pm f(x_0)')
   ]);
   /* Text nur bei geänderter Symmetrie neu setzen (nicht bei jedem Zieh-Schritt) */
-  var sym = box.querySelector('.erk-symm'), txt = box.querySelector('.erk-text');
-  var textKey = art + '|' + T('de', 'en');
+  var sym = box.querySelector('.erk-symm'), txt = box.querySelector('.erk-text'), leg = box.querySelector('.erk-legende');
+  var textKey = art + '|' + SY.sp + '|' + T('de', 'en');
   if (box._textKey === textKey) { try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {} return; }
   box._textKey = textKey;
   if (sym) sym.innerHTML = artLang(art);
+  if (leg) leg.innerHTML = T('rot: \\(P\\) und \\(Q\\), der Punkt des Graphen bei \\(-x_0\\)', 'red: \\(P\\) and \\(Q\\), the point of the graph at \\(-x_0\\)')
+    + (SY.sp === 'y' ? T('; blau: \\(P\'\\), das Spiegelbild von \\(P\\) an der \\(y\\)-Achse (hervorgehoben)', '; blue: \\(P\'\\), the mirror image of \\(P\\) in the \\(y\\)-axis (highlighted)')
+     : SY.sp === 'o' ? T('; orange: \\(P\'\\), das Spiegelbild von \\(P\\) am Ursprung (hervorgehoben)', '; orange: \\(P\'\\), the mirror image of \\(P\\) in the origin (highlighted)') : '');
   if (txt) txt.innerHTML = (art === 'achse')
-      ? T('Nur gerade Exponenten (auch das Absolutglied zählt als \\(x^0\\)): \\(f(-x) = f(x)\\). Der Punkt \\(Q\\) liegt immer genau auf dem Spiegelbild von \\(P\\) an der \\(y\\)-Achse.',
-          'Only even exponents (the constant term counts as \\(x^0\\)): \\(f(-x) = f(x)\\). The point \\(Q\\) always lies exactly on the mirror image of \\(P\\) in the \\(y\\)-axis.')
+      ? T('Nur gerade Exponenten (auch das Absolutglied zählt als \\(x^0\\)): \\(f(-x) = f(x)\\). Der Punkt \\(Q\\) liegt immer genau auf dem Spiegelbild von \\(P\\) an der \\(y\\)-Achse' + (SY.sp === 'y' ? ', also auf \\(P\'\\).' : '.'),
+          'Only even exponents (the constant term counts as \\(x^0\\)): \\(f(-x) = f(x)\\). The point \\(Q\\) always lies exactly on the mirror image of \\(P\\) in the \\(y\\)-axis' + (SY.sp === 'y' ? ', i.e. on \\(P\'\\).' : '.'))
       : (art === 'punkt')
-      ? T('Nur ungerade Exponenten: \\(f(-x) = -f(x)\\). Der Punkt \\(Q\\) liegt immer genau auf dem Spiegelbild von \\(P\\) am Ursprung.',
-          'Only odd exponents: \\(f(-x) = -f(x)\\). The point \\(Q\\) always lies exactly on the mirror image of \\(P\\) in the origin.')
+      ? T('Nur ungerade Exponenten: \\(f(-x) = -f(x)\\). Der Punkt \\(Q\\) liegt immer genau auf dem Spiegelbild von \\(P\\) am Ursprung' + (SY.sp === 'o' ? ', also auf \\(P\'\\).' : '.'),
+          'Only odd exponents: \\(f(-x) = -f(x)\\). The point \\(Q\\) always lies exactly on the mirror image of \\(P\\) in the origin' + (SY.sp === 'o' ? ', i.e. on \\(P\'\\).' : '.'))
       : T('Gerade und ungerade Exponenten gemischt: \\(Q\\) trifft im Allgemeinen keines der beiden Spiegelbilder - höchstens zufällig an einzelnen Stellen.',
           'Even and odd exponents mixed: in general \\(Q\\) meets neither mirror image, at most by chance at single points.');
-  if (sym && txt && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([sym, txt]).catch(function(){});
+  if (sym && txt && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([sym, txt].concat(leg ? [leg] : [])).catch(function(){});
   try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {}
 }
 function syAufbauen(){
@@ -1715,24 +1731,32 @@ function syAufbauen(){
   bild.className = 'fn-bild erk-bild';
   box.appendChild(bild);
   /* der Regler steht genau unter der x-Achse */
-  var mitX = { name: 'x_0', min: -SY_XMAX, max: SY_XMAX, step: 0.1, wert: SY.x0, st: 1, lauf: true, aria: T('Stelle x0', 'position x0'),
+  var mitX = { name: 'x_0', min: -SY_XMAX, max: SY_XMAX, step: 0.1, wert: SY.x0, st: 1, lauf: true, aria: T('Stelle x0', 'position x0'), klasse: 'rot',
     view: function(){ return SY_VIEW; }, onInput: function(v){ SY.x0 = v; syZeichnen(); } };
   SY_X = E.xRegler ? E.xRegler(mitX) : E.regler(mitX);
   box.appendChild(SY_X.row);
+  /* Spiegeln: immer nur eines - aus, an der y-Achse oder am Ursprung */
+  var opts = document.createElement('div');
+  opts.className = 'erk-optionen';
+  var seg = document.createElement('div');
+  seg.className = 'seg klein sy-spiegel';
+  seg.setAttribute('role', 'radiogroup');
+  seg.setAttribute('aria-label', T('Punkt P spiegeln', 'Reflect point P'));
+  [['aus', T('aus', 'off')],
+   ['y', T('Punkt <b class="sy-p">P</b> an der <i>y</i>-Achse spiegeln', 'Reflect point <b class="sy-p">P</b> in the <i>y</i>-axis')],
+   ['o', T('Punkt <b class="sy-p">P</b> am Ursprung spiegeln', 'Reflect point <b class="sy-p">P</b> in the origin')]].forEach(function(o){
+    var l = document.createElement('label');
+    var i = document.createElement('input'); i.type = 'radio'; i.name = 'sySpiegel'; i.value = o[0]; i.checked = (SY.sp === o[0]);
+    i.addEventListener('change', function(){ if (!i.checked) return; SY.sp = o[0]; syZeichnen(); syUrl(); });
+    var sp = document.createElement('span'); sp.innerHTML = o[1];
+    l.appendChild(i); l.appendChild(sp); seg.appendChild(l);
+  });
+  opts.appendChild(seg);
+  box.appendChild(opts);
+  /* die Rechnung f(-x) = … steht unten unter „Symmetrie“ */
   var rechnung = document.createElement('div');
   rechnung.className = 'erk-formel stark erk-unten';
   rechnung.innerHTML = '<div class="erk-jetzt"><div class="scale-wrapper"><div class="scale-el"></div></div></div>';
-  box.appendChild(rechnung);
-  var opts = document.createElement('div');
-  opts.className = 'erk-optionen';
-  [['spY', T('an der y-Achse spiegeln', 'reflect in the y-axis')], ['spO', T('am Ursprung spiegeln', 'reflect in the origin')]].forEach(function(o){
-    var l = document.createElement('label'); l.className = 'opt';
-    var i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!SY[o[0]];
-    i.addEventListener('change', function(){ SY[o[0]] = i.checked; syZeichnen(); });
-    var s = document.createElement('span'); s.textContent = o[1];
-    l.appendChild(i); l.appendChild(s); opts.appendChild(l);
-  });
-  box.appendChild(opts);
   SY_ZOPT = { view: function(){ return SY_VIEW; }, min: -SY_XMAX, max: SY_XMAX, step: 0.1,
     onX: function(x){ SY.x0 = x; SY_X.setze(x); syZeichnen(); } };
   E.ziehen(bild, SY_ZOPT);
@@ -1740,8 +1764,8 @@ function syAufbauen(){
   info.className = 'erk-info';
   info.innerHTML = '<div class="erk-zeile"><span class="erk-lbl">' + T('An der Stelle', 'At the point') + '</span><span class="erk-zahlen"></span></div>'
     + '<div class="erk-zeile"><span class="erk-lbl">' + T('Symmetrie', 'Symmetry') + '</span><span class="erk-symm"></span></div>'
-    + '<p class="erk-legende">' + T('rot: P und Q, der Punkt des Graphen bei \\(-x_0\\); blau: Spiegelbild von P an der \\(y\\)-Achse; orange: Spiegelbild von P am Ursprung', 'red: P and Q, the point of the graph at \\(-x_0\\); blue: mirror image of P in the \\(y\\)-axis; orange: mirror image of P in the origin') + '</p>'
-    + '<p class="erk-text"></p>';
+    + '<p class="erk-legende"></p><p class="erk-text"></p>';
+  info.insertBefore(rechnung, info.querySelector('.erk-legende'));
   box.appendChild(info);
   if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([info]).catch(function(){});
   syZeichnen();
@@ -1751,16 +1775,32 @@ function syFaelleMalen(host){
 }
 function syUrl(){ try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {} }
 /* in die Adresszeile (urlSchreiben ruft das auf) */
+/* „Eigene Funktion": das Feld unter „Neue Aufgabe generieren" auf- und zuklappen */
+function manualAuf(zeigen, ohneFokus){
+  var mFeld = document.getElementById('manualPanel'), mKnopf = document.getElementById('manualBtn');
+  if (!mFeld) return;
+  mFeld.hidden = !zeigen;
+  if (mKnopf) mKnopf.classList.toggle('on', !!zeigen);
+  if (zeigen && !ohneFokus){ var e = document.getElementById('eigeneEingabe'); if (e){ try { e.focus(); } catch (x) {} } }
+}
+/* Mit dem Schalter oben (Erkundung | Training | Eigene …, aus aufgaben.js)
+   stellt der Knopf neben „Neue Aufgabe generieren" nur den Schalter um;
+   ohne aufgaben.js klappt er das Feld wie bisher direkt auf und zu. */
+var EIGEN_SCHALTER = null;
+function eigenSchalten(an){
+  if (EIGEN_SCHALTER) EIGEN_SCHALTER(an ? 'eigen' : 'training');
+  else manualAuf(an);
+}
+function eigenAn(){ return !!(window.abErk && abErk.modusJetzt && abErk.modusJetzt() === 'eigen'); }
 function erkUrl(p){
-  if (!SY_AN) return;
+  if (!SY_AN){ if (eigenAn()) p.set('m', 'eigen'); return; }
   p.set('m', 'e');
   if (SY.bsp !== 's1') p.set('eb', SY.bsp);
   if (SY.bsp === 'zufall' || SY.bsp === 'regler' || SY.bsp === 'eigen') p.set('ep', SY.P.map(function(z){ return Math.round(z * 1e6) / 1e6; }).join(','));
   p.set('ex', SY.x0);
   var f = SY_FAELLE.map(function(g){ return SY.faelle[g.v] ? '1' : '0'; }).join('');
   if (f !== '111') p.set('ef', f);
-  if (!SY.spY) p.set('ey', '0');
-  if (!SY.spO) p.set('eo', '0');
+  if (SY.sp !== 'aus') p.set('es', SY.sp);
 }
 function syStart(){
   if (!window.abErk) return;
@@ -1775,12 +1815,15 @@ function syStart(){
   if (isFinite(x)) SY.x0 = Math.max(-3.5, Math.min(3.5, x));
   var f = p.get('ef');
   if (f && /^[01]{3}$/.test(f) && f !== '000') SY_FAELLE.forEach(function(g, i){ SY.faelle[g.v] = f[i] === '1'; });
-  SY.spY = p.get('ey') !== '0'; SY.spO = p.get('eo') !== '0';
-  abErk.modus({ erk: p.get('m') === 'e', onWechsel: function(an){
+  var es = p.get('es');
+  SY.sp = (es === 'y' || es === 'o') ? es : 'aus';
+  var start = true;
+  EIGEN_SCHALTER = abErk.modus({ erk: p.get('m') === 'e', eigen: p.get('m') === 'eigen', onWechsel: function(an){
     SY_AN = an;
     if (an) syAufbauen();
     syUrl();
-  } });
+  }, onEigen: function(an){ manualAuf(an, start); syUrl(); } }) || null;
+  start = false;
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syStart);
 else syStart();

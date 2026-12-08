@@ -520,6 +520,12 @@ function fmtNsvg(v) {
   return DEZ(round2(v).toFixed(2).replace(/\.?0+$/,''), false);
 }
 function fmtDeg(v)    { return fmtN(v)+'^{\\circ}'; }
+/** Ergebniszeile: „=“, wenn der Wert auf zwei Stellen genau ist, sonst „≈“
+    mit zwei festen Nachkommastellen (die Nullen zeigen das Runden). */
+function relN(v, grad){
+  const genau = Math.abs(v - round2(v)) < 1e-9;
+  return (genau ? ' = ' + fmtN(v) : ' \\approx ' + DEZ(round2(v).toFixed(2), true)) + (grad ? '^{\\circ}' : '');
+}
 function fmtDegSvg(v) { return fmtNsvg(v)+'°'; }
 
 function invLabel(fn) {
@@ -1842,10 +1848,10 @@ function renderSolution(task, tri, nm) {
   if (sub === 'Amb') {
     const skA = taskVars.searchedAngle;
     document.getElementById('solution').innerHTML =
-      '$$' + lbl(skA) + ' \\approx ' + fmtDeg(ansVal) + ' \\quad\\text{oder}\\quad ' + lbl(skA) + ' \\approx ' + fmtDeg(taskVars.beta2) + '$$';
+      '$$' + lbl(skA) + relN(ansVal, true) + ' \\quad\\text{oder}\\quad ' + lbl(skA) + relN(taskVars.beta2, true) + '$$';
   } else {
     document.getElementById('solution').innerHTML =
-      '$$' + lbl(searchedKey) + ' \\approx ' + skVal + '$$';
+      '$$' + lbl(searchedKey) + relN(ansVal, isAng(searchedKey)) + '$$';
   }
 
   const numFirst = (radioWert('wegstil') === 'zahlen');

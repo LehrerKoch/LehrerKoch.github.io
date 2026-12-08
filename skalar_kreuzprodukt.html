@@ -731,6 +731,8 @@ function isRounded(x){
 /** " = " oder " \approx " – je nachdem, ob gerundet wird */
 function EQ(x){ return isRounded(x) ? ' \\approx ' : ' = '; }
 function paren(x){ return x < 0 ? '\\left(' + numTeX(x) + '\\right)' : numTeX(x); }
+/** für Quadrate: auch Brüche in Klammern – (2/3)² statt 2/3² */
+function parenQ(x){ const t = paren(x); return (x >= 0 && t.indexOf('\\frac') >= 0) ? '\\left(' + t + '\\right)' : t; }
 /** " + 3\cdot t" – Vorfaktor 1 entfällt, 0 liefert "" */
 function coef(c, sym){
   if (eq0(c)) return '';
@@ -990,7 +992,7 @@ const TX = {
 function ptTeX(name, p){
   /* Zeichenketten (z. B. Platzhalter wie x oder a) werden unverändert übernommen */
   const teil = p.map(x => (typeof x === 'string') ? x : numTeX(x));
-  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,|\\,') + ')';
+  return (name || '') + '(' + teil.join(S.sep === ';' ? ';\\,' : '\\,\\mathpunct{|}') + ')';
 }
 function lineTeX(name, p, u, ps){
   return (name ? name + ':\\;' : '') + xsym() + ' = ' + TX.vec(p) + ' + ' + (ps || par()) + '\\cdot ' + TX.vec(u);
@@ -1155,7 +1157,9 @@ function lin2(A, B, C){
 }
 function eqChain(lhs, rhs){ return lhs === rhs ? lhs : lhs + '\\;\\Leftrightarrow\\;' + rhs; }
 /** 2x2-System A1·p + B1·q = C1 / A2·p + B2·q = C2 lösen und erklären */
-function solve2(A1, B1, C1, A2, B2, C2){
+function solve2(A1, B1, C1, A2, B2, C2, lbl){
+  /* lbl: Namen der beiden Zeilen (ohne Strich), z. B. ['I', 'III'] */
+  const L1 = (lbl && lbl[0]) || 'I', L2 = (lbl && lbl[1]) || 'II';
   const D = snap(A1 * B2 - A2 * B1);
   const t = snap((C1 * B2 - C2 * B1) / D), s = snap((A1 * C2 - A2 * C1) / D);
   const st = [];
@@ -1166,15 +1170,15 @@ function solve2(A1, B1, C1, A2, B2, C2){
     return sym + ' = ' + bruchWert(rest, coeff, snap(rest / coeff));
   };
   if (eq0(A1) || eq0(A2)){
-    const f = eq0(A1) ? [A1, B1, C1, 'I'] : [A2, B2, C2, 'II'];
-    const o = eq0(A1) ? [A2, B2, C2, 'II'] : [A1, B1, C1, 'I'];
+    const f = eq0(A1) ? [A1, B1, C1, L1] : [A2, B2, C2, L2];
+    const o = eq0(A1) ? [A2, B2, C2, L2] : [A1, B1, C1, L1];
     st.push(step(T('Zeile ', 'Row ') + f[3] + T('\' enthält kein \\(', '\' does not contain \\(') + par() + '\\)', T('Sie liefert \\(', 'It gives \\(') + par2() + T('\\) direkt:', '\\) directly:'),
       eqChain(lin2(f[0], f[1], f[2]), quotTeX(par2(), f[2], f[1], s))));
     st.push(step(T('Einsetzen in Zeile ', 'Substitute into row ') + o[3] + '\'', T('Damit ergibt sich der zweite Parameter:', 'This gives the second parameter:'),
       term(o[0], par(), true) + coef(o[1], paren(s)) + ' = ' + numTeX(o[2]) + '\\;\\Leftrightarrow\\;' + back(o[0], o[1], o[2], s, true)));
   } else if (eq0(B1) || eq0(B2)){
-    const f = eq0(B1) ? [A1, B1, C1, 'I'] : [A2, B2, C2, 'II'];
-    const o = eq0(B1) ? [A2, B2, C2, 'II'] : [A1, B1, C1, 'I'];
+    const f = eq0(B1) ? [A1, B1, C1, L1] : [A2, B2, C2, L2];
+    const o = eq0(B1) ? [A2, B2, C2, L2] : [A1, B1, C1, L1];
     st.push(step(T('Zeile ', 'Row ') + f[3] + T('\' enthält kein \\(', '\' does not contain \\(') + par2() + '\\)', T('Sie liefert \\(', 'It gives \\(') + par() + T('\\) direkt:', '\\) directly:'),
       eqChain(lin2(f[0], f[1], f[2]), quotTeX(par(), f[2], f[0], t))));
     st.push(step(T('Einsetzen in Zeile ', 'Substitute into row ') + o[3] + '\'', T('Damit ergibt sich der zweite Parameter:', 'This gives the second parameter:'),
@@ -1184,10 +1188,10 @@ function solve2(A1, B1, C1, A2, B2, C2){
     const m1 = snap(A2 / g), m2 = snap(A1 / g);
     const nB = snap(B1 * m1 - B2 * m2), nC = snap(C1 * m1 - C2 * m2);
     st.push(step(T('\\(' + par() + '\\) eliminieren', 'Eliminate \\(' + par() + '\\)'),
-      T('Zeile I\' wird mit \\(' + numTeX(m1) + '\\) und Zeile II\' mit \\(' + numTeX(m2) + '\\) multipliziert; beim Subtrahieren fällt \\(' + par() + '\\) weg:',
-        'Multiply row I\' by \\(' + numTeX(m1) + '\\) and row II\' by \\(' + numTeX(m2) + '\\); subtracting eliminates \\(' + par() + '\\).'),
+      T('Zeile ' + L1 + '\' wird mit \\(' + numTeX(m1) + '\\) und Zeile ' + L2 + '\' mit \\(' + numTeX(m2) + '\\) multipliziert; beim Subtrahieren fällt \\(' + par() + '\\) weg:',
+        'Multiply row ' + L1 + '\' by \\(' + numTeX(m1) + '\\) and row ' + L2 + '\' by \\(' + numTeX(m2) + '\\); subtracting eliminates \\(' + par() + '\\).'),
       eqChain(varTerm(nB, par2(), true) + ' = ' + numTeX(nC), quotTeX(par2(), nC, nB, s))));
-    st.push(step(T('\\(' + par() + '\\) berechnen', 'Calculate \\(' + par() + '\\)'), T('Den Wert in Zeile I\' einsetzen:', 'Substitute the value into row I\':'),
+    st.push(step(T('\\(' + par() + '\\) berechnen', 'Calculate \\(' + par() + '\\)'), T('Den Wert in Zeile ' + L1 + '\' einsetzen:', 'Substitute the value into row ' + L1 + '\':'),
       term(A1, par(), true) + coef(B1, paren(s)) + ' = ' + numTeX(C1) + '\\;\\Leftrightarrow\\;' + back(A1, B1, C1, s, true)));
   }
   return { t: t, s: s, steps: st };
@@ -2100,7 +2104,8 @@ function vecInput(id){
   return w;
 }
 function readVec(w){
-  const v = $$('input', w).map(i => parseNum(i.value));
+  /* eine gesperrte Lücke zählt als 0 - dort steht ja die gesuchte Koordinate */
+  const v = $$('input', w).map(i => (i.dataset && i.dataset.luecke) ? 0 : parseNum(i.value));
   return v.some(x => x === null) ? null : v;
 }
 function ptInput(name, id){
@@ -2946,6 +2951,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3031,8 +3058,17 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
+    /* Lücke (fehlende Koordinate): diese Zeile ist gesperrt und trägt den Namen der Koordinate */
+    if (f.luecke != null){
+      const li = Number((MANSEL[f.luecke] != null) ? MANSEL[f.luecke] : manVal(id, f.luecke, '1'));
+      const inp = $$('input', w)[li];
+      if (inp){ inp.value = axPlain(li); inp.disabled = true; inp.dataset.luecke = '1'; inp.classList.add('luecke'); }
+    }
   } else if (f.t === 'sel'){
     const s = el('select', { class: f.rebuild ? 'sm formsel' : 'sm', id: 'man_' + f.k });
     (typeof f.opts === 'function' ? f.opts() : f.opts).forEach(o => s.appendChild(el('option', { value: o.v }, esc(W(o.t)))));
@@ -3043,7 +3079,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -3681,11 +3717,15 @@ function wurzelTeX(n){
   }
   return '\\sqrt{' + numTeX(n) + '}';
 }
-/** Länge aus dem Quadrat: exakt und als Näherung. */
+/** Länge aus dem Quadrat: genau, wo die Wurzel aufgeht (auch √0,25 = 0,5
+    oder √(25/4) = 5/2), sonst die Wurzel mit Näherungswert - „≈“ mit zwei
+    festen Nachkommastellen. glatt: als Dezimalzahl genau eingebbar. */
 function laenge(q){
-  const w = Math.sqrt(q), g = Math.round(w), glatt = Math.abs(w - g) < 1e-9;
-  return { q: q, wert: w, glatt: glatt, exakt: glatt ? numTeX(g) : wurzelTeX(q),
-           tex: glatt ? numTeX(g) : (wurzelTeX(q) + ' \\approx ' + tfmt(rd(w, 2), 2)) };
+  const w = Math.sqrt(q), r = Q.of(w);
+  const rat = r.d <= 10000 && Math.abs(Q.val(r) - w) <= 1e-11 * Math.max(1, w), glatt = rat && Q.terminates(r);
+  const ex = rat ? (glatt ? numTeX(Q.val(r)) : fracTeX(Q.val(r))) : wurzelTeX(q);
+  const naeh = rd(w, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}');
+  return { q: q, wert: rat ? Q.val(r) : w, rat: rat, glatt: glatt, exakt: ex, tex: glatt ? ex : (ex + ' \\approx ' + naeh) };
 }
 /** Winkel in Grad, auf zwei Stellen gerundet. */
 function gradVon(cosWert){
@@ -3693,12 +3733,37 @@ function gradVon(cosWert){
   return rd(Math.acos(c) * 180 / Math.PI, 2);
 }
 function gradTeX(x){ return tfmt(rd(x, 2), 2) + '^{\\circ}'; }
+/** gerundet mit festen Nachkommastellen: „≈ 2,50“ zeigt, dass gerundet wurde */
+function gerTeX(x, n){ return rd(x, n).toFixed(n).replace('.', DEZ()).replace(',', '{,}'); }
+/** cos bzw. sin als Bruch aus Skalarprodukt und Beträgen: genau, wo es
+    geht (geht die Wurzel aus dem Produkt der Längenquadrate auf, ist er
+    ein Bruch), sonst mit Näherungswert. arg: der genaue Wert. */
+function trigBruch(z, la, lb){
+  const bruch = '\\frac{' + numTeX(z) + '}{' + la.exakt + '\\cdot ' + lb.exakt + '}';
+  if (eq0(z)) return { tex: bruch + ' = 0', wert: 0, arg: '0' };
+  const wert = z / (la.wert * lb.wert), lp = laenge(la.q * lb.q);
+  if (lp.rat){
+    const v = snap(wert), q = Q.of(v), genau = (q.d === 1) ? numTeX(v) : fracTeX(v);
+    const dez = (q.d === 1) ? '' : (Q.terminates(q) ? ' = ' + tfmt(v, 6) : ' \\approx ' + gerTeX(v, 4));
+    return { tex: bruch + (genau === bruch ? '' : ' = ' + genau) + dez, wert: v, arg: genau };
+  }
+  return { tex: bruch + ' \\approx ' + gerTeX(wert, 4), wert: wert, arg: bruch };
+}
+/** Winkel aus cos bzw. sin: genau, wenn ganze Grad herauskommen (0°, 60°,
+    90° …), sonst auf zwei Stellen gerundet - dann mit „≈“. */
+function winkelAus(fn, tb){
+  const g0 = (fn === 'sin' ? Math.asin : Math.acos)(Math.max(-1, Math.min(1, tb.wert))) * 180 / Math.PI;
+  const ganz = Math.round(g0), genau = Math.abs(g0 - ganz) < 1e-7;
+  return { w: genau ? ganz : rd(g0, 2), genau: genau, rel: genau ? ' = ' : ' \\approx ',
+           tex: (genau ? numTeX(ganz) : gerTeX(g0, 2)) + '^{\\circ}',
+           weg: '\\' + fn + '^{-1}\\left(' + tb.arg + '\\right)' };
+}
 /** Das Skalarprodukt ausgeschrieben: 1·4 + 2·5 + 3·6 */
 function dotAusTeX(a, b){
   return a.map((x, i) => paren(x) + '\\cdot ' + paren(b[i])).join(' + ');
 }
 /** Summe der Quadrate ausgeschrieben */
-function quadAusTeX(a){ return a.map(x => paren(x) + '^{2}').join(' + '); }
+function quadAusTeX(a){ return a.map(x => parenQ(x) + '^{2}').join(' + '); }
 /** Das Kreuzprodukt zeilenweise ausgeschrieben */
 function crossAusTeX(a, b){
   const z = [[1, 2], [2, 0], [0, 1]];
@@ -3746,9 +3811,9 @@ function stageVec(title, name, soll, sub, hint){
 }
 function stageZahl(title, label, soll, sub, hint){ return stageNums(title, [label], [soll], sub, hint); }
 /** Winkel in Grad eingeben – zwei Nachkommastellen genügen. */
-function stageWinkel(title, soll, sub){
+function stageWinkel(title, soll, sub, genau){
   return { kind: 'input', title: title, loesung: [rd(soll, 2)],
-    sub: sub || T('Auf zwei Nachkommastellen gerundet.', 'Rounded to two decimal places.'),
+    sub: sub || (genau ? T('In Grad.', 'In degrees.') : T('Auf zwei Nachkommastellen gerundet.', 'Rounded to two decimal places.')),
     build(row){
       row.appendChild(lblEl('\\(\\alpha = \\)'));
       const f = numField(); f.id = 'inW';
@@ -3758,7 +3823,7 @@ function stageWinkel(title, soll, sub){
     verify(box){
       const x = parseNum($('#inW', box).value);
       if (x === null) return { ok: false, cls: 'warn', msg: T('Bitte einen Wert eintragen.', 'Please enter a value.') };
-      if (Math.abs(x - soll) < 0.06) return { ok: true, answer: '\\(\\alpha \\approx ' + gradTeX(soll) + '\\)' };
+      if (Math.abs(x - soll) < 0.06) return { ok: true, answer: '\\(\\alpha' + (genau ? ' = ' + numTeX(soll) : ' \\approx ' + gerTeX(soll, 2)) + '^{\\circ}\\)' };
       if (Math.abs(x - (180 - soll)) < 0.06)
         return { ok: false, msg: T('Das ist der Nebenwinkel, gefragt ist der andere.', 'That is the supplementary angle; the other one is asked for.') };
       if (Math.abs(x - (90 - soll)) < 0.06)
@@ -3806,8 +3871,11 @@ function hZahl(frage, label, soll, opt){
       if (passt(v, soll) || (opt.tol && Math.abs(v - soll) <= opt.tol)){
         /* Krumme Werte werden gerundet gezeigt - sonst stünde dort ein
            Riesenbruch wie 1856371/318365. */
-        const txt = opt.antwort || (opt.tol ? tfmt(rd(soll, 2), 2) : numTeX(soll));
-        return { ok: true, answer: '\\(' + (label ? label + ' = ' : '') + txt + '\\)' };
+        /* Krumme Werte stehen gerundet da: dann mit „≈“ und zwei festen
+           Nachkommastellen - „= 3,74“ für √14 wäre falsch. */
+        const krumm = !!opt.ungefaehr || (!!opt.tol && Math.abs(soll - rd(soll, 2)) > 1e-9);
+        const txt = opt.antwort || (krumm ? rd(soll, 2).toFixed(2).replace('.', DEZ()).replace(',', '{,}') : numTeX(soll));
+        return { ok: true, answer: '\\(' + (label ? label + (krumm ? ' \\approx ' : ' = ') : '') + txt + '\\)' };
       }
       if (passt(v, -soll) && !eq0(soll))
         return { ok: false, msg: T('Nur das Vorzeichen stimmt noch nicht.', 'Only the sign is not right yet.') };
@@ -3879,7 +3947,7 @@ function hLaenge(v, name){
   const q = V.dot(v, v), L = laenge(q);
   return [
     hZahl(T('Wie groß ist die Summe der Quadrate?', 'What is the sum of the squares?'),
-      [0, 1, 2].map(i => paren(v[i]) + '^2').join(' + '), q,
+      [0, 1, 2].map(i => parenQ(v[i]) + '^2').join(' + '), q,
       { weg: 'a_{1}^{2} + a_{2}^{2} + a_{3}^{2}',
         sub: T('Jede Komponente quadrieren und alles addieren.', 'Square each component and add everything.') }),
     hZahl(T('Und wie lang ist der Vektor?', 'And how long is the vector?'), (name || '|\\vec{a}|'), L.wert,
@@ -3909,7 +3977,7 @@ function hWinkel(u, v, w, opt){
         sub: (opt.betrag ? T('Mit Betrag im Zähler, so kommt immer der spitze Winkel heraus.', 'With the absolute value on top; this always gives the acute angle.')
                          : T('Skalarprodukt geteilt durch das Produkt der beiden Längen.', 'Dot product divided by the product of the two lengths.')) }),
     hZahl(T('Und wie groß ist der Winkel?', 'And how big is the angle?'), '\\alpha', w,
-      { tol: 0.06, nach: '^\\circ', antwort: gradTeX(w),
+      { tol: 0.06, nach: '^\\circ', antwort: (opt.genau ? numTeX(w) : gerTeX(w, 2)) + '^{\\circ}', ungefaehr: !opt.genau,
         sub: opt.sinus ? T('\\(\\alpha = \\sin^{-1}(\\ldots)\\), der Taschenrechner muss auf Grad stehen.',
                            '\\(\\alpha = \\sin^{-1}(\\ldots)\\); the calculator must be set to degrees.')
                        : T('\\(\\alpha = \\cos^{-1}(\\ldots)\\), der Taschenrechner muss auf Grad stehen.',
@@ -3955,9 +4023,9 @@ function hilfeBauen(t){
             + paren(d.a[d.andere[1]]) + '\\cdot ' + paren(d.rest[d.andere[1]]), rest,
           { sub: T('Die Zeile mit der Lücke lässt du zunächst weg.', 'Leave out the row with the gap for now.') }),
         hZahl(T('Welches Produkt fehlt noch, damit die Summe 0 wird?', 'Which product is still missing so that the sum is 0?'),
-          term(d.a[d.i], 'x', true), snap(-rest),
+          term(d.a[d.i], d.vn || 'x', true), snap(-rest),
           { sub: T('Die ganze Summe muss null ergeben.', 'The whole sum has to be zero.') }),
-        hZahl(T('Und wie groß ist \\(x\\)?', 'And what is \\(x\\)?'), 'x', d.x,
+        hZahl(T('Und wie groß ist \\(' + (d.vn || 'x') + '\\)?', 'And what is \\(' + (d.vn || 'x') + '\\)?'), d.vn || 'x', d.x,
           { sub: T('Durch den Vorfaktor teilen.', 'Divide by the coefficient.') })
       ];
       break;
@@ -3989,7 +4057,7 @@ function hilfeBauen(t){
       ].concat(hKreuz(d.a, d.b, d.n));
       break;
     case 'wink.vv':
-      schritte = hWinkel(d.a, d.b, d.w, {});
+      schritte = hWinkel(d.a, d.b, d.w, { genau: d.wg });
       break;
     case 'wink.gg':
       schritte = [hWahl(T('Welche Vektoren brauchst du für den Schnittwinkel?', 'Which vectors do you need for the angle?'),
@@ -3997,7 +4065,7 @@ function hilfeBauen(t){
          { v: 'stuetz', t: T('die beiden Stützvektoren', 'the two position vectors') }], 'rich',
         { stuetz: T('Die Stützvektoren sagen nur, wo die Geraden liegen, nicht, wohin sie zeigen.', 'The position vectors only say where the lines are, not which way they point.') },
         { sub: T('Der Winkel hängt nur von den Richtungen ab.', 'The angle depends only on the directions.') })]
-        .concat(hWinkel(d.u, d.v, d.w, { betrag: true, namen: ['\\vec{u}', '\\vec{v}'] }));
+        .concat(hWinkel(d.u, d.v, d.w, { betrag: true, genau: d.wg, namen: ['\\vec{u}', '\\vec{v}'] }));
       break;
     case 'wink.ge':
       schritte = [hWahl(T('Welche Formel gilt zwischen Gerade und Ebene?', 'Which formula applies between a line and a plane?'),
@@ -4005,7 +4073,7 @@ function hilfeBauen(t){
          { v: 'cos', t: '\\(\\cos\\left(\\alpha\\right) = \\frac{\\left|\\vec{u}' + SP() + '\\vec{n}\\right|}{\\left|\\vec{u}\\right|\\cdot\\left|\\vec{n}\\right|}\\)' }], 'sin',
         { cos: T('Der Normalenvektor steht senkrecht auf der Ebene, deshalb der Sinus.', 'The normal vector is perpendicular to the plane; that is why it is the sine.') },
         { sub: T('Gerechnet wird mit dem Normalenvektor der Ebene, nicht mit einem Richtungsvektor.', 'The calculation uses the plane’s normal vector, not a direction vector.') })]
-        .concat(hWinkel(d.u, d.n, d.w, { betrag: true, sinus: true, namen: ['\\vec{u}', '\\vec{n}'] }));
+        .concat(hWinkel(d.u, d.n, d.w, { betrag: true, sinus: true, genau: d.wg, namen: ['\\vec{u}', '\\vec{n}'] }));
       break;
     case 'wink.ee':
       schritte = [hWahl(T('Welche Vektoren brauchst du hier?', 'Which vectors do you need here?'),
@@ -4013,7 +4081,7 @@ function hilfeBauen(t){
          { v: 'rich', t: T('zwei Richtungsvektoren in den Ebenen', 'two direction vectors in the planes') }], 'nor',
         { rich: T('Richtungsvektoren in einer Ebene gibt es unendlich viele, der Normalenvektor ist eindeutig.', 'There are infinitely many direction vectors in a plane; the normal vector is unique.') },
         { sub: T('Der Winkel zwischen zwei Ebenen ist der Winkel zwischen ihren Normalenvektoren.', 'The angle between two planes is the angle between their normal vectors.') })]
-        .concat(hWinkel(d.n1, d.n2, d.w, { betrag: true, namen: ['\\vec{n}_1', '\\vec{n}_2'] }));
+        .concat(hWinkel(d.n1, d.n2, d.w, { betrag: true, genau: d.wg, namen: ['\\vec{n}_1', '\\vec{n}_2'] }));
       break;
     case 'anw.para':
       schritte = hKreuz(d.a, d.b, d.kr).concat(hLaenge(d.kr, 'A'));
@@ -4203,36 +4271,38 @@ function genFehl(m){
     return frei.length ? pick(frei) : 0;
   });
   if (eq0(a[i])){
-    if (m) throw new Error(T('In dieser Zeile steht bei \\(\\vec{a}\\) eine 0, damit fällt \\(x\\) aus der Gleichung heraus. Bitte eine andere Zeile für die Lücke wählen.',
-                             'That row of \\(\\vec{a}\\) is 0; then \\(x\\) drops out of the equation. Please choose another row for the gap.'));
+    if (m) throw new Error(T('In dieser Zeile steht bei \\(\\vec{a}\\) eine 0, damit fällt \\(' + axName(i) + '\\) aus der Gleichung heraus. Bitte eine andere Zeile für die Lücke wählen.',
+                             'That row of \\(\\vec{a}\\) is 0; then \\(' + axName(i) + '\\) drops out of the equation. Please choose another row for the gap.'));
     a = [1, 2, 3];
   }
+  /* Die fehlende Koordinate heißt wie ihre Achse: x, y, z bzw. x₁, x₂, x₃ */
+  const vn = axName(i);
   const rest = MV(m, 'rest', () => [0, 1, 2].map(j => (j === i) ? 0 : ri(-5, 5)));
   const summe = V.dot(a, rest);
   const x = snap(-summe / a[i]);
-  const bLuecke = rest.slice(); bLuecke[i] = 'x';
+  const bLueckeTeX = '\\begin{pmatrix}' + [0, 1, 2].map(j => (j === i) ? vn : numTeX(rest[j])).join('\\\\') + '\\end{pmatrix}';
   const b = rest.slice(); b[i] = x;
   const andere = [0, 1, 2].filter(j => j !== i);
   return {
     id: 'orth.fehl', kap: T('Senkrecht', 'Perpendicular'),
-    hdat: { a: a, rest: rest, i: i, andere: andere, x: x },
+    hdat: { a: a, rest: rest, i: i, andere: andere, x: x, vn: vn },
     q: T('Gegeben sind \\(\\vec{a} = ', 'Consider \\(\\vec{a} = ') + TX.vec(a)
-       + T('\\) und \\(\\vec{b} = ', '\\) and \\(\\vec{b} = ') + TX.vec(bLuecke) + '\\).',
-    ask: T('Für welches \\(x\\) stehen die beiden Vektoren senkrecht aufeinander?', 'For which \\(x\\) are the two vectors perpendicular?'),
-    stages: [stageZahl(T('Bestimme \\(x\\).', 'Find \\(x\\).'), 'x', x, '',
-      T('Setze das Skalarprodukt gleich 0 und löse nach \\(x\\) auf.', 'Set the dot product equal to 0 and solve for \\(x\\).'))],
-    sol: '\\[x = ' + numTeX(x) + '\\]',
+       + T('\\) und \\(\\vec{b} = ', '\\) and \\(\\vec{b} = ') + bLueckeTeX + '\\).',
+    ask: T('Für welches \\(' + vn + '\\) stehen die beiden Vektoren senkrecht aufeinander?', 'For which \\(' + vn + '\\) are the two vectors perpendicular?'),
+    stages: [stageZahl(T('Bestimme \\(' + vn + '\\).', 'Find \\(' + vn + '\\).'), vn, x, '',
+      T('Setze das Skalarprodukt gleich 0 und löse nach \\(' + vn + '\\) auf.', 'Set the dot product equal to 0 and solve for \\(' + vn + '\\).'))],
+    sol: '\\[' + vn + ' = ' + numTeX(x) + '\\]',
     variants: [{
       label: T('Skalarprodukt gleich 0 setzen', 'Set the dot product to 0'),
       steps: [
         step(T('Ansatz', 'Approach'), T('Senkrecht heißt: das Skalarprodukt ist 0.', 'Perpendicular means the dot product is 0.'),
           '\\vec{a}\\circ \\vec{b} = 0'),
         step(T('Skalarprodukt aufschreiben', 'Write down the dot product'),
-          T('In der Zeile mit der Lücke steht \\(x\\), die übrigen Zeilen sind bekannt:', 'The row with the gap contains \\(x\\), the other rows are known:'),
-          [0, 1, 2].map(j => (j === i) ? (paren(a[j]) + '\\cdot x') : (paren(a[j]) + '\\cdot ' + paren(rest[j]))).join(' + ') + ' = 0'),
-        step(T('Ausrechnen', 'Work it out'), T('Die Zeilen ohne \\(x\\) ergeben zusammen \\(', 'The rows without \\(x\\) add up to \\(') + numTeX(summe) + '\\).',
-          varTerm(a[i], 'x', true) + (eq0(summe) ? '' : (summe < 0 ? ' - ' + numTeX(-summe) : ' + ' + numTeX(summe))) + ' = 0'),
-        step(T('Nach \\(x\\) auflösen', 'Solve for \\(x\\)'), '', 'x = ' + numTeX(x)),
+          T('In der Zeile mit der Lücke steht \\(' + vn + '\\), die übrigen Zeilen sind bekannt:', 'The row with the gap contains \\(' + vn + '\\), the other rows are known:'),
+          [0, 1, 2].map(j => (j === i) ? (paren(a[j]) + '\\cdot ' + vn) : (paren(a[j]) + '\\cdot ' + paren(rest[j]))).join(' + ') + ' = 0'),
+        step(T('Ausrechnen', 'Work it out'), T('Die Zeilen ohne \\(' + vn + '\\) ergeben zusammen \\(', 'The rows without \\(' + vn + '\\) add up to \\(') + numTeX(summe) + '\\).',
+          varTerm(a[i], vn, true) + (eq0(summe) ? '' : (summe < 0 ? ' - ' + numTeX(-summe) : ' + ' + numTeX(summe))) + ' = 0'),
+        step(T('Nach \\(' + vn + '\\) auflösen', 'Solve for \\(' + vn + '\\)'), '', vn + ' = ' + numTeX(x)),
         step(T('Probe', 'Check'), '', TX.vec(a) + '\\circ ' + TX.vec(b) + ' = ' + numTeX(V.dot(a, b)))
       ]
     }]
@@ -4324,17 +4394,16 @@ function genZwei(m){
 function genWvv(m){
   const a = MV(m, 'a', randVek), b = MV(m, 'b', randVek);
   const d = V.dot(a, b), la = laenge(V.dot(a, a)), lb = laenge(V.dot(b, b));
-  const cosw = d / (la.wert * lb.wert);
-  const w = gradVon(cosw);
+  const tb = trigBruch(d, la, lb), W = winkelAus('cos', tb), w = W.w;
   return {
     id: 'wink.vv', kap: T('Winkel', 'Angles'),
-    hdat: { a: a, b: b, w: w },
+    hdat: { a: a, b: b, w: w, wg: W.genau },
     q: T('Gegeben sind \\(\\vec{a} = ', 'Consider \\(\\vec{a} = ') + TX.vec(a)
        + T('\\) und \\(\\vec{b} = ', '\\) and \\(\\vec{b} = ') + TX.vec(b) + '\\).',
     ask: T('Berechne den Winkel \\(\\alpha\\) zwischen den beiden Vektoren.',
            'Calculate the angle \\(\\alpha\\) between the two vectors.'),
-    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w)],
-    sol: '\\[\\alpha \\approx ' + gradTeX(w) + '\\]',
+    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w, null, W.genau)],
+    sol: '\\[\\alpha' + W.rel + W.tex + '\\]',
     variants: [{
       label: T('Über das Skalarprodukt', 'Via the dot product'),
       steps: [
@@ -4344,9 +4413,9 @@ function genWvv(m){
         step(T('Beträge', 'Magnitudes'), '',
           '|\\vec{a}| = \\sqrt{' + quadAusTeX(a) + '} = ' + la.exakt + '\\qquad |\\vec{b}| = \\sqrt{' + quadAusTeX(b) + '} = ' + lb.exakt),
         step(T('Einsetzen', 'Substitute'), '',
-          '\\cos\\left(\\alpha\\right) = \\frac{' + numTeX(d) + '}{' + la.exakt + '\\cdot ' + lb.exakt + '} \\approx ' + tfmt(rd(cosw, 4), 4)),
-        step(T('Winkel bestimmen', 'Find the angle'), T('Mit dem Taschenrechner (\\(\\cos^{-1}\\) bzw. \\(\\arccos\\)):', 'With the calculator (\\(\\cos^{-1}\\) or \\(\\arccos\\)):'),
-          '\\alpha \\approx ' + gradTeX(w)),
+          '\\cos\\left(\\alpha\\right) = ' + tb.tex),
+        step(T('Winkel bestimmen', 'Find the angle'), W.genau ? '' : T('Mit dem Taschenrechner (\\(\\cos^{-1}\\) bzw. \\(\\arccos\\)):', 'With the calculator (\\(\\cos^{-1}\\) or \\(\\arccos\\)):'),
+          '\\alpha = ' + W.weg + W.rel + W.tex),
         step(T('Probe im Kopf', 'A quick check'), d > 0
           ? T('Das Skalarprodukt ist positiv, der Winkel muss kleiner als 90° sein. Passt.', 'The dot product is positive; the angle must be less than 90°. That fits.')
           : (eq0(d) ? T('Das Skalarprodukt ist 0, genau 90°.', 'The dot product is 0, exactly 90°.')
@@ -4362,17 +4431,16 @@ function genWgg(m){
   const p1 = MV(m, 'p', randPoint), u = MV(m, 'u', randVek);
   const p2 = MV(m, 'q', randPoint), v = MV(m, 'v', randVek);
   const d = V.dot(u, v), lu = laenge(V.dot(u, u)), lv = laenge(V.dot(v, v));
-  const cosw = Math.abs(d) / (lu.wert * lv.wert);
-  const w = gradVon(cosw);
+  const tb = trigBruch(Math.abs(d), lu, lv), W = winkelAus('cos', tb), w = W.w;
   return {
     id: 'wink.gg', kap: T('Winkel', 'Angles'),
-    hdat: { u: u, v: v, w: w },
+    hdat: { u: u, v: v, w: w, wg: W.genau },
     q: T('Gegeben sind die Geraden \\(', 'Consider the lines \\(') + lineTeX('g', p1, u) + T('\\) und \\(', '\\) and \\(')
        + lineTeX2('h', p2, v) + '\\).',
     ask: T('Berechne den Schnittwinkel \\(\\alpha\\) der beiden Geraden.',
            'Calculate the angle \\(\\alpha\\) between the two lines.'),
-    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w)],
-    sol: '\\[\\alpha \\approx ' + gradTeX(w) + '\\]',
+    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w, null, W.genau)],
+    sol: '\\[\\alpha' + W.rel + W.tex + '\\]',
     variants: [{
       label: T('Über die Richtungsvektoren', 'Via the direction vectors'),
       steps: [
@@ -4383,8 +4451,8 @@ function genWgg(m){
         step(T('Beträge', 'Magnitudes'), '',
           '|\\vec{u}| = ' + lu.exakt + '\\qquad |\\vec{v}| = ' + lv.exakt),
         step(T('Einsetzen', 'Substitute'), '',
-          '\\cos\\left(\\alpha\\right) = \\frac{' + numTeX(Math.abs(d)) + '}{' + lu.exakt + '\\cdot ' + lv.exakt + '} \\approx ' + tfmt(rd(cosw, 4), 4)),
-        step(T('Winkel', 'Angle'), '', '\\alpha \\approx ' + gradTeX(w))
+          '\\cos\\left(\\alpha\\right) = ' + tb.tex),
+        step(T('Winkel', 'Angle'), '', '\\alpha = ' + W.weg + W.rel + W.tex)
       ]
     }],
     note: T('Der Schnittwinkel zweier Geraden ist nie größer als 90°, deshalb der Betrag im Zähler.',
@@ -4401,17 +4469,16 @@ function genWge(m){
     throw new Error(T('Richtungs- und Normalenvektor dürfen nicht der Nullvektor sein.',
                       'The direction vector and the normal vector must not be the zero vector.'));
   const d = V.dot(u, n), lu = laenge(V.dot(u, u)), ln = laenge(V.dot(n, n));
-  const sinw = Math.abs(d) / (lu.wert * ln.wert);
-  const w = rd(Math.asin(Math.max(-1, Math.min(1, sinw))) * 180 / Math.PI, 2);
+  const tb = trigBruch(Math.abs(d), lu, ln), W = winkelAus('sin', tb), w = W.w;
   return {
     id: 'wink.ge', kap: T('Winkel', 'Angles'),
-    hdat: { u: u, n: n, w: w },
+    hdat: { u: u, n: n, w: w, wg: W.genau },
     q: T('Gegeben sind die Gerade \\(', 'Consider the line \\(') + lineTeX('g', p1, u)
        + T('\\) und die Ebene \\(', '\\) and the plane \\(') + planeKooTeX('E', n, dd) + '\\).',
     ask: T('Berechne den Winkel \\(\\alpha\\) zwischen Gerade und Ebene.',
            'Calculate the angle \\(\\alpha\\) between the line and the plane.'),
-    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w)],
-    sol: '\\[\\alpha \\approx ' + gradTeX(w) + '\\]',
+    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w, null, W.genau)],
+    sol: '\\[\\alpha' + W.rel + W.tex + '\\]',
     variants: [{
       label: T('Über den Normalenvektor', 'Via the normal vector'),
       steps: [
@@ -4421,8 +4488,8 @@ function genWge(m){
         step(T('Skalarprodukt', 'Dot product'), '', '\\vec{u}\\circ \\vec{n} = ' + dotKette(u, n, d)),
         step(T('Beträge', 'Magnitudes'), '', '|\\vec{u}| = ' + lu.exakt + '\\qquad |\\vec{n}| = ' + ln.exakt),
         step(T('Einsetzen', 'Substitute'), '',
-          '\\sin\\left(\\alpha\\right) = \\frac{' + numTeX(Math.abs(d)) + '}{' + lu.exakt + '\\cdot ' + ln.exakt + '} \\approx ' + tfmt(rd(sinw, 4), 4)),
-        step(T('Winkel', 'Angle'), T('Mit \\(\\sin^{-1}\\) bzw. \\(\\arcsin\\).', 'With \\(\\sin^{-1}\\) or \\(\\arcsin\\) we get:'), '\\alpha \\approx ' + gradTeX(w))
+          '\\sin\\left(\\alpha\\right) = ' + tb.tex),
+        step(T('Winkel', 'Angle'), T('Mit \\(\\sin^{-1}\\) bzw. \\(\\arcsin\\).', 'With \\(\\sin^{-1}\\) or \\(\\arcsin\\) we get:'), '\\alpha = ' + W.weg + W.rel + W.tex)
       ]
     }],
     note: T('Typischer Fehler: den Kosinus nehmen. Dann bekommt man den Winkel zum Normalenvektor, nicht zur Ebene.',
@@ -4439,17 +4506,16 @@ function genWee(m){
     throw new Error(T('Ein Normalenvektor darf nicht der Nullvektor sein.',
                       'A normal vector must not be the zero vector.'));
   const d = V.dot(n1, n2), l1 = laenge(V.dot(n1, n1)), l2 = laenge(V.dot(n2, n2));
-  const cosw = Math.abs(d) / (l1.wert * l2.wert);
-  const w = gradVon(cosw);
+  const tb = trigBruch(Math.abs(d), l1, l2), W = winkelAus('cos', tb), w = W.w;
   return {
     id: 'wink.ee', kap: T('Winkel', 'Angles'),
-    hdat: { n1: n1, n2: n2, w: w },
+    hdat: { n1: n1, n2: n2, w: w, wg: W.genau },
     q: T('Gegeben sind die Ebenen \\(', 'Consider the planes \\(') + planeKooTeX('E', n1, d1)
        + T('\\) und \\(', '\\) and \\(') + planeKooTeX('F', n2, d2) + '\\).',
     ask: T('Berechne den Schnittwinkel \\(\\alpha\\) der beiden Ebenen.',
            'Calculate the angle \\(\\alpha\\) between the two planes.'),
-    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w)],
-    sol: '\\[\\alpha \\approx ' + gradTeX(w) + '\\]',
+    stages: [stageWinkel(T('Wie groß ist \\(\\alpha\\)?', 'How big is \\(\\alpha\\)?'), w, null, W.genau)],
+    sol: '\\[\\alpha' + W.rel + W.tex + '\\]',
     variants: [{
       label: T('Über die Normalenvektoren', 'Via the normal vectors'),
       steps: [
@@ -4461,8 +4527,8 @@ function genWee(m){
         step(T('Skalarprodukt und Beträge', 'Dot product and magnitudes'), '',
           '\\vec{n_1}\\circ \\vec{n_2} = ' + numTeX(d) + '\\qquad |\\vec{n_1}| = ' + l1.exakt + '\\qquad |\\vec{n_2}| = ' + l2.exakt),
         step(T('Einsetzen', 'Substitute'), '',
-          '\\cos\\left(\\alpha\\right) = \\frac{' + numTeX(Math.abs(d)) + '}{' + l1.exakt + '\\cdot ' + l2.exakt + '} \\approx ' + tfmt(rd(cosw, 4), 4)),
-        step(T('Winkel', 'Angle'), '', '\\alpha \\approx ' + gradTeX(w))
+          '\\cos\\left(\\alpha\\right) = ' + tb.tex),
+        step(T('Winkel', 'Angle'), '', '\\alpha = ' + W.weg + W.rel + W.tex)
       ]
     }],
     vis: visFormKoo('E', n1, d1, VC.obj, 'Standard').concat(visFormKoo('F', n2, d2, VC.zweit, 'Standard'))
@@ -4508,6 +4574,11 @@ function genDrei(m){
   const u = V.sub(B, A), v = V.sub(C, A), kr = V.cross(u, v);
   const q = V.dot(kr, kr), L = laenge(q);
   const flaeche = rd(L.wert / 2, 6);
+  /* genau, wenn die Wurzel aufgeht - dann auch die Hälfte genau */
+  const halb = L.rat ? snap(L.wert / 2) : L.wert / 2, hq = Q.of(halb);
+  const aGenau = L.rat && Q.terminates(hq);
+  const aTeX = L.rat ? (aGenau ? ' = ' + numTeX(halb) : ' = ' + fracTeX(halb) + ' \\approx ' + gerTeX(halb, 2))
+                     : ' \\approx ' + gerTeX(halb, 2);
   return {
     id: 'anw.drei', kap: T('Flächen und Volumen', 'Areas and volumes'),
     hdat: { u: u, v: v, kr: kr, flaeche: flaeche },
@@ -4515,9 +4586,9 @@ function genDrei(m){
        + T('\\) und \\(', '\\) and \\(') + ptTeX('C', C) + '\\).',
     ask: T('Berechne seinen Flächeninhalt \\(A\\).', 'Calculate its area \\(A\\).'),
     stages: [stageZahl(T('Wie groß ist \\(A\\)?', 'What is \\(A\\)?'), 'A', flaeche,
-      T('Auf zwei Nachkommastellen gerundet.', 'Rounded to two decimal places.'),
+      aGenau ? '' : T('Auf zwei Nachkommastellen gerundet.', 'Rounded to two decimal places.'),
       T('Erst zwei Seitenvektoren, dann das halbe Kreuzprodukt.', 'First two edge vectors, then half the cross product.'))],
-    sol: '\\[A = \\tfrac{1}{2}\\cdot ' + L.exakt + ' \\approx ' + tfmt(rd(flaeche, 2), 2) + '\\]',
+    sol: '\\[A = \\tfrac{1}{2}\\cdot ' + L.exakt + aTeX + '\\]',
     variants: [{
       label: T('Halbes Kreuzprodukt', 'Half the cross product'),
       steps: [
@@ -4528,7 +4599,7 @@ function genDrei(m){
           'A = \\tfrac{1}{2}\\cdot \\left|' + TX.arrow('AB') + ' \\times ' + TX.arrow('AC') + '\\right|'),
         step(T('Kreuzprodukt', 'Cross product'), '', TX.arrow('AB') + ' \\times ' + TX.arrow('AC') + ' = ' + crossKette(u, v, kr)),
         step(T('Betrag und Hälfte', 'Magnitude and half'), '',
-          'A = \\tfrac{1}{2}\\cdot \\sqrt{' + quadAusTeX(kr) + '} = \\tfrac{1}{2}\\cdot ' + L.exakt + ' \\approx ' + tfmt(rd(flaeche, 2), 2))
+          'A = \\tfrac{1}{2}\\cdot \\sqrt{' + quadAusTeX(kr) + '} = \\tfrac{1}{2}\\cdot ' + L.exakt + aTeX)
       ]
     }],
     vis: [vPunkt('A', A), vPunkt('B', B), vPunkt('C', C), vVekPP('AB', 'A', 'B'), vVekPP('AC', 'A', 'C', VC.zweit)]
@@ -4940,9 +5011,9 @@ const MANUAL = [
                  rest: v.rest.map((x, k) => (k === Number(v.i)) ? 0 : x) }),
     fields: [
       { k: 'a', t: 'vec', label: 'Vektor \\(\\vec{a}\\)', def: [1, 2, 3] },
-      { k: 'i', t: 'sel', label: 'Lücke in \\(\\vec{b}\\)', def: '1',
-        opts: [{ v: '0', t: '1. Koordinate' }, { v: '1', t: '2. Koordinate' }, { v: '2', t: '3. Koordinate' }] },
-      { k: 'rest', t: 'vec', label: 'die übrigen Koordinaten von \\(\\vec{b}\\)', def: [2, 0, 1] } ] },
+      { k: 'i', t: 'sel', label: 'Lücke in \\(\\vec{b}\\)', def: '1', rebuild: true,
+        opts: () => [0, 1, 2].map(j => ({ v: String(j), t: axPlain(j) + T('-Koordinate', '-coordinate') })) },
+      { k: 'rest', t: 'vec', label: 'Vektor \\(\\vec{b}\\) mit der Lücke', luecke: 'i', def: [2, 0, 1] } ] },
   { id: 'orth.eins', name: 'Senkrechten Vektor angeben', fields: [
       { k: 'a', t: 'vec', label: 'Vektor \\(\\vec{a}\\)', def: [1, 2, 3] } ] },
   { id: 'orth.zwei', name: 'Vektor senkrecht zu zweien', fields: [
@@ -4990,7 +5061,7 @@ const TIPPS = {
   'rech.kreuz': 'In jeder Zeile des Ergebnisses fehlt die eigene Zeilennummer: über Kreuz multiplizieren und subtrahieren.',
   'rech.spat':  'Erst das Kreuzprodukt der ersten beiden Vektoren, dann damit das Skalarprodukt.',
   'orth.pruef': 'Senkrecht heißt: das Skalarprodukt ist 0.',
-  'orth.fehl':  'Setze das Skalarprodukt gleich 0 und löse nach \\(x\\) auf.',
+  'orth.fehl':  'Setze das Skalarprodukt gleich 0 und löse nach der fehlenden Koordinate auf.',
   'orth.eins':  'Eine Komponente darf 0 sein; dann bleiben nur zwei Summanden, die sich aufheben müssen.',
   'orth.zwei':  'Das Kreuzprodukt steht auf beiden Vektoren senkrecht.',
   'wink.vv':    'Skalarprodukt durch das Produkt der Beträge; das ergibt den Kosinus des Winkels.',
@@ -5020,6 +5091,7 @@ Object.assign(WB, {
   'Orthogonalität prüfen': 'Check orthogonality',
   'stehen die Vektoren senkrecht?': 'are the vectors perpendicular?',
   'fehlende Koordinate': 'Missing coordinate',
+  'Vektor \\(\\vec{b}\\) mit der Lücke': 'Vector \\(\\vec{b}\\) with the gap',
   'so ergänzen, dass sie senkrecht stehen': 'fill in so that they are perpendicular',
   'senkrecht zu einem Vektor': 'Perpendicular to one vector',
   'selbst einen passenden Vektor angeben': 'state a suitable vector yourself',
@@ -5066,6 +5138,10 @@ Object.assign(WB, {
   'Vektor \\(\\vec{c}\\)': 'Vector \\(\\vec{c}\\)',
   'Punkt \\(A\\)': 'Point \\(A\\)', 'Punkt \\(B\\)': 'Point \\(B\\)', 'Punkt \\(C\\)': 'Point \\(C\\)',
   'Gerade \\(g\\)': 'Line \\(g\\)', 'Gerade \\(h\\)': 'Line \\(h\\)',
+  'Ebene \\(E\\)': 'Plane \\(E\\)', 'Ebene \\(F\\)': 'Plane \\(F\\)',
+  'Winkel zwischen Gerade und Ebene': 'Angle between a line and a plane',
+  'Winkel zwischen zwei Ebenen': 'Angle between two planes',
+  'die übrigen Koordinaten von \\(\\vec{b}\\)': 'the other coordinates of \\(\\vec{b}\\)',
 
   /* Tipps */
   'Zeilenweise multiplizieren und die drei Produkte addieren; heraus kommt eine Zahl.':
@@ -5075,7 +5151,7 @@ Object.assign(WB, {
   'Erst das Kreuzprodukt der ersten beiden Vektoren, dann damit das Skalarprodukt.':
     'First the cross product of the first two vectors, then the dot product with it.',
   'Senkrecht heißt: das Skalarprodukt ist 0.': 'Perpendicular means the dot product is 0.',
-  'Setze das Skalarprodukt gleich 0 und löse nach \\(x\\) auf.': 'Set the dot product equal to 0 and solve for \\(x\\).',
+  'Setze das Skalarprodukt gleich 0 und löse nach der fehlenden Koordinate auf.': 'Set the dot product equal to 0 and solve for the missing coordinate.',
   'Eine Komponente darf 0 sein; dann bleiben nur zwei Summanden, die sich aufheben müssen.':
     'One component may be 0; then only two summands remain, which have to cancel.',
   'Das Kreuzprodukt steht auf beiden Vektoren senkrecht.': 'The cross product is perpendicular to both vectors.',

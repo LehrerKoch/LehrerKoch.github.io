@@ -64,6 +64,15 @@
       touch-action: pan-y pinch-zoom;
     }
     #taskCard.flipped { transform: translate(-50%, -50%) rotateY(180deg); }
+    /* In Ruhe (und beim Wischen) liegt die Karte flach: Im 3D-Modus rechnet
+       der Browser sie als Bild um, Schrift wird dann (besonders bei 125 %/150 %
+       Zoom) unscharf. 3D gibt es nur, solange sie sich dreht - wie auf
+       „Graph erkennen" und „Weitere Standardableitungen". */
+    #taskWrap.ruht { perspective: none; }
+    #taskWrap.ruht #taskCard { transform-style: flat; }
+    #taskWrap.ruht #taskCard.flipped { transform: translate(-50%, -50%); }
+    #taskWrap.ruht #taskCard:not(.flipped) #faceBack, #taskWrap.ruht #taskCard.flipped #faceFront { visibility: hidden; }
+    #taskWrap.ruht #taskCard.flipped #faceBack { transform: none; }
     /* Schmale Bildschirme: schmalere Knöpfe, die Karte behält genug Breite */
     @media (max-width: 560px) {
       #wrongBtn, #correctBtn { width: 66px; padding: 0 4px; font-size: .74em; }
@@ -119,20 +128,30 @@
     .radio-group input[type="radio"] { display: none; }
     .radio-group label:has(input:checked) { background: #4CAF50; color: #fff; }
 
-    /* Checkbox grid for number selection */
+    /* Kästchen der einzelnen Potenzen: kleine Felder in festen Reihen -
+       Quadratzahlen und Zehnerpotenzen zu fünft, Zweier- und wichtige
+       Potenzen zu dritt (wie in den Menüs der Kacheln). */
     .cb-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2px 4px;
-      margin: 4px 0 8px 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, 66px);
+      gap: 5px;
+      margin: 5px 0 10px 0;
     }
+    .cb-grid.sp5 { grid-template-columns: repeat(5, 66px); }
+    .cb-grid.sp3 { grid-template-columns: repeat(3, 66px); }
+    .cb-grid:empty { display: none; }
     .cb-item {
       display: flex;
       align-items: center;
-      width: 52px;
-      gap: 3px;
-      font-size: 0.85em;
+      gap: 5px;
+      padding: 3px 7px;
+      border: 1.4px solid var(--ab-rand, #cfd8cf);
+      border-radius: 8px;
+      background: var(--ab-neutral, #f7f9f7);
+      font-size: 0.88em;
+      box-sizing: border-box;
     }
+    .cb-item:has(input:checked) { border-color: var(--ab-gr, #4CAF50); background: var(--ab-gr-an, #e3f4e4); }
     .cb-item input[type="checkbox"] {
       flex-shrink: 0;
       width: 14px;
@@ -143,9 +162,15 @@
     .cb-item label {
       cursor: pointer;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
+    html.dark .cb-item { border-color: #4a545e; background: #232a32; }
+    html.dark .cb-item:has(input:checked) { border-color: #4caf50; background: #1e3b26; }
+    /* Im Kachelmenü „Weitere Potenzen" steht über dem Feld zum Anlegen eine
+       kleine Überschrift; im Einstellungsbereich steht schon der Knopf
+       „Eigene Potenzen" darüber. */
+    #eigeneZeile .nur-im-menue { display: none; }
+    .popzusatz #eigeneZeile .nur-im-menue { display: block; flex-basis: 100%; margin: 0 0 2px;
+      font-size: .95em; font-weight: bold; color: var(--ab-leise, #6b7280); }
     /* Locked state for input mode */
     .locked { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); cursor: not-allowed !important; }
 
@@ -287,18 +312,21 @@ html.dark{ --tint-richtig:30,70,32; --tint-falsch:74,32,32; }
       <div class="form-block">
         <b data-de="Zahlenbereiche:" data-en="Number ranges:">Zahlenbereiche:</b><br>
         <button type="button" onclick="toggleGroup('sq1_10')" data-de="Quadratzahlen 1–10" data-en="Square numbers 1–10">Quadratzahlen 1–10</button><br>
-        <div id="sq1_10" class="cb-grid"></div>
+        <div id="sq1_10" class="cb-grid sp5"></div>
         <button type="button" onclick="toggleGroup('sq11_20')" data-de="Quadratzahlen 11–20" data-en="Square numbers 11–20">Quadratzahlen 11–20</button><br>
-        <div id="sq11_20" class="cb-grid"></div>
+        <div id="sq11_20" class="cb-grid sp5"></div>
         <button type="button" onclick="toggleGroup('sq21_25')" data-de="Quadratzahlen 21–25" data-en="Square numbers 21–25">Quadratzahlen 21–25</button><br>
-        <div id="sq21_25" class="cb-grid"></div>
-        <button type="button" onclick="toggleGroup('pow2')" data-de="Zweierpotenzen (2&#x2070;&#x2013;2&#x00B9;&#x2070;)" data-en="Powers of two (2&#x2070;&#x2013;2&#x00B9;&#x2070;)">Zweierpotenzen (2&#x2070;&#x2013;2&#x00B9;&#x2070;)</button><br>
-        <div id="pow2" class="cb-grid"></div>
-        <button type="button" onclick="toggleGroup('powExtra')" data-de="Wichtige Potenzen" data-en="Important powers">Wichtige Potenzen</button><br>
-        <div id="powExtra" class="cb-grid"></div>
+        <div id="sq21_25" class="cb-grid sp5"></div>
+        <button type="button" onclick="toggleGroup('pow10')" data-de="Zehnerpotenzen (10&#x00B2;&#x2013;10&#x2076;)" data-en="Powers of ten (10&#x00B2;&#x2013;10&#x2076;)">Zehnerpotenzen (10&#x00B2;&#x2013;10&#x2076;)</button><br>
+        <div id="pow10" class="cb-grid sp5"></div>
+        <button type="button" onclick="toggleGroup('pow2')" data-de="Zweierpotenzen (2&#x00B2;&#x2013;2&#x00B9;&#x2070;)" data-en="Powers of two (2&#x00B2;&#x2013;2&#x00B9;&#x2070;)">Zweierpotenzen (2&#x00B2;&#x2013;2&#x00B9;&#x2070;)</button><br>
+        <div id="pow2" class="cb-grid sp3"></div>
+        <button type="button" onclick="toggleGroup('powExtra')" data-de="Weitere Potenzen" data-en="More powers">Weitere Potenzen</button><br>
+        <div id="powExtra" class="cb-grid sp3"></div>
         <button type="button" onclick="toggleGroup('custom')" data-de="Eigene Potenzen" data-en="Your own powers">Eigene Potenzen</button><br>
         <div id="custom" class="cb-grid"></div>
         <div id="eigeneZeile" style="display:flex;gap:4px;align-items:center;margin:2px 0 8px 0;font-size:0.82em;flex-wrap:wrap;">
+          <span class="nur-im-menue" data-de="Eigene Potenz hinzufügen:" data-en="Add your own power:">Eigene Potenz hinzufügen:</span>
           <span data-de="Basis:" data-en="Base:">Basis:</span>
           <input type="number" id="customBase" min="1" max="9999" style="width:50px;padding:2px 4px;font-size:1em;" placeholder="3">
           <span data-de="Exponent:" data-en="Exponent:">Exponent:</span>
@@ -384,10 +412,10 @@ html.dark{ --tint-richtig:30,70,32; --tint-falsch:74,32,32; }
 
   <div class="task" id="taskBox">
   <div class="task-head">
-    <h2 id="taskLabel" data-de="Aufgabe" data-en="Task">Aufgabe</h2>
+    <h2 id="taskLabel" class="aufgabe-satz" data-de="Aufgabe" data-en="Task">Aufgabe</h2>
   </div>
 
-  <div id="taskWrap">
+  <div id="taskWrap" class="ruht">
     <button id="wrongBtn" data-de="Noch unsicher" data-en="Not sure yet">Noch unsicher</button>
     <div id="taskCard">
       <div class="card-face" id="faceFront">
@@ -407,7 +435,7 @@ html.dark{ --tint-richtig:30,70,32; --tint-falsch:74,32,32; }
   <div class="antwort-zeile">
     <span class="az-name" data-de="Antwort:" data-en="Answer:">Antwort:</span>
     <div class="seg klein" id="segSpiel">
-      <label><input type="radio" name="spielmodus" value="flashcard" checked><span data-de="Flash-Cards" data-en="Flash cards">Flash-Cards</span></label>
+      <label><input type="radio" name="spielmodus" value="flashcard" checked><span data-de="Karteikarten" data-en="Flash cards">Karteikarten</span></label>
       <label><input type="radio" name="spielmodus" value="eingabe"><span data-de="L&ouml;sungen eingeben" data-en="Type the answers">L&ouml;sungen eingeben</span></label>
     </div>
   </div>
@@ -559,12 +587,15 @@ const GROUPS = {
   sq1_10:   Array.from({length:10}, (_,i) => ({base: i+1,  exp: 2})),
   sq11_20:  Array.from({length:10}, (_,i) => ({base: i+11, exp: 2})),
   sq21_25:  Array.from({length:5},  (_,i) => ({base: i+21, exp: 2})),
-  pow2:     Array.from({length:11}, (_,i) => ({base: 2,    exp: i})),
+  /* Zehner- und Zweierpotenzen ab Exponent 2: hoch 0 und hoch 1 kommen nur
+     als besondere Aufgaben („Exponent 0", „Exponent 1"). */
+  pow10:    Array.from({length:5},  (_,i) => ({base: 10,   exp: i+2})),
+  pow2:     Array.from({length:9},  (_,i) => ({base: 2,    exp: i+2})),
   powExtra: [
     {base:3,exp:3},{base:3,exp:4},{base:3,exp:5},
     {base:4,exp:3},{base:4,exp:4},{base:4,exp:5},
     {base:5,exp:3},{base:5,exp:4},{base:5,exp:5},
-    {base:6,exp:3},{base:8,exp:3}
+    {base:6,exp:3},{base:7,exp:3},{base:8,exp:3}
   ]
 };
 
@@ -698,13 +729,18 @@ function formatResult(base, exp, mult) {
    stehen - ohne aufgaben.js bleibt der Platz leer und alles ist dort
    weiterhin erreichbar.
    ════════════════════════════════════════════════════════════════════ */
+/* spalten: so viele Potenzen stehen im Menü der Kachel nebeneinander.
+   Der Wortverbinder (U+2060) um den Strich verhindert einen Umbruch mitten
+   in „1–10" auf schmalen Schirmen. */
 const ZAHL_GRUPPEN = [
-  { id:'sq1_10',   name:'Quadratzahlen 1\u201310',  nameEn:'Square numbers 1\u201310' },
-  { id:'sq11_20',  name:'Quadratzahlen 11\u201320', nameEn:'Square numbers 11\u201320' },
-  { id:'sq21_25',  name:'Quadratzahlen 21\u201325', nameEn:'Square numbers 21\u201325' },
-  { id:'pow2',     name:'Zweierpotenzen',       nameEn:'Powers of two' },
-  { id:'powExtra', name:'Wichtige Potenzen', nameEn:'Important powers' },
-  { id:'custom',   name:'Eigene Potenzen',      nameEn:'Your own powers' }
+  { id:'sq1_10',   name:'Quadratzahlen 1\u2060\u2013\u206010',  nameEn:'Square numbers 1\u2060\u2013\u206010', spalten:5 },
+  { id:'sq11_20',  name:'Quadratzahlen 11\u2060\u2013\u206020', nameEn:'Square numbers 11\u2060\u2013\u206020', spalten:5 },
+  { id:'sq21_25',  name:'Quadratzahlen 21\u2060\u2013\u206025', nameEn:'Square numbers 21\u2060\u2013\u206025', spalten:5 },
+  { id:'pow10',    name:'Zehnerpotenzen',       nameEn:'Powers of ten', spalten:5 },
+  { id:'pow2',     name:'Zweierpotenzen',       nameEn:'Powers of two', spalten:3 },
+  /* „Weitere Potenzen" enthält auch die eigenen Potenzen - sie sind keine
+     eigene Kachel. */
+  { id:'powExtra', name:'Weitere Potenzen', nameEn:'More powers', spalten:3, mitEigenen:true }
 ];
 const ART_KACHELN = [
   { name:'Besondere Exponenten', nameEn:'Special exponents',
@@ -750,22 +786,15 @@ function kachelnAktuellMalen(){
 }
 function zahlKacheln(){
   return ZAHL_GRUPPEN.map(g => {
-    const subs = zahlSubs(g.id);
+    const subs = g.mitEigenen ? zahlSubs(g.id).concat(zahlSubs('custom')) : zahlSubs(g.id);
     const k = { name: g.name, nameEn: g.nameEn, subs: subs, kurz: true,
                 titel: 'Einzelne Potenzen:', titelEn: 'Single powers:' };
-    if (g.id === 'custom'){
-      /* Bei eigenen Potenzen sagt „alle" nichts - hier stehen sie einzeln. */
-      k.immerListe = true;
-      /* Das Menü zeigt alle eigenen Potenzen und das Feld zum Anlegen einer
-         neuen - dasselbe Feld, das auch im Einstellungsbereich steht. */
+    if (g.spalten) k.spalten = g.spalten;
+    if (g.mitEigenen){
+      /* Das Menü zeigt auch die eigenen Potenzen und darunter das Feld zum
+         Anlegen einer neuen - dasselbe Feld, das auch im Einstellungsbereich
+         steht. */
       k.zusatzId = 'eigeneZeile';
-      k.menue = true;
-      k.titel = 'Eigene Potenzen:';
-      k.titelEn = 'Your own powers:';
-      if (!subs.length){
-        k.hinweis = 'noch keine, hier anlegen';
-        k.hinweisEn = 'none yet, add one here';
-      }
     }
     return k;
   });
@@ -925,6 +954,8 @@ function toggleSection(ids) {
 }
 
 function onSettingsChange() {
+  /* Der Punktestand beginnt neu - ein „Rückgängig" in die alte Auswahl gibt es nicht. */
+  if (typeof _undoKnopf === 'function') { _stand = null; _undoKnopf(false); }
   refillPool();
   window.currentTask = null;
   _suppressFocus = true;
@@ -938,7 +969,8 @@ function onSettingsChange() {
   faces.forEach(f => f.style.backgroundColor = KARTENFARBE());
   card.removeAttribute('style');
   card.classList.remove('flipped');
-  setTimeout(generateTask, 100);
+  karteRuht(true);
+  weiterNach(100);
 }
 
 /* ── Pool ────────────────────────────────────────── */
@@ -951,6 +983,12 @@ const ALL_TASKS = {};
 Object.entries(GROUPS).forEach(([groupId, tasks]) => {
   tasks.forEach(t => { ALL_TASKS[`${groupId}_${t.base}_${t.exp}`] = {...t, groupId}; });
 });
+
+/* Woran man eine Aufgabe erkennt: Art, Basis wie sie dasteht (300 ist 3·100
+   oder 30·10), Exponent und Nenner - die Gruppe, aus der sie kommt, zählt nicht. */
+function aufgabeKenn(e) {
+  return [e.type, formatBase(e.base, e.mult || 1), e.exp, e.den || '', (e.validFactors || []).join('.')].join('|');
+}
 
 function refillPool() {
   const baseItems = Array.from(document.querySelectorAll('input[name=task]:checked'))
@@ -982,7 +1020,9 @@ function refillPool() {
   baseItems.forEach(t => {
     const { base, exp, groupId } = t;
 
-    multList.forEach(mult => {
+    /* „Zehnerstufen" verschieben nur das Komma - bei den Zehnerpotenzen selbst
+       entstünde daraus nichts Neues, dort gilt nur die Potenz selbst. */
+    (groupId === 'pow10' ? [1] : multList).forEach(mult => {
       entries.push({ type: 'normal',     base, exp, mult, groupId });
       if (useNegBase) entries.push({ type: 'negBase',     base, exp, mult, groupId });
       if (useNegNoP)  entries.push({ type: 'negNoParens', base, exp, mult, groupId });
@@ -1104,10 +1144,13 @@ function refillPool() {
     );
   }
 
-  // Deduplicate
+  /* Jede Aufgabe nur einmal: gleich ist, was gleich aussieht - auch aus
+     verschiedenen Gruppen (10² steht bei den Quadratzahlen und bei den
+     Zehnerpotenzen, 2² auch bei den Zweierpotenzen; mit den Zehnerstufen
+     ergibt (1·10)² dasselbe wie 10²). */
   const seen = new Set();
   pool = pool.filter(e => {
-    const k = JSON.stringify(e);
+    const k = aufgabeKenn(e);
     if (seen.has(k)) return false;
     seen.add(k); return true;
   });
@@ -1122,12 +1165,14 @@ function refillPool() {
     const totalSpecial = Math.max(1, Math.round(baseCount / 9));
     const halfSpecial  = Math.floor(totalSpecial / 2);
 
-    // Deduplicate exp0/exp1 separately
+    // Deduplicate exp0/exp1 separately (2⁰ aus zwei Gruppen ist dieselbe Aufgabe)
     const dedup = arr => {
-      const s = new Set(); return arr.filter(e => { const k = JSON.stringify(e); if (s.has(k)) return false; s.add(k); return true; });
+      const s = new Set(); return arr.filter(e => { const k = aufgabeKenn(e); if (s.has(k)) return false; s.add(k); return true; });
     };
-    const uniq0 = dedup(exp0Entries);
-    const uniq1 = dedup(exp1Entries);
+    /* zufällige Vertreter: gemischt, sonst käme immer die erste Basis (1⁰) dran */
+    const mischen = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+    const uniq0 = mischen(dedup(exp0Entries));
+    const uniq1 = mischen(dedup(exp1Entries));
 
     // Fill up to halfSpecial entries each, cycling through unique entries
     const fill = (uniq, count) => {
@@ -1141,6 +1186,10 @@ function refillPool() {
     let e1count = exp1Entries.length > 0 ? (totalSpecial - e0count) : 0;
     if (exp0Entries.length === 0) { e0count = 0; e1count = Math.min(totalSpecial, uniq1.length > 0 ? totalSpecial : 0); }
     if (exp1Entries.length === 0) { e1count = 0; }
+    /* Jede eingeschaltete Sonderart kommt wenigstens einmal vor - bei kleinem
+       Stapel (nur Zweierpotenzen) fiel „hoch 0" sonst ganz weg. */
+    if (exp0Entries.length > 0) e0count = Math.max(1, e0count);
+    if (exp1Entries.length > 0) e1count = Math.max(1, e1count);
 
     pool.push(...fill(uniq0, e0count), ...fill(uniq1, e1count));
   }
@@ -1151,6 +1200,13 @@ function refillPool() {
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   taskPool = pool;
+}
+
+/* Die gezeigte Aufgabe ist gekonnt: sie (und nicht irgendeine) verlässt den Stapel. */
+function ausDemStapel(eintrag) {
+  const i = taskPool.indexOf(eintrag);
+  if (i >= 0) taskPool.splice(i, 1);
+  else if (taskPool.length) taskPool.shift();
 }
 
 // Shuffle taskPool so that the entry matching avoidId is not at index 0.
@@ -1176,6 +1232,60 @@ function updateCounterDisplay() {
 /* ── Flip Card references ────────────────────────── */
 const card  = document.getElementById('taskCard');
 const faces = document.querySelectorAll('.card-face');
+
+/* ── Karte: flach (scharf), nur zum Umdrehen 3D ──────────────────────────
+   karte3D() schaltet ohne sichtbaren Unterschied auf 3D um (gleiche Lage,
+   ohne Übergang), karteRuht() nach dem Drehen zurück - nur, wenn nichts
+   mehr läuft und niemand zieht. Flach zeigt die Klasse ruht die richtige
+   Seite ungedreht; Wischen verschiebt die Karte nur. Ohne Animationen
+   bleibt die Karte immer flach: Umdrehen tauscht dann nur die Seiten. */
+let RUHE_UHR = null;
+function karte3D() {
+  const w = document.getElementById('taskWrap');
+  if (RUHE_UHR) { clearTimeout(RUHE_UHR); RUHE_UHR = null; }
+  if (!w || !w.classList.contains('ruht')) return;
+  const alt = card.style.transition;
+  card.style.transition = 'none';
+  /* eine Lage vom Wischen bekommt die passende Drehung dazu */
+  if (card.style.transform) card.style.transform = card.style.transform.replace(/\s*rotateY\([^)]*\)/g, '') + ' rotateY(' + (card.classList.contains('flipped') ? 180 : 0) + 'deg)';
+  w.classList.remove('ruht');
+  void card.offsetWidth;                       /* die 3D-Lage übernehmen, ohne Übergang */
+  card.style.transition = alt;
+}
+function karteRuht(sofort) {
+  const w = document.getElementById('taskWrap');
+  if (!w || w.classList.contains('ruht')) return;
+  if (!sofort) {
+    if (document.documentElement.classList.contains('karte-zieht')) return;
+    if (card.getAnimations && card.getAnimations().some(a => a.playState === 'running')) { karteRuhtSpaeter(); return; }
+  }
+  if (RUHE_UHR) { clearTimeout(RUHE_UHR); RUHE_UHR = null; }
+  card.style.transition = 'none';
+  card.style.transform = '';
+  w.classList.add('ruht');
+  void card.offsetWidth;                       /* flach übernehmen, ohne Übergang */
+  card.style.transition = '';
+}
+/** die Drehung für eine Lage beim Wischen: flach keine, in 3D die der Seite */
+function karteDrehung() {
+  const w = document.getElementById('taskWrap');
+  return (w && w.classList.contains('ruht')) ? '' : ' rotateY(' + (card.classList.contains('flipped') ? 180 : 0) + 'deg)';
+}
+function karteRuhtSpaeter(ms) {
+  if (RUHE_UHR) clearTimeout(RUHE_UHR);
+  RUHE_UHR = setTimeout(() => { RUHE_UHR = null; karteRuht(); }, ms == null ? 680 : ms);
+}
+/* nach jeder Drehung: wieder flach */
+card.addEventListener('transitionend', e => { if (e.target === card && e.propertyName === 'transform') karteRuhtSpaeter(30); });
+
+/* Die nächste Aufgabe nach einer Antwort: nur ein Zeitgeber - „Rückgängig"
+   und „Neue Aufgabe" halten ihn an, damit nichts doppelt kommt. */
+let _weiterUhr = null;
+function weiterNach(ms) {
+  weiterStopp();
+  _weiterUhr = setTimeout(() => { _weiterUhr = null; generateTask(); }, ms);
+}
+function weiterStopp() { if (_weiterUhr) { clearTimeout(_weiterUhr); _weiterUhr = null; } }
 
 /* ── LaTeX generation ────────────────────────────── */
 function multHintText(mult, exp) {
@@ -1464,7 +1574,9 @@ function keineZahlenText(){
   return T('Es sind keine Potenzen ausgewählt, wähle oben mindestens eine aus.',
            'No powers are selected, choose at least one above.');
 }
-function generateTask() {
+/* vorgabe: { eintrag, fest } - genau diese Aufgabe noch einmal (Rückgängig) */
+function generateTask(vorgabe) {
+  weiterStopp();
   document.getElementById('nextTaskBtn').style.display = 'none';
   if (taskPool.length === 0) {
     const anyChecked = document.querySelectorAll('input[name=task]:checked').length > 0;
@@ -1478,7 +1590,8 @@ function generateTask() {
     showSettingsHint();
   }
 
-  const entry = taskPool[0];
+  const entry = (vorgabe && vorgabe.eintrag) || taskPool[0];
+  window.currentEntry = entry;
   window.currentTask = entry;
   /* Die Kachel, aus der die laufende Aufgabe stammt, bekommt einen Rahmen:
      die Zahlengruppe und - falls die Aufgabe eine besondere Art ist - deren
@@ -1489,7 +1602,7 @@ function generateTask() {
   _kachelArt  = artenDerAufgabe(entry);
   kachelnAktuellMalen();
 
-  const { aufgabeTex, loesungTex, hinweisText, isInverse, fest } = buildTaskAndSolution(entry);
+  const { aufgabeTex, loesungTex, hinweisText, isInverse, fest } = buildTaskAndSolution(entry, vorgabe && vorgabe.fest);
   window.currentFest = fest;
   window.currentTask = { ...entry, isInverse };
   window.currentSolution = `$$${loesungTex}$$`;
@@ -1502,16 +1615,24 @@ function generateTask() {
   faces.forEach(f => f.style.backgroundColor = KARTENFARBE());
 
   const sa = skipAnim();
+  const gedreht = card.classList.contains('flipped');
   if (sa) {
-    card.style.transition = 'none';
-    card.style.transform = 'translate(-50%, -50%) rotateY(0deg)';
-  } else {
+    /* ohne Animation: flach bleiben, nur die Seiten tauschen */
     card.removeAttribute('style');
+    card.classList.remove('flipped');
+    karteRuht(true);
+  } else {
+    if (gedreht) karte3D();                     /* zurückdrehen in 3D, danach wieder flach */
+    card.removeAttribute('style');
+    card.classList.remove('flipped');
+    if (gedreht) karteRuhtSpaeter(); else karteRuht();
   }
-  card.classList.remove('flipped');
 
-  // Clear back face after card is hidden (600ms or 0ms if skip)
+  // Clear back face after card is hidden (600ms or 0ms if skip) - nicht, wenn
+  // inzwischen eine andere Aufgabe da ist oder diese schon aufgedeckt wurde
   setTimeout(() => {
+    if (gen !== _taskGen) return;
+    if (card.classList.contains('flipped')) return;
     document.getElementById('loesung').innerHTML = '';
     document.getElementById('loesungHinweis').innerHTML = '';
     window.currentSolution = `$$${loesungTex}$$`;
@@ -1565,22 +1686,25 @@ function flipToSolution() {
 
   const sa = skipAnim();
   if (sa) {
+    /* ohne Animation: die Karte bleibt flach, nur die Seite wechselt */
     faceBack.style.opacity = '0';
+    const umdrehen = () => { card.removeAttribute('style'); karteRuht(true); card.classList.add('flipped'); };
     if (window.MathJax && MathJax.typesetPromise) {
       if (MathJax.typesetClear) MathJax.typesetClear([faceBack]);
       MathJax.typesetPromise([faceBack]).then(() => {
         scaleAllElements();
-        card.style.transition = 'none';
-        card.style.transform = 'translate(-50%, -50%) rotateY(180deg)';
-        card.classList.add('flipped');
+        umdrehen();
         requestAnimationFrame(() => { faceBack.style.opacity = ''; });
-      }).catch(() => { card.classList.add('flipped'); faceBack.style.opacity = ''; });
+      }).catch(() => { umdrehen(); faceBack.style.opacity = ''; });
     } else {
-      card.classList.add('flipped');
+      umdrehen();
       faceBack.style.opacity = '';
     }
   } else {
+    /* nur wenn sie sich wirklich dreht: dafür kurz 3D */
+    karte3D();
     card.classList.add('flipped');
+    karteRuhtSpaeter();
     typesetMath(faceBack);
     scheduleScale();
   }
@@ -2068,13 +2192,13 @@ function checkAnswer() {
   punkteMerken();
   flashResult(correct ? '#d4edda' : '#f8d7da');
   anzahlAufgaben++;
-  const id = JSON.stringify(window.currentTask);
+  const id = JSON.stringify(window.currentEntry);
   if (correct) {
     korrekteAntworten++;
     if (isSonderfallExp(window.currentTask)) {
       reshuffleAvoid(id); // keep in pool, but don't show immediately again
     } else {
-      taskPool.shift();
+      ausDemStapel(window.currentEntry);
     }
   } else {
     reshuffleAvoid(id);
@@ -2088,7 +2212,7 @@ function checkAnswer() {
     window.currentTask = null;
     _suppressFocus = false;
     flipToSolution();
-    setTimeout(generateTask, 1200);
+    weiterNach(1200);
   } else {
     inp.className = 'wrong';
     window.letzteEingabe = given;   // fuer das Neuzeichnen bei Sprachwechsel
@@ -2103,7 +2227,7 @@ function revealAnswer() {
     punkteMerken();
     flashResult('#f8d7da');
     anzahlAufgaben++;
-    reshuffleAvoid(JSON.stringify(window.currentTask));
+    reshuffleAvoid(JSON.stringify(window.currentEntry));
     updateCounterDisplay();
     window.currentTask = null;
   }
@@ -2118,16 +2242,16 @@ function revealAnswer() {
 }
 
 function markAnswer(correct) {
-  punkteMerken();
   if (!window.currentTask) return;
+  punkteMerken();
   flashResult(correct ? '#d4edda' : '#f8d7da');
-  const id = JSON.stringify(window.currentTask);
+  const id = JSON.stringify(window.currentEntry);
   if (correct) {
     korrekteAntworten++;
     if (isSonderfallExp(window.currentTask)) {
       reshuffleAvoid(id);
     } else {
-      taskPool.shift();
+      ausDemStapel(window.currentEntry);
     }
   } else {
     reshuffleAvoid(id);
@@ -2138,11 +2262,11 @@ function markAnswer(correct) {
   const sa = skipAnim();
   if (sa) {
     updateCounterDisplay();
-    setTimeout(generateTask, 0);
+    weiterNach(0);
   } else {
     flipToSolution();
     updateCounterDisplay();
-    setTimeout(generateTask, 1200);
+    weiterNach(1200);
   }
 }
 
@@ -2161,6 +2285,7 @@ card.onmouseup   = (e) => {
   const duration = Date.now() - startTime;
   if (duration < 250 && Math.abs(currentX) < 20) {
     startX = null; currentX = 0;
+    document.documentElement.classList.remove('karte-zieht');   /* Antippen ist kein Ziehen */
     if (card.classList.contains('flipped')) return;
     if (isEingabeModus()) return; // card tap does nothing in input mode
     if (skipAnim()) { showSolution(); }
@@ -2175,6 +2300,7 @@ card.ontouchend   = (e) => {
   const duration = Date.now() - startTime;
   if (duration < 250 && Math.abs(currentX) < 20) {
     startX = null; currentX = 0;
+    document.documentElement.classList.remove('karte-zieht');   /* Antippen ist kein Ziehen */
     if (card.classList.contains('flipped')) return;
     if (isEingabeModus()) return;
     if (skipAnim()) { showSolution(); }
@@ -2185,8 +2311,8 @@ card.ontouchend   = (e) => {
 };
 
 const handleStart = (e) => {
+  if (isEingabeModus()) return;              /* im Eingabemodus wird nicht gezogen */
   document.documentElement.classList.add('karte-zieht');
-  if (isEingabeModus()) return;
   startX = e.clientX || (e.touches && e.touches[0].clientX);
   card.style.transition = 'none';
 };
@@ -2194,8 +2320,8 @@ const handleMove = (e) => {
   if (startX === null) return;
   if (e.cancelable) e.preventDefault(); // iOS: prevents scroll-recovery after swipe
   currentX = (e.clientX || (e.touches && e.touches[0].clientX)) - startX;
-  const rot = card.classList.contains('flipped') ? 180 : 0;
-  card.style.transform = `translate(calc(-50% + ${currentX}px), -50%) rotateY(${rot}deg)`;
+  /* flach: nur verschieben (scharf); in 3D mit der Drehung der Seite */
+  card.style.transform = `translate(calc(-50% + ${currentX}px), -50%)` + karteDrehung();
   const intensity = Math.min(Math.abs(currentX) / (card.parentElement.offsetWidth * 0.25), 0.8);
   /* Dieselben Toene wie auf der Seite "Ableitungen" - im Dunkelmodus
      schalten die Variablen auf gedeckte Werte um. */
@@ -2216,14 +2342,15 @@ const handleEnd = () => {
   if (triggered) {
     markAnswer(wasCorrect);
     requestAnimationFrame(() => {
-      card.style.transform = `translate(-50%, -50%) rotateY(${card.classList.contains('flipped') ? 180 : 0}deg)`;
+      card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
       setTimeout(() => { card.removeAttribute('style'); }, sa ? 0 : 600);
     });
   } else {
-    card.style.transform = `translate(-50%, -50%) rotateY(${card.classList.contains('flipped') ? 180 : 0}deg)`;
+    card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
     setTimeout(() => { if (startX === null) card.removeAttribute('style'); }, sa ? 0 : 600);
   }
   startX = null; currentX = 0;
+  karteRuhtSpaeter();
 };
 document.onmousemove = handleMove;
 card.removeEventListener('touchmove', handleMove);
@@ -2334,7 +2461,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const warOffen = !!document.querySelector('.pop');
     kachelnBauen();
     if (warOffen && window.abMenuOeffnen)
-      abMenuOeffnen(document.getElementById('segZahlen'), ZAHL_GRUPPEN.length - 1);
+      abMenuOeffnen(document.getElementById('segZahlen'), ZAHL_GRUPPEN.findIndex(g => g.mitEigenen));
   });
 
   // Enter in custom inputs triggers add
@@ -2434,8 +2561,8 @@ function _undoKnopf(an){
   if (u) u.disabled = !an;
 }
 function punkteMerken(){
-  _stand = { r: korrekteAntworten, g: anzahlAufgaben,
-             pool: taskPool.slice(), karte: window.currentTask };
+  _stand = { r: korrekteAntworten, g: anzahlAufgaben, pool: taskPool.slice(),
+             eintrag: window.currentEntry, fest: window.currentFest };
   _undoKnopf(true);
 }
 function punkteZuruecksetzen(){
@@ -2444,11 +2571,24 @@ function punkteZuruecksetzen(){
 }
 function punkteRueckgaengig(){
   if (!_stand) return;
-  korrekteAntworten = _stand.r; anzahlAufgaben = _stand.g;
-  taskPool = _stand.pool;
+  const st = _stand;
   _stand = null; _undoKnopf(false);
+  weiterStopp();                     /* die schon geplante nächste Aufgabe kommt nicht mehr */
+  korrekteAntworten = st.r; anzahlAufgaben = st.g;
+  taskPool = st.pool;
   updateCounterDisplay();
-  if (_stand === null && taskPool.length) generateTask();
+  /* Dieselbe Aufgabe noch einmal - mit denselben ausgewürfelten
+     Entscheidungen (Potenz oder Wurzel, Kürzungsfaktor); sie steht wieder
+     vorn im Stapel, so verlässt sie ihn bei der nächsten richtigen Antwort. */
+  const i = st.eintrag ? taskPool.indexOf(st.eintrag) : -1;
+  if (i > 0) taskPool.unshift(taskPool.splice(i, 1)[0]);
+  else if (i < 0 && st.eintrag) taskPool.unshift(st.eintrag);
+  const inp = document.getElementById('answerInput');
+  if (inp) { inp.value = ''; inp.className = ''; }
+  setAnswerHint(null);
+  window.letzteEingabe = undefined;
+  if (st.eintrag) generateTask({ eintrag: st.eintrag, fest: st.fest });
+  else if (taskPool.length) generateTask();
 }
 document.addEventListener('DOMContentLoaded', () => {
   const r = document.getElementById('btnPunkteReset');

@@ -474,6 +474,7 @@ function mjStart(fn){
 <div class="seg-block" hidden><div id="mode-switch" class="seg-switch" role="radiogroup" aria-label="Ansicht" data-de-aria-label="Ansicht" data-en-aria-label="View">
   <input type="radio" name="modus" id="modusErk" value="erkundung"><label for="modusErk" data-de="Erkundung" data-en="Exploration">Erkundung</label>
   <input type="radio" name="modus" id="modusTrain" value="training" checked><label for="modusTrain" data-de="Training" data-en="Practice">Training</label>
+  <input type="radio" name="modus" id="modusEigen" value="eigen"><label for="modusEigen" data-de="Eigene Funktion" data-en="Your own function">Eigene Funktion</label>
   <span class="seg-glider"></span>
 </div></div>
 <div id="erkBox" hidden>
@@ -925,6 +926,20 @@ function formatSci(x){
   return DZ(mant.toFixed(2), true) + '\\cdot 10^{' + exp + '}';
 }
 
+/** Relationszeichen und Zahl: „= 1000000“ bzw. „= 1\cdot 10^{6}“, wenn die
+    angezeigte Zahl genau stimmt, sonst „≈ 1{,}23\cdot 10^{6}“ (zwei Stellen,
+    die Nullen bleiben stehen - sie zeigen, dass gerundet wurde). */
+function relSci(x){
+  if (x === 0) return ' = 0';
+  if (!isFinite(x)) return ' = ' + formatSci(x);
+  const b = Math.abs(x), klein = b < 1e4 && b >= 0.01;
+  const exp = klein ? 0 : Math.floor(Math.log10(b));
+  const mant = x / Math.pow(10, exp), gerundet = Math.round(mant * 100) / 100;
+  const genau = Math.abs(gerundet * Math.pow(10, exp) - x) <= 1e-9 * b;      /* relativ - auch bei 10^-16 */
+  const m = genau ? DZ(String(gerundet), true) : DZ(mant.toFixed(2), true);
+  return (genau ? ' = ' : ' \\approx ') + (klein ? m : m + '\\cdot 10^{' + exp + '}');
+}
+
 function showTestValues(){
 
   const { p, g } = currentTask;
@@ -994,7 +1009,7 @@ function showTestValues(){
           <td style="padding:8px; vertical-align:top; border-right:2px solid ${rahmenFarbe()};">
             <div>${T('Testeinsetzung mit', 'Test value')} \\(x = ${xL}\\)</div>
             <div class="scale-wrapper" style="margin-top:4px;">
-              <div class="scale-el">$$f(${xL}) \\approx ${formatSci(fL)}$$</div>
+              <div class="scale-el">$$f(${xL})${relSci(fL)}$$</div>
             </div>
             <div style="margin-top:4px;">
               ${getDescription(limL, fL)}
@@ -1005,7 +1020,7 @@ function showTestValues(){
           <td style="padding:8px; vertical-align:top;">
             <div>${T('Testeinsetzung mit', 'Test value')} \\(x = ${xR}\\)</div>
             <div class="scale-wrapper" style="margin-top:4px;">
-              <div class="scale-el">$$f(${xR}) \\approx ${formatSci(fR)}$$</div>
+              <div class="scale-el">$$f(${xR})${relSci(fR)}$$</div>
             </div>
             <div style="margin-top:4px;">
               ${getDescription(limR, fR)}
@@ -2488,9 +2503,18 @@ function eigeneUebernehmen(){
   meld.className = 'meld'; meld.textContent = '';
   const sub = (sel && sel.value) || 'gBestimmen';
   aufgabeSetzen(eigeneAufgabe(r, modusFuer(sub)));
-  manualAuf(false);
+  eigenSchalten(false);
 }
-function manualAuf(zeigen){
+/* Mit dem Schalter oben (Erkundung | Training | Eigene …, aus aufgaben.js)
+   stellt der Knopf neben „Neue Aufgabe generieren" nur den Schalter um;
+   ohne aufgaben.js klappt er das Feld wie bisher direkt auf und zu. */
+var EIGEN_SCHALTER = null;
+function eigenSchalten(an){
+  if (EIGEN_SCHALTER) EIGEN_SCHALTER(an ? 'eigen' : 'training');
+  else manualAuf(an);
+}
+function eigenAn(){ return !!(window.abErk && abErk.modusJetzt && abErk.modusJetzt() === 'eigen'); }
+function manualAuf(zeigen, ohneFokus){
   const feld = document.getElementById('manualPanel'), knopf = document.getElementById('manualBtn');
   if (!feld) return;
   feld.hidden = !zeigen;
@@ -2500,7 +2524,7 @@ function manualAuf(zeigen){
     const m = currentTask && currentTask.modus, sel = document.getElementById('eigeneArt');
     if (sel && m && SUB_NAMEN[m.sub]) sel.value = m.sub;
     const e = document.getElementById('eigeneEingabe');
-    if (e){ try { e.focus(); } catch (x) {} }
+    if (e && !ohneFokus){ try { e.focus(); } catch (x) {} }
   }
 }
 function seedVerdrahtenGV(){
@@ -2527,9 +2551,9 @@ document.addEventListener('DOMContentLoaded', function(){
   teilenVerdrahten();
   seedVerdrahtenGV();
   const mk = document.getElementById('manualBtn');
-  if (mk) mk.addEventListener('click', function(){ manualAuf(document.getElementById('manualPanel').hidden); });
+  if (mk) mk.addEventListener('click', function(){ eigenSchalten(document.getElementById('manualPanel').hidden); });
   const ab = document.getElementById('eigeneAbbruch');
-  if (ab) ab.addEventListener('click', function(){ manualAuf(false); });
+  if (ab) ab.addEventListener('click', function(){ eigenSchalten(false); });
   const ok = document.getElementById('eigeneBtn');
   if (ok) ok.addEventListener('click', eigeneUebernehmen);
   const ein = document.getElementById('eigeneEingabe');
@@ -2581,7 +2605,9 @@ function evGleich(y){
   if (b >= 1e5 || (b > 0 && b < 0.001)){
     var e = Math.floor(Math.log10(b)), m = y / Math.pow(10, e);
     if (Math.abs(Math.abs(m) - 10) < 0.005){ m = m / 10; e++; }
-    return ' \\approx ' + window.abErk.texZahl(m, 2) + '\\cdot 10^{' + e + '}';
+    /* genau, wenn die zwei Stellen der Mantisse schon alles sind */
+    var genau = Math.abs(Math.round(m * 100) / 100 * Math.pow(10, e) - y) <= 1e-9 * b;
+    return (genau ? ' = ' : ' \\approx ') + window.abErk.texZahl(m, 2) + '\\cdot 10^{' + e + '}';
   }
   return window.abErk.gleich(y, 2);
 }
@@ -2679,6 +2705,7 @@ function evUrl(){
   try {
     var p = new URLSearchParams(location.search);
     ['m', 'eb', 'ep', 'eg', 'ez', 'ef', 'el'].forEach(function(k){ p.delete(k); });
+    if (!EV_AN && eigenAn()) p.set('m', 'eigen');
     if (EV_AN){
       p.set('m', 'e');
       p.set('eb', EV.bsp);
@@ -2832,11 +2859,13 @@ function evStart(){
   EV.fest = p.get('el') === '1';
   var ef = p.get('ef');
   if (ef && /^[01]{3}$/.test(ef) && ef.indexOf('1') >= 0) EV_FAELLE.forEach(function(f, i){ EV.faelle[f.v] = ef.charAt(i) === '1'; });
-  window.abErk.modus({ erk: p.get('m') === 'e', onWechsel: function(an){
+  var start = true;
+  EIGEN_SCHALTER = window.abErk.modus({ erk: p.get('m') === 'e', eigen: p.get('m') === 'eigen', onWechsel: function(an){
     EV_AN = an;
     if (an) evAufbauen(); else evLaufStop();
     evUrl();
-  } });
+  }, onEigen: function(an){ manualAuf(an, start); evUrl(); } }) || null;
+  start = false;
   /* Schreibweise geändert: Anzeige neu */
   var einst = document.getElementById('settingsDetails');
   if (einst) einst.addEventListener('change', function(){ if (EV_AN) setTimeout(evZeichnen, 0); });
