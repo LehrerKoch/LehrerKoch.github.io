@@ -520,7 +520,38 @@
     });
     if (!pill) zaehlerMalen(host);
     if (host._aktuell) abKachelAktuell(host, host._aktuell);
+    if (!pill && host.classList.contains('einzeilig')) einzeiligMessen();
   }
+
+  /* .tiles.einzeilig: Wie lang ist der längste Kachelname (in em)? Gemessen
+     in der Schrift, die das Gerät wirklich zeigt - Calibri am PC, am Handy
+     eine breitere Ersatzschrift. Danach richtet aufgaben.css auf schmalen
+     Schirmen die Schriftgröße, damit jeder Name in eine Zeile passt. Alle
+     einzeiligen Leisten der Seite bekommen denselben Wert, ihre Namen sind
+     also gleich groß. Ohne Messung gilt der Wert, den die Seite vorgibt. */
+  var MESS_FLAECHE = null;
+  function einzeiligMessen(){
+    var leisten = document.querySelectorAll('.tiles.einzeilig');
+    if (!leisten.length) return;
+    try {
+      if (!MESS_FLAECHE) MESS_FLAECHE = document.createElement('canvas').getContext('2d');
+      var max = 0;
+      Array.prototype.forEach.call(leisten, function(l){
+        Array.prototype.forEach.call(l.querySelectorAll('.tile .tname'), function(n){
+          var cs = getComputedStyle(n);
+          MESS_FLAECHE.font = cs.fontStyle + ' ' + cs.fontWeight + ' 100px ' + cs.fontFamily;
+          var w = MESS_FLAECHE.measureText(n.textContent).width / 100;
+          if (w > max) max = w;
+        });
+      });
+      /* drei Prozent Luft: die Messung und der Satz im Text weichen minimal ab */
+      if (max > 0) Array.prototype.forEach.call(leisten, function(l){
+        l.style.setProperty('--kachel-name-em', (max * 1.03).toFixed(2));
+      });
+    } catch (e) {}
+  }
+  /* Eine Webschrift kommt erst später an - dann noch einmal messen. */
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(einzeiligMessen);
 
   /** Richtig-Zähler je Kachel: { useType1:{ok:2,n:3}, … }.
       Eine Kachel ohne Eintrag (oder ohne Versuch) zeigt nichts - „0/0" sagt

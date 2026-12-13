@@ -83,8 +83,10 @@ html.karte-zieht #taskWrap{ overflow:hidden; }
 }
 
 /* ---- Antwortmöglichkeiten ---- */
-#mcArea[hidden]{ display:none; }
-.mc-frage{ text-align:center; font-size:1.5em; margin:6px 0 10px; }
+#mcArea{ padding:10px 10px 8px; }
+/* Antwortmöglichkeiten offen: Die Karte zeigt nur die Aufgabe - Wischen und
+   Einschätzen sind aus (wie bei „Graph erkennen") */
+#taskWrap.mc-auf #wrongBtn, #taskWrap.mc-auf #correctBtn{ opacity:.35; filter:grayscale(.6); pointer-events:none; }
 .mc-wahl{ display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:560px; margin:0 auto; }
 .mc-wahl .pg-wahl-knopf{ font-size:1.12em; min-height:3.1em; padding:6px 30px; overflow:hidden; position:relative; }
 /* der Buchstabe steht ganz links im Knopf, nicht direkt neben der Ableitung */
@@ -228,9 +230,9 @@ html.dark .fn-plot circle.ws-q, html.dark .fn-plot text.ws-abl-name{ fill:#ef8e8
   </div>
   <div class="form-block">
     <b data-de="Antwortmöglichkeiten" data-en="Multiple choice">Antwortmöglichkeiten</b>
-    <span class="d" data-de="Derselbe Schalter steht unter der Aufgabe." data-en="The same switch is shown below the task.">Derselbe Schalter steht unter der Aufgabe.</span>
-    <label class="opt"><input type="radio" name="amEinst" value="karte" checked><span><span data-de="aus" data-en="off">aus</span><span class="d" data-de="Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte" data-en="Flash cards: turn the card over and judge yourself whether you knew it">Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte</span></span></label>
-    <label class="opt"><input type="radio" name="amEinst" value="mc"><span><span data-de="an" data-en="on">an</span><span class="d" data-de="vier Ableitungen zur Auswahl, darunter die häufigsten Fehler" data-en="four derivatives to choose from, including the most common mistakes">vier Ableitungen zur Auswahl, darunter die häufigsten Fehler</span></span></label>
+    <span class="d" data-de="Dasselbe bewirkt die Stecknadel 📌 am Bereich „Antwortmöglichkeiten“ unter der Aufgabe." data-en="The pin 📌 on the “Multiple choice” section below the task does the same.">Dasselbe bewirkt die Stecknadel 📌 am Bereich „Antwortmöglichkeiten“ unter der Aufgabe.</span>
+    <label class="opt"><input type="radio" name="amEinst" value="karte" checked><span><span data-de="zugeklappt" data-en="collapsed">zugeklappt</span><span class="d" data-de="Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte - die Antwortmöglichkeiten lassen sich bei jeder Aufgabe aufklappen" data-en="Flash cards: turn the card over and judge yourself whether you knew it - the multiple choice can be opened for any task">Karteikarten: Karte umdrehen und selbst einschätzen, ob man es konnte - die Antwortmöglichkeiten lassen sich bei jeder Aufgabe aufklappen</span></span></label>
+    <label class="opt"><input type="radio" name="amEinst" value="mc"><span><span data-de="immer offen" data-en="always open">immer offen</span><span class="d" data-de="vier Ableitungen zur Auswahl, darunter die häufigsten Fehler" data-en="four derivatives to choose from, including the most common mistakes">vier Ableitungen zur Auswahl, darunter die häufigsten Fehler</span></span></label>
   </div>
   <div class="form-block">
     <b data-de="Schreibweisen der Ableitung" data-en="Ways of writing the derivative">Schreibweisen der Ableitung</b>
@@ -287,19 +289,15 @@ html.dark .fn-plot circle.ws-q, html.dark .fn-plot text.ws-abl-name{ fill:#ef8e8
     <button id="correctBtn" type="button" data-de="Kann ich sicher" data-en="I know this one">Kann ich sicher</button>
   </div>
 
-  <div id="mcArea" hidden>
-    <div class="mc-frage"><div class="scale-wrapper" style="width:100%"><div id="mcFrage" class="scale-el"></div></div><div class="card-sub" id="mcSub"></div></div>
-    <div class="mc-wahl" id="mcWahl"></div>
-    <div class="mc-meld" id="mcMeld"></div>
-  </div>
-
-  <div class="antwort-zeile">
-    <span class="az-name" data-de="Antwortmöglichkeiten:" data-en="Multiple choice:">Antwortmöglichkeiten:</span>
-    <div class="seg klein" id="segAntwort">
-      <label><input type="radio" name="amTop" value="karte" checked><span data-de="Aus" data-en="Off">Aus</span></label>
-      <label><input type="radio" name="amTop" value="mc"><span data-de="An" data-en="On">An</span></label>
+  <!-- Antwortmöglichkeiten: zum Auf- und Zuklappen; die Stecknadel hält den
+       Bereich bei jeder Aufgabe offen (im Link gespeichert) - wie bei „Graph erkennen" -->
+  <details class="am-box" id="amBox" hidden>
+    <summary><span class="am-titel" data-de="Antwortmöglichkeiten" data-en="Multiple choice">Antwortmöglichkeiten</span><button type="button" class="am-pin" id="amPin" aria-pressed="false">📌</button><span class="am-pin-tipp" id="amPinTipp" role="status" aria-live="polite"></span></summary>
+    <div id="mcArea">
+      <div class="mc-wahl" id="mcWahl"></div>
+      <div class="mc-meld" id="mcMeld"></div>
     </div>
-  </div>
+  </details>
 
   <button id="showSolutionBtn" class="btn-loesung" type="button" data-de="Lösung mit Erklärung anzeigen" data-en="Show the answer with explanation">Lösung mit Erklärung anzeigen</button>
   <button id="nextTaskBtn" class="btn-weiter" type="button" hidden data-de="Nächste Karte &#8594;" data-en="Next card &#8594;">Nächste Karte &#8594;</button>
@@ -391,21 +389,30 @@ function scaleToFit(elm){
   /* um die Mitte: der Rahmen zentriert die Formel (mit „top left“ rutschte sie
      beim Verkleinern nach links aus der Karte) */
   elm.style.transformOrigin = 'center center';
-  elm.style.transform = 'none';
-  wrapper.style.height = 'auto';
-  /* Zweimal warten: MathJax setzt die Formel erst nach und nach zusammen. */
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const ws = getComputedStyle(wrapper);
-    const avail = wrapper.clientWidth - parseFloat(ws.paddingLeft || 0) - parseFloat(ws.paddingRight || 0);
-    const nat = elm.scrollWidth;
-    elm._skalaBreite = nat;
-    if (nat > avail && avail > 0){
-      const sc = avail / nat;
-      elm.style.transform = 'scale(' + sc + ')';
-      wrapper.style.height = (elm.scrollHeight * sc + parseFloat(ws.paddingTop || 0) + parseFloat(ws.paddingBottom || 0)) + 'px';
-    }
-    skalaBeobachte(elm);
-  }));
+  /* Nicht erst auf „unverkleinert“ zurückstellen: Die Breite (scrollWidth) hängt
+     nicht vom transform ab. Sonst stand eine breite Formel (sin(x), cos(x) … auf
+     schmalen Bildschirmen) bei jedem Umblättern kurz in voller Größe da und
+     sprang dann zurück - sie flackerte. Gemessen wird sofort und, weil MathJax
+     die Formel erst nach und nach zusammensetzt, zwei Bilder später noch einmal;
+     geändert wird nur, wenn sich etwas ändert. */
+  skalaAnwenden(elm);
+  requestAnimationFrame(() => requestAnimationFrame(() => { skalaAnwenden(elm); skalaBeobachte(elm); }));
+}
+function skalaAnwenden(elm){
+  const wrapper = elm.parentElement;
+  if (!wrapper) return;
+  const ws = getComputedStyle(wrapper);
+  const avail = wrapper.clientWidth - parseFloat(ws.paddingLeft || 0) - parseFloat(ws.paddingRight || 0);
+  const nat = elm.scrollWidth;
+  elm._skalaBreite = nat;
+  let tr = 'none', hoehe = 'auto';
+  if (nat > avail + 0.5 && avail > 0){
+    const sc = avail / nat;
+    tr = 'scale(' + sc + ')';
+    hoehe = (elm.scrollHeight * sc + parseFloat(ws.paddingTop || 0) + parseFloat(ws.paddingBottom || 0)) + 'px';
+  }
+  if (elm.style.transform !== tr) elm.style.transform = tr;
+  if (wrapper.style.height !== hoehe) wrapper.style.height = hoehe;
 }
 window.scaleToFit = scaleToFit;
 let _skalaBeobachter = null;
@@ -1350,7 +1357,17 @@ function einstellungenMalen(){
   });
   document.querySelectorAll('#einstFkt input[data-f]').forEach(c => { c.checked = istAn(c.dataset.f); });
   document.querySelectorAll('#einstSw input[data-sw]').forEach(c => { const z = c.dataset.sw.split(':'); c.checked = E.sw[z[0]].indexOf(z[1]) >= 0; });
-  document.querySelectorAll('input[name="amEinst"], input[name="amTop"]').forEach(r => { r.checked = (r.value === E.am); });
+  document.querySelectorAll('input[name="amEinst"]').forEach(r => { r.checked = (r.value === E.am); });
+  /* Stecknadel am Bereich „Antwortmöglichkeiten“: kräftig = bei jeder Aufgabe offen */
+  const pin = $id('amPin');
+  if (pin){
+    const an = E.am === 'mc';
+    pin.classList.toggle('aktiv', an);
+    pin.setAttribute('aria-pressed', an ? 'true' : 'false');
+    pin.title = an ? T('Antwortmöglichkeiten bei jeder Aufgabe offen: an', 'Multiple choice open for every task: on')
+                   : T('Antwortmöglichkeiten bei jeder Aufgabe offen halten', 'Keep the multiple choice open for every task');
+    pin.setAttribute('aria-label', pin.title);
+  }
   const ek = $id('ekAn');
   if (ek) ek.checked = E.ek;
 }
@@ -1377,6 +1394,9 @@ function auswahlGeaendert(){
 let STAPEL = [], AKT = null, LETZTE = null, RICHTIG = 0, GESAMT = 0, STAND = null;
 let AUFGEDECKT = false, SPERRE = false, WEITER_UHR = null, KARTE_NR = 0;
 let MC = null;                 /* { opts, gewaehlt, fertig, aufgedeckt } */
+/* MC_AUF: Sind die Antwortmöglichkeiten bei der laufenden Aufgabe offen? Bei
+   jeder neuen Aufgabe wie die Stecknadel (E.am), sonst per Auf-/Zuklappen. */
+let MC_AUF = false;
 /* Automatische Aufgabe (nur mit Antwortmöglichkeiten): nach einer richtigen
    Antwort kommt die nächste von selbst. Langes Drücken auf „Neue Aufgabe“
    schaltet sie um; die Wahl steht in der Adresszeile (auto=0). */
@@ -1411,9 +1431,11 @@ function leerZeigen(){
   const leer = !AKT;
   const hinweis = $id('leerHinweis');
   if (hinweis) hinweis.hidden = !leer;
-  $id('taskWrap').hidden = leer || E.am !== 'karte';
-  $id('mcArea').hidden = leer || E.am !== 'mc';
-  const fertig = E.am === 'mc' && MC && MC.fertig;
+  const tw = $id('taskWrap');
+  tw.hidden = leer;
+  tw.classList.toggle('mc-auf', !leer && MC_AUF);
+  $id('amBox').hidden = leer;
+  const fertig = MC_AUF && MC && MC.fertig;
   $id('showSolutionBtn').hidden = leer || fertig;
   $id('nextTaskBtn').hidden = leer || !fertig;
 }
@@ -1438,34 +1460,58 @@ function naechsteAufgabe(){
 function aufgabeZeigen(neu){
   erklaerungVerstecken();
   AUFGEDECKT = false;
+  if (neu){ MC_AUF = E.am === 'mc'; MC = null; }
+  amOffenSetzen();
+  if (window.abAutoMalen) abAutoMalen();
   if (!AKT){ leerZeigen(); return; }
-  if (E.am === 'mc'){
-    if (neu || !MC || MC.id !== AKT) mcNeu();
+  karteZeigen();
+  if (MC_AUF){
+    if (!MC || MC.id !== AKT) mcNeu();
     else { MC.fertig = false; MC.gewaehlt = -1; MC.aufgedeckt = false; }
     mcMalen();
-  } else karteZeigen();
+  }
   leerZeigen();
 }
 /** dieselbe Aufgabe neu beschriften (Sprache, Schreibweisen);
     neuWuerfeln: die Antwortmöglichkeiten neu ziehen */
 function aufgabeNeuZeigen(neuWuerfeln){
   if (!AKT) return;
-  if (E.am === 'mc'){
-    if (MC && neuWuerfeln && !MC.fertig) mcNeu();
-    if (MC) mcMalen();
-  } else {
-    const F = FKT[AKT];
-    $id('taskSub').innerHTML = F.notiz ? TT(F.notiz) : T('Ableitung?', 'Derivative?');
-    const els = [$id('taskSub')];
-    if (AUFGEDECKT){
-      $id('loesung').innerHTML = '\\(f\'(x) = ' + formen(F).join(' = ') + '\\)';
-      $id('loesungBed').innerHTML = F.bed ? TT(F.bed) : '';
-      els.push($id('loesung'), $id('loesungBed'));
-    }
-    mjTypeset(els).then(alleSkalieren);
+  const F = FKT[AKT];
+  $id('taskSub').innerHTML = F.notiz ? TT(F.notiz) : T('Ableitung?', 'Derivative?');
+  const els = [$id('taskSub')];
+  if (AUFGEDECKT){
+    $id('loesung').innerHTML = '\\(f\'(x) = ' + formen(F).join(' = ') + '\\)';
+    $id('loesungBed').innerHTML = F.bed ? TT(F.bed) : '';
+    els.push($id('loesung'), $id('loesungBed'));
+  }
+  mjTypeset(els).then(alleSkalieren);
+  if (MC_AUF && MC){
+    if (neuWuerfeln && !MC.fertig) mcNeu();
+    mcMalen();
   }
   const box = $id('erklBox');
   if (box && !box.hidden) erklaerungZeigen(box.open, true);
+}
+/** den Klappbereich der Antwortmöglichkeiten nach MC_AUF stellen (das
+    toggle-Ereignis danach bewirkt dann nichts mehr) */
+function amOffenSetzen(){
+  const b = $id('amBox');
+  if (b && b.open !== MC_AUF) b.open = MC_AUF;
+}
+/** Antwortmöglichkeiten bei der laufenden Aufgabe auf- bzw. zuklappen */
+function mcAufSetzen(auf){
+  auf = !!auf;
+  if (MC_AUF === auf){ amOffenSetzen(); leerZeigen(); return; }
+  MC_AUF = auf;
+  amOffenSetzen();
+  if (window.abAutoMalen) abAutoMalen();       /* die Automatik gibt es nur mit Antwortmöglichkeiten */
+  if (AKT && auf){
+    if (!MC || MC.id !== AKT) mcNeu();
+    /* schon aufgedeckt (Karte umgedreht): gleich mit Lösung */
+    if (AUFGEDECKT && !MC.fertig){ MC.fertig = true; MC.gewaehlt = -1; MC.aufgedeckt = true; }
+    mcMalen();
+  }
+  leerZeigen();
 }
 
 /* --- Flash-Card --- */
@@ -1534,7 +1580,13 @@ function karteZeigen(){
 /** absichtlich: von Hand aufgedeckt (dann kommt die Erklärung dazu) */
 function loesungZeigen(absichtlich){
   if (!AKT) return;
-  if (E.am === 'mc'){ mcAufdecken(); return; }
+  if (MC_AUF && MC && !MC.fertig){ mcAufdecken(); return; }
+  karteAufdecken();
+  if (absichtlich) erklaerungZeigen(true);
+}
+/** Rückseite füllen und die Karte umdrehen (auch nach einer Antwort) */
+function karteAufdecken(){
+  if (!AKT) return;
   const F = FKT[AKT];
   KARTE_NR++;                      /* eine noch wartende Rückseite nicht mehr leeren */
   $id('taskTextBack').innerHTML = '\\(f(x) = ' + F.f + '\\)';
@@ -1546,10 +1598,9 @@ function loesungZeigen(absichtlich){
   karteRuhtSpaeter();
   AUFGEDECKT = true;
   mjTypeset([$id('taskTextBack'), $id('loesung'), $id('loesungBed')]).then(alleSkalieren);
-  if (absichtlich) erklaerungZeigen(true);
 }
 function bewerten(richtig){
-  if (!AKT || E.am !== 'karte' || SPERRE) return;
+  if (!AKT || MC_AUF || SPERRE) return;
   SPERRE = true;
   blitz(richtig);
   punkteMerken();
@@ -1569,12 +1620,14 @@ function kartenGesten(){
   const antippen = () => {
     startX = null; aktX = 0;
     document.documentElement.classList.remove('karte-zieht');
+    if (MC_AUF) return;                        /* offen: Antippen deckt nicht auf */
     requestAnimationFrame(() => {
       card.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
       requestAnimationFrame(() => loesungZeigen(true));
     });
   };
   const anfang = e => {
+    if (MC_AUF){ startX = null; return; }      /* offen: kein Wischen */
     document.documentElement.classList.add('karte-zieht');
     startX = e.clientX || (e.touches && e.touches[0].clientX);
     card.style.transition = 'none';
@@ -1640,10 +1693,7 @@ function mcNeu(){
   MC = { id: AKT, opts: mische(opts), gewaehlt: -1, fertig: false, aufgedeckt: false };
 }
 function mcMalen(){
-  const F = FKT[AKT];
-  const frage = $id('mcFrage'), sub = $id('mcSub'), host = $id('mcWahl');
-  frage.innerHTML = '\\(f(x) = ' + F.f + '\\)';
-  if (sub) sub.innerHTML = F.notiz ? TT(F.notiz) : '';
+  const host = $id('mcWahl');
   host.innerHTML = '';
   MC.opts.forEach((o, i) => {
     const b = el('button', 'pg-wahl-knopf');
@@ -1653,7 +1703,7 @@ function mcMalen(){
     host.appendChild(b);
   });
   mcStand();
-  mjTypeset([frage, sub, host, $id('mcMeld')]).then(alleSkalieren);
+  mjTypeset([host, $id('mcMeld')]).then(alleSkalieren);
 }
 /** Farben der Knöpfe und die Rückmeldung zum Stand */
 function mcStand(){
@@ -1682,6 +1732,8 @@ function mcWahl(i){
   if (ok){ RICHTIG++; STAPEL = STAPEL.filter(id => id !== AKT); }
   zaehlerZeigen();
   blitz(ok);
+  /* die Karte dreht sich um und zeigt die Lösung */
+  karteAufdecken();
   mcStand();
   mjTypeset([$id('mcMeld')]);
   /* Nach einem Fehler steht die Erklärung offen da, sonst zugeklappt. */
@@ -1693,6 +1745,7 @@ function mcAufdecken(){
   MC.fertig = true;
   MC.gewaehlt = -1;
   MC.aufgedeckt = true;
+  karteAufdecken();
   mcStand();
   erklaerungZeigen(true);
 }
@@ -1701,7 +1754,7 @@ function mcAufdecken(){
 function undoKnopf(an){ const u = $id('btnPunkteUndo'); if (u) u.disabled = !an; }
 function punkteMerken(){
   STAND = { r: RICHTIG, g: GESAMT, stapel: STAPEL.slice(), akt: AKT, letzte: LETZTE,
-            mc: MC ? { id: MC.id, opts: MC.opts.slice() } : null };
+            mc: MC ? { id: MC.id, opts: MC.opts.slice() } : null, mcAuf: MC_AUF };
   undoKnopf(true);
 }
 function punkteZuruecksetzen(){
@@ -1718,6 +1771,7 @@ function punkteRueckgaengig(){
   RICHTIG = STAND.r; GESAMT = STAND.g; STAPEL = STAND.stapel; LETZTE = STAND.letzte;
   AKT = (STAND.akt && istAn(STAND.akt)) ? STAND.akt : null;
   if (AKT && STAND.mc && STAND.mc.id === AKT) MC = { id: AKT, opts: STAND.mc.opts, gewaehlt: -1, fertig: false, aufgedeckt: false };
+  MC_AUF = !!STAND.mcAuf;
   STAND = null;
   undoKnopf(false);
   zaehlerZeigen();
@@ -1980,28 +2034,67 @@ function graphZeichnen(alles){
 }
 
 /* ── 8. Verdrahten und Start ───────────────────────────────────────────────── */
+/** Stecknadel bzw. Einstellung: Antwortmöglichkeiten bei jeder Aufgabe offen
+    (mc) oder zugeklappt (karte) - die laufende Aufgabe klappt gleich mit.
+    Nach der Antwort klappt nur der Bereich zu. (wie bei „Graph erkennen") */
 function antwortartSetzen(am){
   if (am !== 'mc' && am !== 'karte') return;
-  if (E.am === am){ einstellungenMalen(); return; }
-  E.am = am;
+  if (E.am !== am){ E.am = am; urlMerken(); }
   einstellungenMalen();
-  urlMerken();
-  if (WEITER_UHR){ clearTimeout(WEITER_UHR); WEITER_UHR = null; SPERRE = false; }
-  autoStopp();
-  if (window.abAutoMalen) abAutoMalen();       /* die Automatik gibt es nur mit Antwortmöglichkeiten */
-  MC = null;
-  aufgabeZeigen(true);
+  if (am === 'karte' && MC_AUF && MC && MC.fertig){ $id('amBox').open = false; return; }
+  mcAufSetzen(am === 'mc');
+}
+/* Hinweis auf die Stecknadel: Wer die Antwortmöglichkeiten ab dem dritten Mal
+   von Hand aufklappt, ohne sie festzupinnen, bekommt die Nadel hervorgehoben
+   und darüber eine kurze Meldung - bis die Nadel (oder die Einstellung)
+   einmal benutzt wurde. */
+let AM_VON_HAND = 0, PIN_BENUTZT = false, PIN_UHR = null;
+function pinHinweis(){
+  const pin = $id('amPin'), tipp = $id('amPinTipp');
+  if (!pin || !tipp) return;
+  tipp.textContent = T('Tipp: Mit der Stecknadel 📌 kannst du die Antwortmöglichkeiten hier festpinnen. Dann sind sie bei jeder Aufgabe offen.',
+                       'Tip: with the pin 📌 you can pin the multiple choice here. Then it is open for every task.');
+  pin.classList.remove('hinweis');
+  void pin.offsetWidth;                       /* das Pulsieren beginnt von vorn */
+  pin.classList.add('hinweis');
+  tipp.classList.add('zeigen');
+  clearTimeout(PIN_UHR);
+  PIN_UHR = setTimeout(pinHinweisWeg, 4500);
+}
+function pinHinweisWeg(){
+  clearTimeout(PIN_UHR);
+  PIN_UHR = null;
+  const pin = $id('amPin'), tipp = $id('amPinTipp');
+  if (pin) pin.classList.remove('hinweis');
+  if (tipp) tipp.classList.remove('zeigen');
 }
 function verdrahten(){
-  document.querySelectorAll('input[name="amEinst"], input[name="amTop"]').forEach(r => {
-    r.addEventListener('change', () => { if (r.checked) antwortartSetzen(r.value); });
+  document.querySelectorAll('input[name="amEinst"]').forEach(r => {
+    r.addEventListener('change', () => { if (r.checked){ PIN_BENUTZT = true; pinHinweisWeg(); antwortartSetzen(r.value); } });
+  });
+  /* Antwortmöglichkeiten: Aufklappen gilt für diese Aufgabe, die Stecknadel für alle */
+  const amBox = $id('amBox');
+  if (amBox) amBox.addEventListener('toggle', () => {
+    if (!amBox.open) pinHinweisWeg();
+    if (amBox.open === MC_AUF) return;              /* vom Programm gestellt */
+    if (!amBox.open && MC && MC.fertig){ leerZeigen(); return; }   /* nach der Antwort nur zuklappen */
+    /* von Hand aufgeklappt, ohne Stecknadel: ab dem dritten Mal auf die Nadel hinweisen */
+    if (amBox.open && E.am !== 'mc' && !PIN_BENUTZT && ++AM_VON_HAND >= 3) pinHinweis();
+    mcAufSetzen(amBox.open);
+  });
+  const amPin = $id('amPin');
+  if (amPin) amPin.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    PIN_BENUTZT = true;
+    pinHinweisWeg();
+    antwortartSetzen(E.am === 'mc' ? 'karte' : 'mc');
   });
   const ek = $id('ekAn');
   if (ek) ek.addEventListener('change', () => {
     E.ek = ek.checked;
     urlMerken();
     if (!E.ek) erklaerungVerstecken();
-    else if (AUFGEDECKT || (E.am === 'mc' && MC && MC.fertig)) erklaerungZeigen(true);
+    else if (AUFGEDECKT || (MC_AUF && MC && MC.fertig)) erklaerungZeigen(true);
   });
   const alle = $id('fktAlle');
   if (alle) alle.addEventListener('click', e => {
@@ -2036,7 +2129,7 @@ function verdrahten(){
     const t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     const knopf = t && t.tagName === 'BUTTON';
-    if (E.am === 'karte'){
+    if (!MC_AUF){
       if (e.code === 'Space' && !knopf){ e.preventDefault(); loesungZeigen(true); }
       else if (e.code === 'ArrowLeft') bewerten(false);
       else if (e.code === 'ArrowRight') bewerten(true);
@@ -2070,7 +2163,7 @@ function verdrahten(){
 /* Beim Klick auf „Fehler melden" geht die gerade gezeigte Aufgabe mit. */
 window.fehlerKontext = function(){
   if (!AKT) return '';
-  return 'f(x) = ' + FKT[AKT].f + ' [' + (E.am === 'mc' ? 'Antwortmöglichkeiten' : 'Karteikarte') + ']';
+  return 'f(x) = ' + FKT[AKT].f + ' [' + (MC_AUF ? 'Antwortmöglichkeiten' : 'Karteikarte') + ']';
 };
 
 function start(){
@@ -2089,7 +2182,7 @@ function start(){
   if (window.abAutoStart) abAutoStart({
     an: AUTO_AN,
     naechste: () => naechsteAufgabe(),
-    moeglich: () => E.am === 'mc',
+    moeglich: () => MC_AUF,
     gemerkt: an => { AUTO_AN = an; urlMerken(); }
   });
 }

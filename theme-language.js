@@ -544,7 +544,8 @@
     ['details.einst', 'Einstellungen einklappen', 'Collapse the settings'],
     ['details.loesung', 'Lösung einklappen', 'Hide the answer'],
     ['details.weg', 'Lösungsweg einklappen', 'Collapse the worked solution'],
-    ['details.steps-details', 'Lösungsweg einklappen', 'Collapse the worked solution']
+    ['details.steps-details', 'Lösungsweg einklappen', 'Collapse the worked solution'],
+    ['details.spick', 'Spickzettel einklappen', 'Collapse the cheat sheet']
   ];
   var SEL = ARTEN.map(function(a){ return a[0]; }).join(', ');
   function deutsch(){ try { return (localStorage.getItem('matheToolsLang') || 'de') !== 'en'; } catch (e) { return true; } }
