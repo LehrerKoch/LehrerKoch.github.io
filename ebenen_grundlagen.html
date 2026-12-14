@@ -75,12 +75,16 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 
 /* ── obere Steuerung ── */
 /* Umschalter Training / Erkundung: mittig und nur so breit wie nötig */
-#modeRow{ display:flex; justify-content:center; margin:10px 0 8px; }
-#modeRow .seg-switch{ flex:0 0 auto; }
-#modeRow[hidden], #erkBox[hidden]{ display:none; }
+#ansichtRow{ display:flex; justify-content:center; margin:10px 0 8px; }
+/* eigene Aufgabe: feste Nullen der Spurpunkte */
+#manFields input.null-fest{ background:var(--ab-neutral, #eef2ee); color:#8a948c; border-style:dashed; cursor:not-allowed; }
+html.dark #manFields input.null-fest{ background:#232a2e; color:#8a959f; }
+#ansichtRow .seg-switch{ flex:0 0 auto; }
+#ansichtRow[hidden], #erkBox[hidden]{ display:none; }
 /* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
 body.erk-an #topControls, body.erk-an #genRow, body.erk-an #manualBox, body.erk-an #task,
 body.erk-an #taskNach, body.erk-an #genRow2{ display:none !important; }
+body.eigen-an #topControls{ display:none !important; }
 .erk-kopf{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:2px 0 10px; }
 .erk-kopf .erk-hinweis{ flex:1 1 260px; font-size:.88em; color:var(--ab-leise); line-height:1.4; }
 .erk-kopf button{ margin:0; }
@@ -537,7 +541,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
   </div>
 </details>
 
-<div id="modeRow" hidden><div class="seg-switch" id="segAnsicht"></div></div>
+<div id="ansichtRow" hidden><div class="seg-switch" id="segAnsicht"></div></div>
 <div id="erkBox" hidden>
   <div class="erk-kopf">
     <span class="erk-hinweis" data-de="Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten." data-en="Type values or drag in the sketch. Your task in practice mode stays as it is.">Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten.</span>
@@ -545,6 +549,9 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
   </div>
   <div id="erkSkizze"></div>
 </div>
+
+<!-- Eigene Aufgabe: die Eingabe steht oben, Aufgabentypen und Schwierigkeit sind dann aus -->
+<div id="manualBox"></div>
 
 <div id="topControls">
   <div class="tc-item">
@@ -568,7 +575,6 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 </div>
 
 <div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button><button id="manualBtn" class="btn-secondary" type="button" title="Eigene Aufgabe" data-de-title="Eigene Aufgabe" data-en-title="Your own task" aria-expanded="false" data-de='&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span>' data-en='&#9998;<span class="mb-text">&nbsp;Your own task</span>'>&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span></button></div>
-<div id="manualBox"></div>
 
 <div class="task" id="task"></div>
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
@@ -2031,6 +2037,8 @@ function selRow(label, key, opts){
     if (key === 'parStyle'){ const p = PARSETS[S.parStyle] || PARSETS.lat; S.par = p[0]; S.par2 = p[1]; S.par3 = p[2]; }
     touched();
     if (key === 'parStyle') buildSettings();
+    /* Achsen x, y, z oder x₁, x₂, x₃: auch die Beschriftungen der eigenen Aufgabe */
+    if (key === 'ax' && typeof manualNeu === 'function') safe(manualNeu);
   });
   r.appendChild(s);
   return r;
@@ -2928,7 +2936,16 @@ function manualEntry(id){ return (typeof MANUAL === 'undefined') ? null : MANUAL
 /* Oben: Training (Aufgaben) oder Erkundung (Objekte frei eingeben und in
    der Skizze ziehen - raumskizze.js). Die eigene Aufgabe klappt der Knopf
    „✎ Eigene Aufgabe" neben „Neue Aufgabe generieren" auf. */
-const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }];
+const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }, { v: 'eigen', t: 'Eigene Aufgabe' }];
+/** Stellung des Schalters oben: Erkundung, Training oder Eingabe der eigenen Aufgabe */
+function ansichtWert(){ return ERK.an ? 'erk' : (S.mode === 'manuell' ? 'eigen' : 'train'); }
+/** Der Schalter oben; der Knopf „✎ Eigene Aufgabe" stellt ihn ebenfalls um. */
+function ansichtSetzen(v){
+  if (v === 'erk'){ erkundungSchalten(true); return; }
+  S.mode = (v === 'eigen') ? 'manuell' : 'auto';
+  if (ERK.an) erkundungSchalten(false);
+  else { paintMode(); safe(save); }
+}
 /* link: die Angaben des Links beim Laden - die erste Aufgabe schreibt die URL neu */
 const ERK = { an: false, ui: null, schluessel: null, begonnen: false, link: new URLSearchParams(location.search) };
 const ERK_OPT = {
@@ -2942,10 +2959,14 @@ function paintMode(){
   if (box) box.style.display = eigen ? '' : 'none';
   const mb = $('#manualBtn');
   if (mb){ mb.classList.toggle('on', eigen); mb.setAttribute('aria-expanded', eigen ? 'true' : 'false'); }
+  /* Eigene Aufgabe: Aufgabentypen und Schwierigkeit aus (CSS) */
+  document.body.classList.toggle('eigen-an', eigen);
   /* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
   document.body.classList.toggle('erk-an', ERK.an);
   const eb = $('#erkBox');
   if (eb) eb.hidden = !ERK.an;
+  const ar = $('#ansichtRow');
+  if (ar && !ar.hidden) safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
 }
 /* ---------- Erkundung ---------- */
 function erkDa(){ return !!(window.Raumskizze && window.Raumskizze.baue && $('#erkSkizze')); }
@@ -2994,16 +3015,16 @@ function erkundungSchalten(an){
   if (ERK.an && !ERK.begonnen){ ERK.begonnen = true; safe(() => ERK.ui.startObjekte()); }
   paintMode();
   if (ERK.ui) ERK.ui.zeigen(ERK.an);
-  safe(() => paintSegSwitch($('#segAnsicht'), () => (ERK.an ? 'erk' : 'train')));
+  safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
   /* Was im Verborgenen neu gesetzt wurde (Sprachwechsel), sitzt jetzt richtig */
   if (!ERK.an) $$('.seg-switch').forEach(h => safe(() => moveGlider(h)));
   safe(save);
 }
 function erkVerdrahten(){
-  const row = $('#modeRow');
+  const row = $('#ansichtRow');
   if (!row || !erkDa()) return;                 /* ohne raumskizze.js: kein Schalter */
   row.hidden = false;
-  buildSegSwitch($('#segAnsicht'), 'ansicht', ANSICHTEN, () => (ERK.an ? 'erk' : 'train'), v => erkundungSchalten(v === 'erk'));
+  buildSegSwitch($('#segAnsicht'), 'ansicht', ANSICHTEN, ansichtWert, ansichtSetzen);
   const r = $('#erkReset');
   if (r) r.addEventListener('click', () => { erkAusAufgabe(); safe(save); });
 }
@@ -3074,6 +3095,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3135,6 +3178,25 @@ function manualField(row, f, id, pz){
     row.appendChild(tf);
     return;
   }
+  if (f.t === 'spurpt'){
+    /* Spurpunkt auf einer Achse: nur die eine Koordinate ist frei, die beiden
+       Nullen stehen fest (grau, nicht änderbar). */
+    const w = el('span', { class: 'ptin' });
+    w.appendChild(el('span', { class: 'qz-lbl' }, '\\(' + spurName(f.achse) + '\\)'));
+    w.appendChild(el('span', { class: 'pb' }, '('));
+    const cur = manVal(id, f.k, f.def);
+    for (let i = 0; i < 3; i++){
+      if (i) w.appendChild(el('span', { class: 'psep' }, S.sep === ';' ? ';' : '|'));
+      const inp = numField();
+      inp.id = 'man_' + f.k + '_' + i;
+      if (i === f.achse) inp.value = String(cur);
+      else { inp.value = '0'; inp.disabled = true; inp.classList.add('null-fest'); inp.setAttribute('aria-label', T('fest: 0', 'fixed: 0')); }
+      w.appendChild(inp);
+    }
+    w.appendChild(el('span', { class: 'pb' }, ')'));
+    row.appendChild(w);
+    return;
+  }
   if (f.t === 'ptvar'){
     /* Punkt, bei dem einzelne Koordinaten als Buchstabe eingetragen werden dürfen */
     const w = el('span', { class: 'ptin' });
@@ -3159,6 +3221,9 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
   } else if (f.t === 'sel'){
@@ -3171,7 +3236,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -3205,6 +3270,12 @@ function manualRead(id){
         if (!P) throw new Error(T('Die Funktionsgleichung ließ sich nicht lesen. Beispiel: x^3 - 3x^2 + 2',
                                   'Could not read the function. Example: x^3 - 3x^2 + 2'));
         v[f.k] = P; v[f.k + 'Text'] = roh;
+        continue;
+      }
+      if (f.t === 'spurpt'){
+        const x = parseNum($('#man_' + f.k + '_' + f.achse).value);
+        if (x === null) throw new Error(T('Bitte die Koordinate von \\(' + spurName(f.achse) + '\\) eintragen.', 'Please enter the coordinate of \\(' + spurName(f.achse) + '\\).'));
+        v[f.k] = x;
         continue;
       }
       if (f.t === 'ptvar'){
@@ -5503,6 +5574,9 @@ const G1 = { t: 'line', name: 'g', label: 'Gerade', kp: 'gp', ku: 'gu', def: { p
 const G2S = { t: 'line', name: 'h', label: 'Gerade', kp: 'hp', ku: 'hu', def: { p: [1, 0, 2], u: [0, 1, 2] } };
 const G2P = { t: 'line', name: 'h', label: 'Gerade', kp: 'hp', ku: 'hu', def: { p: [1, 1, 4], u: [4, 2, 0] } };
 const Q_PT = F_PT('Q', 'zu prüfender Punkt \\(Q\\)', 'Q', [3, 2, 2]);
+/** Spurpunkt auf der k-ten Achse; die Beschriftung folgt der Achsenschreibweise (x-Achse oder x₁-Achse) */
+const F_SP = (k, achse, d) => ({ k: k, t: 'spurpt', achse: achse, def: d,
+  get label(){ return T('Spurpunkt auf der \\(' + axName(achse) + '\\)-Achse', 'Trace point on the \\(' + axName(achse) + '\\)-axis'); } });
 const ACHSE = { k: 'k', t: 'sel', label: 'Achse', def: '0', opts: ACHS_OPTS };
 const MANUAL = [
   { id: 'par.pu',   name: 'Parameterform aus Punkt und zwei Spannvektoren', fields: [
@@ -5523,9 +5597,7 @@ const MANUAL = [
       F_P('p', 'Punkt', [1, 0, 2]), F_P('n', 'Normalenvektor', [1, 2, 2])] },
   { id: 'koo.vp',   name: 'Koordinatenform aus der Parameterform', fields: [E_PAR] },
   { id: 'koo.vn',   name: 'Koordinatenform aus der Normalenform', fields: [E_NOR] },
-  { id: 'koo.spur', name: 'Koordinatenform aus den Spurpunkten', fields: [
-      F_N('sx', 'Achsenabschnitt auf der 1. Achse', 3), F_N('sy', 'Achsenabschnitt auf der 2. Achse', 2),
-      F_N('sz', 'Achsenabschnitt auf der 3. Achse', 6)] },
+  { id: 'koo.spur', name: 'Koordinatenform aus den Spurpunkten', fields: [F_SP('sx', 0, 3), F_SP('sy', 1, 2), F_SP('sz', 2, 6)] },
   { id: 'spur.koo', name: 'Spurpunkt aus der Koordinatenform', fields: [E_KOO, ACHSE] },
   { id: 'spur.nor', name: 'Spurpunkt aus der Normalenform', fields: [E_NOR, ACHSE] },
   { id: 'spur.par', name: 'Spurpunkt aus der Parameterform', fields: [E_PAR, ACHSE] },

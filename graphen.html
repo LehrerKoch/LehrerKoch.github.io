@@ -199,8 +199,20 @@ html.dark .erkl-kopf .erkl-loesung{ color:#ef5350; }
 .erkl-kreis svg{ display:block; width:100%; height:auto; }
 .erkl-doppel .erkl-bild{ flex:1 1 300px; margin:0; }
 #erklInhalt .erkl-bild > .xachse-zeile{ margin:0 auto 4px; }
-.fn-plot .fn-bogen{ stroke:#ef6c00; stroke-width:4; stroke-linecap:round; fill:none; }
-html.dark .fn-plot .fn-bogen{ stroke:#ffa726; }
+.fn-plot .fn-bogen{ stroke:#fb8c00; stroke-width:4; stroke-linecap:round; fill:none; }
+html.dark .fn-plot .fn-bogen{ stroke:#ffb74d; }
+/* Einheitskreis: der Bogen dünner, der Winkel zur positiven x-Achse markiert,
+   P lässt sich ziehen; im Graphen die rote Strecke etwas dicker */
+.einheitskreis .fn-bogen{ stroke-width:2.6; }
+.einheitskreis .uk-winkel{ fill:rgba(93, 106, 118, .14); stroke:#5d6a76; stroke-width:1.4; }
+html.dark .einheitskreis .uk-winkel{ fill:rgba(170, 182, 194, .16); stroke:#aab6c2; }
+.einheitskreis circle.uk-p{ stroke:#fff; stroke-width:2; }
+html.dark .einheitskreis circle.uk-p{ stroke:#1b2026; }
+.uk-zieh{ touch-action:none; cursor:grab; -webkit-user-select:none; user-select:none; }
+.uk-zieh.zieht{ cursor:grabbing; }
+.fn-plot .fn-tangente.dick{ stroke-width:3.4; stroke-linecap:round; }
+/* zu breite Wertetabellen: in zwei Hälften untereinander */
+.wt-tab.geteilt.zweite{ margin-top:8px; }
 .fn-plot .fn-kurve2.gestr{ stroke-dasharray:8 5; }
 .einheitskreis .fn-tangente{ stroke-width:3; }
 /* Erkundung: die Kacheln bleiben sichtbar (aufgaben.css blendet #topControls sonst aus) */
@@ -619,7 +631,7 @@ function achsZahl(t){
   return (r < 0 ? '−' : '') + (EN() ? s : s.replace('.', ','));
 }
 const ERSATZ = { 'fn-kurve': '#2e7d32', 'fn-gerade': '#1565c0', 'fn-tangente': '#c62828', 'fn-hilf': '#8a97a5', 'fn-erg': '#c62828', 'fn-lot': '#9aa59a',
-                 'fn-bogen': '#ef6c00', 'fn-kurve2': '#6a3fb5' };
+                 'fn-bogen': '#fb8c00', 'fn-kurve2': '#6a3fb5' };
 function ersatz(cls){ const k = String(cls || '').split(/\s+/).filter(c => ERSATZ[c]); return k.length ? ERSATZ[k[0]] : '#2e7d32'; }
 /** Punkte eines Graphen; null trennt die Äste (Polstellen, Lücken) */
 function kurvenPunkte(f, v, n){
@@ -1568,7 +1580,10 @@ function bereicheZeigen(){
   $id('zeichenBereich').hidden = leer || art !== 'zeichnen';
   $id('zbZeichnen').hidden = MC_AUF;
   $id('amBox').hidden = leer;
-  $id('nextTaskBtn').hidden = leer || !(MC_AUF && MC && MC.fertig);
+  /* nach einer richtigen Antwort im automatischen Modus kommt die nächste Aufgabe
+     von selbst - ohne Knopf, der sonst kurz alles darunter verschöbe */
+  const autoWeiter = !!(MC && MC.fertig && MC.gewaehlt >= 0 && MC.opts[MC.gewaehlt] && MC.opts[MC.gewaehlt].ok && window.abAutoAn && abAutoAn());
+  $id('nextTaskBtn').hidden = leer || !(MC_AUF && MC && MC.fertig) || autoWeiter;
   $id('hilfeZeile').hidden = leer;
   $id('erklBox').hidden = leer;
   /* „Prüfen“ beim Zeichnen: bei den Zeichenknöpfen, solange noch nicht verglichen */
@@ -2217,6 +2232,29 @@ function werteTabelle(liste, klick){
     + werte.map((t, i) => '<td data-i="' + i + '">\\(' + t + '\\)</td>').join('') + '</tr>';
   return { html: '<table class="wt-tab' + (klick ? ' wt-klick' : '') + '"><tbody>' + zeile('x', xs) + zeile('f(x)', ys) + '</tbody></table>', gerundet: gerundet };
 }
+/** Wertetabellen, die nicht in ihren Kasten passen (schmale Bildschirme), in
+    zwei Hälften untereinander - immer an derselben Stelle, nichts wird kleiner.
+    Die Zellen sind schon gesetzt (MathJax) und werden nur verteilt. */
+function tabellenTeilen(host, versuch){
+  if (!host) return;
+  host.querySelectorAll('table.wt-tab:not(.geteilt)').forEach(tab => {
+    /* noch nicht gesetzt (MathJax lädt noch): später noch einmal messen */
+    if (tab.textContent.indexOf('\\(') >= 0){
+      if ((versuch || 0) < 40) setTimeout(() => tabellenTeilen(host, (versuch || 0) + 1), 150);
+      return;
+    }
+    const verf = tab.parentNode.clientWidth;
+    if (!verf || tab.getBoundingClientRect().width <= verf + 0.5) return;
+    const n = tab.rows[0].cells.length - 1;
+    if (n < 4) return;
+    const m = Math.ceil(n / 2), zweite = tab.cloneNode(true);
+    [...tab.rows].forEach(r => { while (r.cells.length > m + 1) r.deleteCell(m + 1); });
+    [...zweite.rows].forEach(r => { for (let i = 0; i < m; i++) r.deleteCell(1); });
+    tab.classList.add('geteilt');
+    zweite.classList.add('geteilt', 'zweite');
+    tab.after(zweite);
+  });
+}
 /** wie viele Hilfen es zur laufenden Aufgabe gibt */
 function hilfeAnzahl(){ return !AKT ? 0 : (AKT.art === 'erkennen' ? 2 : E.zh.length); }
 /** die bisher aufgedeckten Hilfen beim Zeichnen */
@@ -2246,7 +2284,7 @@ function hilfeMalen(){
   b.hidden = n === 0;
   b.textContent = HILFE === 0 ? T('Hilfe', 'Help') : (HILFE < n ? T('Mehr Hilfe', 'More help') : T('Mehr geht nicht', 'That is all the help there is'));
   b.disabled = HILFE >= n;
-  if (teile.length) mjTypeset([t]);
+  if (teile.length) mjTypeset([t]).then(() => tabellenTeilen(t));
 }
 
 /* ── 9. Spickzettel ─────────────────────────────────────────────────────────── */
@@ -2400,17 +2438,15 @@ function erklVon(id){
     }
     case 'sin':
     case 'cos': {
-      const sinus = id === 'sin', x0 = PI / 3, y0 = F.fn(x0);
+      const sinus = id === 'sin';
       const von = sinus ? [0, 1] : [PI / 2, 1], nach = sinus ? [PI / 2, 1] : [0, 1];
-      return [{ view: v, kreis: { art: id, x: x0 }, kurven: [gruen],
-          strecken: [{ a: [0, 0], b: [x0, 0], cls: 'fn-bogen' }, { a: [x0, 0], b: [x0, y0], cls: 'fn-tangente' }],
-          punkte: [rot(x0, y0, false)],
+      return [Object.assign(kreisBild(id, ERKL_KX != null ? ERKL_KX : PI / 3), {
           text: sinus
             ? ['Ein Punkt P läuft auf dem Einheitskreis (Radius 1) gegen den Uhrzeigersinn. Ist er den Bogen \\(x\\) weit gelaufen (orange), ist seine Höhe \\(\\sin(x)\\) (rot). Trägt man diese Höhe über \\(x\\) ab, entsteht die Sinuskurve: Sie startet bei 0, erreicht bei \\(\\tfrac{\\pi}{2}\\) ihr Maximum 1, ist bei \\(\\pi\\) wieder 0 und läuft dann unter die Achse.',
                'A point P runs anticlockwise around the unit circle (radius 1). When it has travelled the arc \\(x\\) (orange), its height is \\(\\sin(x)\\) (red). Plotting this height above \\(x\\) gives the sine curve: it starts at 0, reaches its maximum 1 at \\(\\tfrac{\\pi}{2}\\), is 0 again at \\(\\pi\\) and then goes below the axis.']
             : ['Beim Kosinus nimmt man vom Punkt P auf dem Einheitskreis nicht die Höhe, sondern den Wert nach rechts (rot) - nach dem Bogen \\(x\\) (orange). Bei \\(x = 0\\) liegt P ganz rechts, deshalb startet der Kosinus oben bei 1. Bei \\(\\tfrac{\\pi}{2}\\) ist P ganz oben, der Wert nach rechts ist 0; bei \\(\\pi\\) liegt P ganz links: −1.',
                'For the cosine, you take not the height of point P on the unit circle but its value to the right (red) - after the arc \\(x\\) (orange). At \\(x = 0\\), P is on the far right, so the cosine starts at the top at 1. At \\(\\tfrac{\\pi}{2}\\), P is at the very top, the value to the right is 0; at \\(\\pi\\), P is on the far left: −1.'],
-          legende: legende(' - orange: der Bogen \\(x\\) - rot: \\(' + (sinus ? '\\sin' : '\\cos') + '(x)\\) als Strecke', ' - orange: the arc \\(x\\) - red: \\(' + (sinus ? '\\sin' : '\\cos') + '(x)\\) as a segment') },
+          legende: legende(' - orange: der Bogen \\(x\\) - rot: \\(' + (sinus ? '\\sin' : '\\cos') + '(x)\\) als Strecke', ' - orange: the arc \\(x\\) - red: \\(' + (sinus ? '\\sin' : '\\cos') + '(x)\\) as a segment') }),
         { titel: ['Sinus und Kosinus: um π/2 verschoben', 'Sine and cosine: shifted by π/2'], view: v, kurven: [blau(sinus ? Math.cos : Math.sin), gruen],
           strecken: [{ a: von, b: nach, cls: 'fn-tangente' }], punkte: [bl(von[0], von[1]), rot(nach[0], nach[1], false)],
           text: sinus
@@ -2437,6 +2473,54 @@ function erklVon(id){
   }
   return null;
 }
+/** erstes Bild der Erklärung bei Sinus und Kosinus: Einheitskreis und Graph zur Stelle x
+    (P lässt sich im Kreis ziehen, siehe kreisZiehen) */
+function kreisBild(id, x){
+  const F = GR[id], y = F.fn(x);
+  return { view: VIEW, kreis: { art: id, x: x }, kurven: [{ f: F.fn, cls: 'fn-kurve' }],
+    strecken: [{ a: [0, 0], b: [x, 0], cls: 'fn-bogen' }, { a: [x, 0], b: [x, y], cls: 'fn-tangente dick' }],
+    punkte: [{ x: x, y: y, cls: 'fn-erg', r: 5, name: null }] };
+}
+/** Punkt P auf dem Einheitskreis ziehen. box hält das SVG (es wird beim Ziehen
+    neu gesetzt, darum hängt alles an box). holeX() liefert die Stelle, neu(x)
+    setzt sie, bereich() die Grenzen, fertig() nach dem Loslassen. Die Stelle
+    läuft stetig weiter (mehr als eine Umdrehung, soweit der Bereich reicht);
+    nahe bei Vielfachen von π/12 rastet sie dort ein, sonst in 0,05er-Schritten. */
+function kreisZiehen(box, holeX, neu, bereich, fertig){
+  if (!box || box._ukZiehen) return;
+  box._ukZiehen = true;
+  box.classList.add('uk-zieh');
+  let zieht = false;
+  const winkel = ev => {
+    const svg = box.querySelector('svg.einheitskreis');
+    if (!svg) return null;
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const qx = (ev.clientX - r.left) * 240 / r.width - 120, qy = 120 - (ev.clientY - r.top) * 240 / r.height;
+    return Math.hypot(qx, qy) < 16 ? null : Math.atan2(qy, qx);
+  };
+  const setze = ev => {
+    const t = winkel(ev);
+    if (t == null) return;
+    const [lo, hi] = bereich(), alt = holeX();
+    let x = t + 2 * PI * Math.round((alt - t) / (2 * PI));
+    const k = Math.round(x / (PI / 12));
+    x = Math.abs(x - k * PI / 12) < 0.035 ? k * PI / 12 : Math.round(x / 0.05) * 0.05;
+    x = Math.max(lo, Math.min(hi, x));
+    if (Math.abs(x - alt) > 1e-9) neu(x);
+  };
+  box.addEventListener('pointerdown', ev => {
+    if ((ev.button != null && ev.button !== 0) || winkel(ev) == null) return;
+    zieht = true;
+    box.classList.add('zieht');
+    try { box.setPointerCapture(ev.pointerId); } catch (e) {}
+    ev.preventDefault();
+    setze(ev);
+  });
+  box.addEventListener('pointermove', ev => { if (zieht) setze(ev); });
+  const ende = () => { if (!zieht) return; zieht = false; box.classList.remove('zieht'); if (fertig) fertig(); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => box.addEventListener(e, ende));
+}
 /** Einheitskreis: Punkt P nach dem Bogen x; art sin: Höhe, cos: Wert nach rechts, tan: Strecke auf der Tangente bei 1 */
 function kreisSVG(art, x){
   const C = 120, R = 80, px = C + R * Math.cos(x), py = C - R * Math.sin(x);
@@ -2445,11 +2529,18 @@ function kreisSVG(art, x){
     + '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" stroke="#8a97a5" stroke-width="1.6"/>'
     + '<g class="fn-zahl" fill="#667" font-size="15" font-family="Calibri,sans-serif"><text x="' + (C + R + 3) + '" y="' + (C + 15) + '">1</text><text x="' + (C - R - 3) + '" y="' + (C + 15) + '" text-anchor="end">−1</text>'
     + '<text x="' + (C - 5) + '" y="' + (C - R - 4) + '" text-anchor="end">1</text></g>';
+  /* der Winkel zwischen der positiven x-Achse und dem Strahl zu P (ohne Beschriftung) */
+  if (Math.abs(x) > 0.02){
+    const rw = 22, w = Math.max(-2 * PI + 1e-3, Math.min(2 * PI - 1e-3, x)), nw = Math.max(2, Math.ceil(Math.abs(w) / 0.08));
+    let dw = 'M' + C + ' ' + C;
+    for (let i = 0; i <= nw; i++){ const t = w * i / nw; dw += 'L' + (C + rw * Math.cos(t)).toFixed(1) + ' ' + (C - rw * Math.sin(t)).toFixed(1); }
+    s += '<path class="uk-winkel" d="' + dw + 'Z" fill="rgba(93,106,118,.14)" stroke="#5d6a76" stroke-width="1.4"/>';
+  }
   /* der Bogen x (orange): vom Punkt (1|0) aus, positiv gegen den Uhrzeigersinn */
   const n = Math.max(2, Math.ceil(Math.abs(x) / 0.05));
   let d = '';
   for (let i = 0; i <= n; i++){ const t = x * i / n; d += (i ? 'L' : 'M') + (C + R * Math.cos(t)).toFixed(1) + ' ' + (C - R * Math.sin(t)).toFixed(1); }
-  s += '<path class="fn-bogen" d="' + d + '" fill="none" stroke="#ef6c00" stroke-width="4"/>';
+  s += '<path class="fn-bogen" d="' + d + '" fill="none" stroke="#fb8c00" stroke-width="2.6"/>';
   s += '<line class="fn-hilf" stroke="#8a97a5" x1="' + C + '" y1="' + C + '" x2="' + px.toFixed(1) + '" y2="' + py.toFixed(1) + '"/>';
   if (art === 'sin'){
     s += '<line class="fn-lot" stroke="#9aa59a" x1="' + px.toFixed(1) + '" y1="' + C + '" x2="' + C + '" y2="' + C + '"/>'
@@ -2468,7 +2559,7 @@ function kreisSVG(art, x){
       s += '<line class="fn-tangente" stroke="#c62828" stroke-width="3" x1="' + (C + R) + '" y1="' + C + '" x2="' + (C + R) + '" y2="' + ty.toFixed(1) + '"/>';
     }
   }
-  s += '<circle class="fn-pkt fn-erg" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="5"/>'
+  s += '<circle class="fn-pkt fn-erg uk-p" cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="6.5"/>'
     + '<text class="fn-pname fn-erg" font-weight="bold" font-style="italic" font-size="16" x="' + (px + (Math.cos(x) >= 0 ? 8 : -8)).toFixed(1) + '" y="' + (py - 8).toFixed(1)
     + '" text-anchor="' + (Math.cos(x) >= 0 ? 'start' : 'end') + '">P</text>';
   return s + '</svg>';
@@ -2484,7 +2575,7 @@ function erklBildHTML(b, xpi, unterBild){
     + (b.text ? '<p class="erkl-text">' + TT(b.text) + '</p>' : '');
 }
 /* x-Achse in der Erklärung: eigener Schalter, sinnvoller Standard je Funktion */
-let ERKL_XA = null, ERKL_ID = null;
+let ERKL_XA = null, ERKL_ID = null, ERKL_KX = null;   /* ERKL_KX: die Stelle, zu der P im Einheitskreis gezogen wurde */
 function xaStandard(id){ return (id === 'sin' || id === 'cos' || id === 'tan') ? 'pi' : 'eins'; }
 function xaSchalter(name, wert){
   return '<div class="xachse-zeile"><span class="az-name">' + T('x-Achse:', 'x-axis:') + '</span><div class="seg klein">'
@@ -2496,8 +2587,8 @@ function xaSchalter(name, wert){
 function erklaerungZeigen(offen, still){
   const box = $id('erklBox');
   if (!box || !AKT) return;
+  if (ERKL_ID !== AKT.id){ ERKL_ID = AKT.id; ERKL_XA = xaStandard(AKT.id); ERKL_KX = null; }
   const F = GR[AKT.id], bilder = E.ek ? erklVon(F.id) : null;
-  if (ERKL_ID !== F.id){ ERKL_ID = F.id; ERKL_XA = xaStandard(F.id); }
   box.hidden = false;
   erklKopfMalen();
   if (!still) box.open = offen !== false;
@@ -2511,6 +2602,19 @@ function erklaerungZeigen(offen, still){
     ERKL_XA = r.value;
     erklaerungZeigen(true, true);
   }));
+  /* Einheitskreis: P ziehen, Kreis und Graph zeigen die neue Stelle (der Text bleibt) */
+  const dop = host.querySelector('.erkl-doppel');
+  if (dop && bilder && bilder[0] && bilder[0].kreis){
+    const kx = bilder[0].kreis.x;
+    if (ERKL_KX == null) ERKL_KX = kx;
+    kreisZiehen(dop.querySelector('.erkl-kreis'), () => ERKL_KX, x => {
+      ERKL_KX = x;
+      const b = kreisBild(F.id, x);
+      dop.querySelector('.erkl-kreis').innerHTML = kreisSVG(F.id, x);
+      const svg = dop.querySelector('.erkl-bild svg.fn-plot');
+      if (svg) svg.outerHTML = plot(Object.assign({}, b, { hoehe: VIEW_H, xpi: ERKL_XA === 'pi', label: T('Merkhilfe am Graphen', 'Memory aid on the graph') }));
+    }, () => [VIEW[0], VIEW[1]]);
+  }
   mjTypeset([host]);
 }
 
@@ -2610,7 +2714,7 @@ function erkHerleitung(id, x){
       /* Stellen der Wertetabelle wie π/4 genau, glatte Werte mit „=“ */
       const w = werte2(F).find(v => Math.abs(v[1] - x) < 1e-5), bx = w && w[0] ? '\\(' + w[0] + '\\)' : zx;
       const gl = def && Math.abs(rund(y, 2) - y) < 1e-9 ? '=' : '≈';
-      return { svg: kreisSVG(id, x), strecken: def ? [{ a: [0, 0], b: [x, 0], cls: 'fn-bogen' }, rotS([x, 0], [x, y])] : [{ a: [0, 0], b: [x, 0], cls: 'fn-bogen' }],
+      return { svg: kreisSVG(id, x), strecken: def ? [{ a: [0, 0], b: [x, 0], cls: 'fn-bogen' }, { a: [x, 0], b: [x, y], cls: 'fn-tangente dick' }] : [{ a: [0, 0], b: [x, 0], cls: 'fn-bogen' }],
         text: def ? ['Nach dem Bogen \\(x\\) = ' + bx + ' (orange) auf dem Einheitskreis ist ' + art[0] + ' von P gleich \\(\\' + id + '(x)\\) ' + gl + ' ' + zy + ' (rot) - im Graphen über \\(x\\) abgetragen.',
                      'After the arc \\(x\\) = ' + bx + ' (orange) on the unit circle, ' + art[1] + ' of P equals \\(\\' + id + '(x)\\) ' + gl + ' ' + zy + ' (red) - plotted above \\(x\\) in the graph.']
                   : ['Hier trifft der Strahl die Tangente nicht - der Tangens ist nicht definiert.', 'Here the ray does not meet the tangent - the tangent is not defined.'] };
@@ -2691,6 +2795,17 @@ function erkTextHoehe(){
   /* auf ganze Pixel aufgerundet - sonst schwankt die Höhe um Bruchteile */
   t.style.minHeight = hoch ? Math.ceil(Math.max(hoch, t.getBoundingClientRect().height) - 1e-3) + 'px' : '';
 }
+/* andere Breite: die Wertetabellen neu einteilen (ganz oder in zwei Hälften) */
+let TAB_UHR = null;
+function tabellenNeuSpaeter(){
+  clearTimeout(TAB_UHR);
+  TAB_UHR = setTimeout(() => {
+    const tab = document.querySelector('#erkInhalt .erk-tab');
+    if (ERK.an && tab){ tab._id = null; erkZeichnen(); }
+    const h = $id('hilfeText');
+    if (h && h.querySelector('table.wt-tab')) hilfeMalen();
+  }, 250);
+}
 let ERK_MESS_UHR = null;
 function erkTextHoeheSpaeter(){
   if (ERK_MESS_UHR) clearTimeout(ERK_MESS_UHR);
@@ -2733,6 +2848,9 @@ function erkAufbauen(){
     if (w) erkSpringe(w[1]);
   });
   host.appendChild(info);
+  /* P im Einheitskreis ziehen: die Stelle x wandert mit */
+  kreisZiehen(info.querySelector('.erk-kreis'), () => ERK.x, x => { ERK.x = x; if (ERK_X){ ERK_X.stop(); ERK_X.setze(x); } erkZeichnen(); },
+    () => erkBereich(ERK.id), () => urlMerken());
   erkZeichnen();
   erkTextHoehe();
 }
@@ -2766,7 +2884,14 @@ function erkZeichnen(){
   const tab = host.querySelector('.erk-tab');
   tab.hidden = !E.et;
   if (E.et){
-    if (tab._id !== ERK.id){ tab._id = ERK.id; textSofort(tab, werteTabelle(liste, true).html); }
+    if (tab._id !== ERK.id){
+      tab._id = ERK.id; tab._text = null;
+      textSofort(tab, werteTabelle(liste, true).html);
+      tabellenTeilen(tab);
+      /* lädt MathJax noch, sind die Zellen erst danach gefüllt */
+      const M = window.MathJax, spaeter = () => setTimeout(() => tabellenTeilen(tab), 30);
+      if (M && M.startup && M.startup.promise) M.startup.promise.then(spaeter, spaeter);
+    }
     tab.querySelectorAll('td[data-i]').forEach(td => {
       const w = liste[+td.dataset.i];
       td.classList.toggle('rot', !!w && Math.abs(w[1] - x) < 1e-5);
@@ -2956,6 +3081,7 @@ function verdrahten(){
   let schriftJetzt = kartenSchrift();
   window.addEventListener('resize', () => {
     alleSkalieren(); kachelSpalten(); kachelTexteEinpassen(); if (ERK.an) erkTextHoeheSpaeter();
+    tabellenNeuSpaeter();
     if (kartenSchrift() !== schriftJetzt){ schriftJetzt = kartenSchrift(); aufgabenBilderNeu(); }
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { alleSkalieren(); kachelTexteEinpassen(); }).catch(() => {});
@@ -2984,7 +3110,7 @@ function start(){
     an: AUTO_AN,
     naechste: () => naechsteAufgabe(),
     moeglich: () => MC_AUF,
-    gemerkt: an => { AUTO_AN = an; urlMerken(); }
+    gemerkt: an => { AUTO_AN = an; urlMerken(); bereicheZeigen(); }
   });
   /* Erkundung | Training - nur mit aufgaben.js (sonst bleibt der Schalter verborgen) */
   let gestartet = false;

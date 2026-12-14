@@ -101,6 +101,7 @@ html.dark .mc-meld.ok{ color:#81c784; } html.dark .mc-meld.err{ color:#ef9a9a; }
   margin:10px 0 2px; box-shadow:0 2px 5px var(--ab-schatten, rgba(0,0,0,.15)); font-family:inherit; }
 #nextTaskBtn:hover{ filter:brightness(1.08); }
 #nextTaskBtn[hidden], #showSolutionBtn[hidden]{ display:none; }
+#nextTaskBtn.platz{ visibility:hidden; }
 
 /* ---- Erklärung unter der Aufgabe ---- */
 #erklBox[hidden]{ display:none; }
@@ -1438,6 +1439,12 @@ function leerZeigen(){
   const fertig = MC_AUF && MC && MC.fertig;
   $id('showSolutionBtn').hidden = leer || fertig;
   $id('nextTaskBtn').hidden = leer || !fertig;
+  /* nach einer richtigen Antwort im automatischen Modus kommt die nächste Karte
+     von selbst: der Knopf bleibt unsichtbar, sein Platz (vorher „Lösung
+     anzeigen“) bleibt frei - so verschiebt sich nichts */
+  const autoWeiter = !!(fertig && MC.gewaehlt >= 0 && MC.opts[MC.gewaehlt] && MC.opts[MC.gewaehlt].ok && window.abAutoAn && abAutoAn());
+  $id('nextTaskBtn').classList.toggle('platz', autoWeiter);
+  $id('nextTaskBtn').tabIndex = autoWeiter ? -1 : 0;
 }
 
 function naechsteAufgabe(){
@@ -2183,7 +2190,7 @@ function start(){
     an: AUTO_AN,
     naechste: () => naechsteAufgabe(),
     moeglich: () => MC_AUF,
-    gemerkt: an => { AUTO_AN = an; urlMerken(); }
+    gemerkt: an => { AUTO_AN = an; urlMerken(); leerZeigen(); }
   });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

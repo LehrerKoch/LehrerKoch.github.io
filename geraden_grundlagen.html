@@ -75,12 +75,13 @@ html.dark .seed-zeile input[type=text]{ background:#1b2026; color:#e7eae8; borde
 
 /* ── obere Steuerung ── */
 /* Umschalter Training / Erkundung: mittig und nur so breit wie nötig */
-#modeRow{ display:flex; justify-content:center; margin:10px 0 8px; }
-#modeRow .seg-switch{ flex:0 0 auto; }
-#modeRow[hidden], #erkBox[hidden]{ display:none; }
+#ansichtRow{ display:flex; justify-content:center; margin:10px 0 8px; }
+#ansichtRow .seg-switch{ flex:0 0 auto; }
+#ansichtRow[hidden], #erkBox[hidden]{ display:none; }
 /* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
 body.erk-an #topControls, body.erk-an #genRow, body.erk-an #manualBox, body.erk-an #task,
 body.erk-an #taskNach, body.erk-an #genRow2{ display:none !important; }
+body.eigen-an #topControls{ display:none !important; }
 .erk-kopf{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:2px 0 10px; }
 .erk-kopf .erk-hinweis{ flex:1 1 260px; font-size:.88em; color:var(--ab-leise); line-height:1.4; }
 .erk-kopf button{ margin:0; }
@@ -537,7 +538,7 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
   </div>
 </details>
 
-<div id="modeRow" hidden><div class="seg-switch" id="segAnsicht"></div></div>
+<div id="ansichtRow" hidden><div class="seg-switch" id="segAnsicht"></div></div>
 <div id="erkBox" hidden>
   <div class="erk-kopf">
     <span class="erk-hinweis" data-de="Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten." data-en="Type values or drag in the sketch. Your task in practice mode stays as it is.">Tippe Werte ein oder ziehe in der Skizze. Deine Aufgabe im Training bleibt dabei erhalten.</span>
@@ -545,6 +546,9 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
   </div>
   <div id="erkSkizze"></div>
 </div>
+
+<!-- Eigene Aufgabe: die Eingabe steht oben, Aufgabentypen und Schwierigkeit sind dann aus -->
+<div id="manualBox"></div>
 
 <div id="topControls">
   <div class="tc-item">
@@ -563,7 +567,6 @@ html.dark .form-block.hint{ animation-name:blinkHintDunkel; }
 </div>
 
 <div id="genRow"><button id="genBtn" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button><button id="manualBtn" class="btn-secondary" type="button" title="Eigene Aufgabe" data-de-title="Eigene Aufgabe" data-en-title="Your own task" aria-expanded="false" data-de='&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span>' data-en='&#9998;<span class="mb-text">&nbsp;Your own task</span>'>&#9998;<span class="mb-text">&nbsp;Eigene Aufgabe</span></button></div>
-<div id="manualBox"></div>
 
 <div class="task" id="task"></div>
 <!-- Lösung und Lösungsweg stehen unter der Aufgabe - wie auf den anderen Seiten. -->
@@ -2897,7 +2900,16 @@ function manualEntry(id){ return (typeof MANUAL === 'undefined') ? null : MANUAL
 /* Oben: Training (Aufgaben) oder Erkundung (Objekte frei eingeben und in
    der Skizze ziehen - raumskizze.js). Die eigene Aufgabe klappt der Knopf
    „✎ Eigene Aufgabe" neben „Neue Aufgabe generieren" auf. */
-const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }];
+const ANSICHTEN = [{ v: 'erk', t: 'Erkundung' }, { v: 'train', t: 'Training' }, { v: 'eigen', t: 'Eigene Aufgabe' }];
+/** Stellung des Schalters oben: Erkundung, Training oder Eingabe der eigenen Aufgabe */
+function ansichtWert(){ return ERK.an ? 'erk' : (S.mode === 'manuell' ? 'eigen' : 'train'); }
+/** Der Schalter oben; der Knopf „✎ Eigene Aufgabe" stellt ihn ebenfalls um. */
+function ansichtSetzen(v){
+  if (v === 'erk'){ erkundungSchalten(true); return; }
+  S.mode = (v === 'eigen') ? 'manuell' : 'auto';
+  if (ERK.an) erkundungSchalten(false);
+  else { paintMode(); safe(save); }
+}
 /* link: die Angaben des Links beim Laden - die erste Aufgabe schreibt die URL neu */
 const ERK = { an: false, ui: null, schluessel: null, begonnen: false, link: new URLSearchParams(location.search) };
 const ERK_OPT = {
@@ -2912,10 +2924,14 @@ function paintMode(){
   if (box) box.style.display = eigen ? '' : 'none';
   const mb = $('#manualBtn');
   if (mb){ mb.classList.toggle('on', eigen); mb.setAttribute('aria-expanded', eigen ? 'true' : 'false'); }
+  /* Eigene Aufgabe: Aufgabentypen und Schwierigkeit aus (CSS) */
+  document.body.classList.toggle('eigen-an', eigen);
   /* Erkundung: Aufgabe und ihre Bedienung ruhen, die Skizze steht da */
   document.body.classList.toggle('erk-an', ERK.an);
   const eb = $('#erkBox');
   if (eb) eb.hidden = !ERK.an;
+  const ar = $('#ansichtRow');
+  if (ar && !ar.hidden) safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
 }
 /* ---------- Erkundung ---------- */
 function erkDa(){ return !!(window.Raumskizze && window.Raumskizze.baue && $('#erkSkizze')); }
@@ -2964,16 +2980,16 @@ function erkundungSchalten(an){
   if (ERK.an && !ERK.begonnen){ ERK.begonnen = true; safe(() => ERK.ui.startObjekte()); }
   paintMode();
   if (ERK.ui) ERK.ui.zeigen(ERK.an);
-  safe(() => paintSegSwitch($('#segAnsicht'), () => (ERK.an ? 'erk' : 'train')));
+  safe(() => paintSegSwitch($('#segAnsicht'), ansichtWert));
   /* Was im Verborgenen neu gesetzt wurde (Sprachwechsel), sitzt jetzt richtig */
   if (!ERK.an) $$('.seg-switch').forEach(h => safe(() => moveGlider(h)));
   safe(save);
 }
 function erkVerdrahten(){
-  const row = $('#modeRow');
+  const row = $('#ansichtRow');
   if (!row || !erkDa()) return;                 /* ohne raumskizze.js: kein Schalter */
   row.hidden = false;
-  buildSegSwitch($('#segAnsicht'), 'ansicht', ANSICHTEN, () => (ERK.an ? 'erk' : 'train'), v => erkundungSchalten(v === 'erk'));
+  buildSegSwitch($('#segAnsicht'), 'ansicht', ANSICHTEN, ansichtWert, ansichtSetzen);
   const r = $('#erkReset');
   if (r) r.addEventListener('click', () => { erkAusAufgabe(); safe(save); });
 }
@@ -3044,6 +3060,28 @@ function manVal(id, k, def){
   return (MANCUR && MANCUR.id === id && MANCUR.v[k] != null) ? MANCUR.v[k] : def;
 }
 function setVec(node, val){ if (val) $$('input', node).forEach((i, k) => { i.value = String(val[k]); }); }
+/** Name vor den Feldern einer eigenen Aufgabe („\vec{a} =", „x_0 ="): ausdrücklich
+    (f.vname) oder aus der Beschriftung links; Vektoren ohne Namen dort heißen wie
+    ihr Schlüssel (Stützvektor p, Richtungsvektor u, …). */
+function feldName(f){
+  const lab = String(f.label || '');
+  if (f.vname != null) return ((typeof f.vname === 'function') ? f.vname() : f.vname) || '';
+  if (f.t === 'vec' || f.t === 'vec2'){
+    const m = /\\vec\{([^{}]+)\}/.exec(lab);
+    if (m) return '\\vec{' + m[1] + '}';
+    return (/^[a-z]$/.test(f.k) && !/Startpunkt/.test(lab)) ? '\\vec{' + f.k + '}' : '';
+  }
+  /* „Stelle \(x_0\)" → x_0, „Faktor \(k\) mit …" → k - aber nicht
+     „Vorfaktor von \(x^2\)" oder „Abstand von \(Q\) in \(x\)-Richtung" */
+  const re = /\\\(([^]*?)\\\)/g;
+  let m;
+  while ((m = re.exec(lab))){
+    if (/(^|\s)(von|vor|in|an|auf)\s*$/.test(lab.slice(0, m.index))) continue;
+    const sym = m[1].trim();
+    return /^[A-Za-z](_\{?[A-Za-z0-9]+\}?)?$/.test(sym) ? sym : '';
+  }
+  return '';
+}
 function manualField(row, f, id, pz){
   const D = f.def || {};
   pz = pz || { n: 0 };
@@ -3129,6 +3167,9 @@ function manualField(row, f, id, pz){
     const w = (f.t === 'point') ? ptInput(f.name || '', 'man_' + f.k)
             : ((f.t === 'vec2' && typeof vecInput2 === 'function')
                ? vecInput2('man_' + f.k) : vecInput('man_' + f.k));
+    /* Der Name steht auch direkt vor den Feldern: „\vec{a} = (…)" */
+    const nm = (f.t === 'point') ? '' : feldName(f);
+    if (nm) row.appendChild(lblEl('\\(' + nm + ' =\\)'));
     row.appendChild(w);
     setVec(w, cur);
   } else if (f.t === 'sel'){
@@ -3141,7 +3182,7 @@ function manualField(row, f, id, pz){
     row.appendChild(s);
   } else {
     /* Zwischen den Namen und das Feld gehört ein Gleichheitszeichen. */
-    if (f.gleich !== false) row.appendChild(lblEl('\\(=\\)'));
+    if (f.gleich !== false){ const nm = feldName(f); row.appendChild(lblEl('\\(' + (nm ? nm + ' ' : '') + '=\\)')); }
     const n = numField(); n.id = 'man_' + f.k;
     if (cur != null) n.value = String(cur);
     row.appendChild(n);
@@ -3710,21 +3751,25 @@ const TYPES = [
       { id: 'pr', label: 'Punkt + Richtung', desc: 'Stützpunkt und Richtungsvektor sind gegeben' , stufe: 1},
       { id: 'zp', label: 'zwei Punkte',      desc: 'Gerade durch zwei gegebene Punkte' , stufe: 1}
     ] },
-  { id: 'pkt', name: 'Punkte einer Geraden',
-    hint: 'Punkt zu t · eigene Punkte · Punktprobe · fehlende Koordinate',
+  { id: 'pkt', name: 'Punkte angeben',
+    hint: 'Punkt zu t · eigene Punkte',
     subs: [
       { id: 'tp',   label: 'Punkt zu gegebenem Parameter', desc: 'Parameterwert einsetzen und Punkt berechnen' , stufe: 1},
-      { id: 'frei', label: 'eigene Punkte angeben',        desc: 'drei beliebige Punkte der Geraden nennen' , stufe: 2},
+      { id: 'frei', label: 'eigene Punkte angeben',        desc: 'drei beliebige Punkte der Geraden nennen' , stufe: 2}
+    ] },
+  { id: 'prb', name: 'Punktprobe',
+    hint: 'Punktprobe · Spurpunkte · fehlende Koordinate',
+    subs: [
       { id: 'prb',  label: 'Punktprobe',                   desc: 'liegt der Punkt auf der Geraden?' , stufe: 2},
-      { id: 'koo',  label: 'fehlende Koordinate',          desc: 'Punkt liegt auf g, eine Koordinate fehlt' , stufe: 3},
-      { id: 'spur', label: 'Spurpunkt',                    desc: 'Schnittpunkt mit einer Koordinatenebene' , stufe: 3}
+      { id: 'spur', label: 'Spurpunkte',                   desc: 'Schnittpunkt mit einer Koordinatenebene' , stufe: 3},
+      { id: 'koo',  label: 'fehlende Koordinate',          desc: 'Punkt liegt auf g, eine Koordinate fehlt' , stufe: 3}
     ] }
 ];
 
 /* ---------- Zustand ---------- */
 const DEF = Object.assign({}, NUMDEF, {
-  on:  { geq: true, pkt: true },
-  sub: { geq: { pr: true, zp: true }, pkt: { tp: true, frei: true, prb: true, koo: true, spur: true } }
+  on:  { geq: true, pkt: true, prb: true },
+  sub: { geq: { pr: true, zp: true }, pkt: { tp: true, frei: true }, prb: { prb: true, spur: true, koo: true } }
 });
 const PMAP = Object.assign({}, NUMMAP, { on: { q: 'on', t: 'j' }, sub: { q: 'sb', t: 'j' } });
 let S = URLSTATE.read(DEF, PMAP);
@@ -3732,8 +3777,22 @@ let S = URLSTATE.read(DEF, PMAP);
 /* Früher hieß die mittlere Stufe „Mittel" - alte Links sollen weiter gehen. */
 if (S.diff === 'mittel') S.diff = 'normal';
 S.on  = Object.assign({}, DEF.on, S.on);
+/* Punktprobe, Spurpunkte und fehlende Koordinate standen früher unter
+   „Punkte einer Geraden“ (pkt) - alte Links ziehen in den eigenen Typ um. */
+(function(){
+  const alt = (S.sub || {}).pkt || {};
+  const zogen = ['prb', 'spur', 'koo'].filter(k => alt[k] !== undefined);
+  if (zogen.length && !((S.sub || {}).prb)){
+    S.sub = S.sub || {};
+    S.sub.prb = {};
+    zogen.forEach(k => { S.sub.prb[k] = alt[k]; });
+    if (S.on && S.on.prb === undefined) S.on.prb = !!S.on.pkt && zogen.some(k => alt[k]);
+  }
+  if (S.sub && S.sub.pkt) ['prb', 'spur', 'koo'].forEach(k => { delete S.sub.pkt[k]; });
+})();
 S.sub = { geq: Object.assign({}, DEF.sub.geq, (S.sub || {}).geq),
-          pkt: Object.assign({}, DEF.sub.pkt, (S.sub || {}).pkt) };
+          pkt: Object.assign({}, DEF.sub.pkt, (S.sub || {}).pkt),
+          prb: Object.assign({}, DEF.sub.prb, (S.sub || {}).prb) };
 /* Beim Öffnen passen die Aufgabenarten zur eingestellten Stufe. */
 if (!typenVonHand) typenNachStufe(S.diff);
 
@@ -4087,7 +4146,7 @@ function genTP(m){
   if (V.zero(u)) throw new Error(T('Der Richtungsvektor darf nicht der Nullvektor sein.', 'The direction vector must not be the zero vector.'));
   const Q = V.add(p, V.mul(u, t));
   return {
-    id: 'pkt.tp', kap: T('Punkte einer Geraden', 'Points of a line'),
+    id: 'pkt.tp', kap: T('Punkte angeben', 'Stating points'),
     hdat: { p: p, u: u, t: t, Q: Q },
     q: T('Gegeben ist die Gerade \\(', 'Consider the line \\(') + lineTeX('g', p, u) + '\\).',
     ask: T('Berechne den Punkt \\(Q\\) von \\(g\\), der zum Parameterwert \\(', 'Calculate the point \\(Q\\) of \\(g\\) that belongs to the parameter value \\(') + par() + ' = ' + numTeX(t) + T('\\) gehört.', '\\).'),
@@ -4115,7 +4174,7 @@ function genFrei(m){
   if (V.zero(u)) throw new Error(T('Der Richtungsvektor darf nicht der Nullvektor sein.', 'The direction vector must not be the zero vector.'));
   const ts = [0, 1, -1], pts = ts.map(t => V.add(p, V.mul(u, t)));
   return {
-    id: 'pkt.frei', kap: T('Punkte einer Geraden', 'Points of a line'),
+    id: 'pkt.frei', kap: T('Punkte angeben', 'Stating points'),
     hdat: { p: p, u: u, pts: pts },
     q: T('Gegeben ist die Gerade \\(', 'Consider the line \\(') + lineTeX('g', p, u) + '\\).',
     ask: T('Gib drei verschiedene Punkte an, die auf \\(g\\) liegen.', 'State three different points that lie on \\(g\\).'),
@@ -4179,7 +4238,7 @@ function genProbe(m){
   }
   const varis = buildProbeVariants(p, u, P, drauf, t);
   return {
-    id: 'pkt.prb', kap: T('Punkte einer Geraden', 'Points of a line'),
+    id: 'pkt.prb', kap: T('Punktprobe', 'Point test'),
     hdat: { p: p, u: u, P: P, drauf: drauf },
     q: T('Gegeben sind die Gerade \\[', 'Consider the line \\[') + lineTeX('g', p, u) + T('\\] und der Punkt \\(', '\\] and the point \\(') + ptTeX('P', P) + '\\).',
     ask: T('Untersuche durch eine Punktprobe, ob \\(P\\) auf \\(g\\) liegt.', 'Use a point test to check whether \\(P\\) lies on \\(g\\).'),
@@ -4348,7 +4407,7 @@ function genKoo(m){
   });
 
   return {
-    id: 'pkt.koo', kap: T('Punkte einer Geraden', 'Points of a line'),
+    id: 'pkt.koo', kap: T('Punktprobe', 'Point test'),
     hdat: { p: p, u: u, t: t, P: P, unknown: unknown, bekannt: known[0] },
     q: T('Der Punkt \\(', 'The point \\(') + ptTx + T('\\) liegt auf der Geraden \\(', '\\) lies on the line \\(') + lineTeX('g', p, u) + '\\).',
     ask: T('Bestimme ', 'Find ') + (unknown.length === 1 ? T('den Wert von \\(a\\)', 'the value of \\(a\\)') : T('die Werte von \\(a\\) und \\(b\\)', 'the values of \\(a\\) and \\(b\\)')) + '.',
@@ -4385,7 +4444,7 @@ function genSpur(m){
   const o2 = [0, 1, 2].filter(i2 => i2 !== k);
   const SN = 'S_{' + axName(o2[0]) + axName(o2[1]) + '}';
   return {
-    id: 'pkt.spur', kap: T('Punkte einer Geraden', 'Points of a line'),
+    id: 'pkt.spur', kap: T('Punktprobe', 'Point test'),
     hdat: { p: p, u: u, k: k, t: loes.t, Sp: Sp, SN: SN },
     q: T('Gegeben ist die Gerade \\[', 'Consider the line \\[') + lineTeX('g', p, u) + '\\]',
     ask: T('Bestimme den Spurpunkt von \\(g\\) in der ', 'Find the trace point of \\(g\\) in the ') + koPlaneName(k) + '.',
@@ -4422,7 +4481,9 @@ function genSpur(m){
 
 /* ---------- Auswahl ---------- */
 const GENS = { 'geq.pr': genPR, 'geq.zp': genZP, 'pkt.tp': genTP, 'pkt.frei': genFrei,
-               'pkt.prb': genProbe, 'pkt.koo': genKoo, 'pkt.spur': genSpur };
+               'pkt.prb': genProbe, 'pkt.koo': genKoo, 'pkt.spur': genSpur,
+               /* eigener Typ „Punktprobe“ (dieselben Aufgaben wie früher unter pkt) */
+               'prb.prb': genProbe, 'prb.koo': genKoo, 'prb.spur': genSpur };
 
 function activeIds(){
   const out = [];
@@ -4632,7 +4693,7 @@ const MANUAL = [
       { k: 'B', t: 'point', name: 'B', label: 'Punkt \\(B\\)', def: [3, 3, 1] } ] },
   { id: 'pkt.tp', name: 'Punkt zu gegebenem Parameterwert', fields: [
       { t: 'line', name: 'g', label: 'Gerade', kp: 'p', ku: 'u', def: { p: [1, 2, 3], u: [2, 1, -1] } },
-      { k: 't', t: 'num', label: 'Parameterwert', def: 3 } ] },
+      { k: 't', t: 'num', label: 'Parameterwert', vname: () => parNr(0), def: 3 } ] },
   { id: 'pkt.frei', name: 'Eigene Punkte der Geraden angeben', fields: [
       { t: 'line', name: 'g', label: 'Gerade', kp: 'p', ku: 'u', def: { p: [1, 2, 3], u: [2, 1, -1] } } ] },
   { id: 'pkt.prb', name: 'Punktprobe', fields: [
@@ -4663,8 +4724,10 @@ Object.assign(WB, {
   'Stützpunkt und Richtungsvektor sind gegeben': 'base point and direction vector are given',
   'zwei Punkte': 'Two points',
   'Gerade durch zwei gegebene Punkte': 'line through two given points',
-  'Punkte einer Geraden': 'Points of a line',
-  'Punkt zu t · eigene Punkte · Punktprobe · fehlende Koordinate': 'Point for t · own points · point test · missing coordinate',
+  'Punkte angeben': 'Stating points',
+  'Punkt zu t · eigene Punkte': 'Point for t · own points',
+  'Punktprobe · Spurpunkte · fehlende Koordinate': 'Point test · trace points · missing coordinate',
+  'Spurpunkte': 'Trace points',
   'Punkt zu gegebenem Parameter': 'Point for a given parameter',
   'Parameterwert einsetzen und Punkt berechnen': 'substitute the parameter value and calculate the point',
   'eigene Punkte angeben': 'State your own points',
