@@ -54,6 +54,9 @@ html.dark .ks-knoepfe button{ background:rgba(27,32,38,.88); color:#dfe6e0; bord
   background:rgba(40,48,42,.86); color:#fff; font-size:.8em; padding:5px 11px; border-radius:8px; white-space:nowrap;
   opacity:0; transition:opacity .25s; }
 .ks-hinweis.zeigen{ opacity:1; }
+/* Zeichnen: „Strich zurück“ und „Alles löschen“ oben links im Bild */
+.ks-knoepfe.ks-links{ left:6px; right:auto; flex-direction:row; }
+.ks-knoepfe button:disabled{ opacity:.38; cursor:default; }
 /* Kurven und Hilfslinien */
 .fn-plot .tf-f{ fill:none; stroke:var(--tf-f); stroke-width:2; stroke-dasharray:7 5; }
 .fn-plot .tf-g{ fill:none; stroke:var(--tf-g); stroke-width:3.3; stroke-linejoin:round; }
@@ -217,6 +220,11 @@ html.dark .tf-arten button.err{ background:#3a2224; }
 .tf-schritt-box{ margin:8px auto 4px; max-width:680px; }
 .tf-schritt-box .pg-frage{ margin-top:6px; }
 .tf-schritt-box.fertig .pg-jn button:not(.ok){ opacity:.55; }
+/* Frage nach der Gleichung nach dem Ablesen: deutlich abgesetzt, kurz aufleuchtend */
+#glSchritt{ border:2px solid var(--ab-gr-rand, #a5d6a7); border-radius:12px; padding:4px 12px 8px; background:var(--ab-gr-hell, #f1f8f1); }
+html.dark #glSchritt{ border-color:#3d5a3d; background:#1f2a20; }
+#glSchritt.tf-neu{ animation:tfNeu 1.6s ease-out; }
+@keyframes tfNeu{ 0%{ box-shadow:0 0 0 0 rgba(46,125,50,0); } 18%{ box-shadow:0 0 0 5px rgba(46,125,50,.45); } 100%{ box-shadow:0 0 0 0 rgba(46,125,50,0); } }
 .tf-gl-eingabe{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:6px 0; }
 .tf-gl-eingabe input{ width:min(260px, 62vw); font-size:1em; padding:6px 8px; border:1.5px solid var(--ab-neutral-r, #cfd8cf); border-radius:8px; }
 .tf-gl-eingabe input.ok{ border-color:var(--ab-gr); background:var(--ab-gr-an); }
@@ -310,7 +318,9 @@ html.dark .ks-knoepfe button.ks-modus.an, html.dark .ks-knoepfe button.ks-hand.a
     <b data-de="Form der Gleichung" data-en="Form of the equation">Form der Gleichung</b>
     <span class="d" data-de="Gilt für die ganze Seite, in der Erkundung und im Training." data-en="Applies to the whole page, in exploration and practice.">Gilt für die ganze Seite, in der Erkundung und im Training.</span>
     <label class="opt"><input type="radio" name="form" value="k" checked><span><span>\(f_t(x) = a\cdot f(b\cdot (x + c)) + d\)</span><span class="d" data-de="\(c\) steht in der Klammer. Der Graph wird um \(c\) nach links verschoben (bei \(c &lt; 0\) nach rechts)." data-en="With \(c\) inside the bracket the graph is shifted by \(c\) to the left (to the right if \(c &lt; 0\)).">\(c\) steht in der Klammer. Der Graph wird um \(c\) nach links verschoben (bei \(c &lt; 0\) nach rechts).</span></span></label>
+    <label class="opt"><input type="radio" name="form" value="km"><span><span>\(f_t(x) = a\cdot f(b\cdot (x - c)) + d\)</span><span class="d" data-de="Mit Minus in der Klammer wird der Graph um \(c\) nach rechts verschoben (bei \(c &lt; 0\) nach links)." data-en="With a minus inside the bracket the graph is shifted by \(c\) to the right (to the left if \(c &lt; 0\)).">Mit Minus in der Klammer wird der Graph um \(c\) nach rechts verschoben (bei \(c &lt; 0\) nach links).</span></span></label>
     <label class="opt"><input type="radio" name="form" value="o"><span><span>\(f_t(x) = a\cdot f(b\cdot x + c) + d\)</span><span class="d" data-de="Ohne Klammer wird der Graph um \(\frac{c}{b}\) nach links verschoben." data-en="Without a bracket the graph is shifted by \(\frac{c}{b}\) to the left.">Ohne Klammer wird der Graph um \(\frac{c}{b}\) nach links verschoben.</span></span></label>
+    <label class="opt"><input type="radio" name="form" value="om"><span><span>\(f_t(x) = a\cdot f(b\cdot x - c) + d\)</span><span class="d" data-de="Ohne Klammer und mit Minus wird der Graph um \(\frac{c}{b}\) nach rechts verschoben." data-en="Without a bracket and with a minus the graph is shifted by \(\frac{c}{b}\) to the right.">Ohne Klammer und mit Minus wird der Graph um \(\frac{c}{b}\) nach rechts verschoben.</span></span></label>
   </div>
 
   <div class="form-block">
@@ -1035,18 +1045,27 @@ function sinnvollerAusschnitt(f){
 
 /* ── Die Transformation ─────────────────────────────────────────────────────
    FORM 'k': y = a·f(b·(x + c)) + d,  FORM 'o': y = a·f(b·x + c) + d.
+   CVZ: Vorzeichen von c in der Vorlage. Mit CVZ = -1 heißt die Vorlage
+   a·f(b·(x − c)) + d bzw. a·f(b·x − c) + d (Einstellung „Form der Gleichung“).
    P = { a, b, c, d } als Zahlen. */
-let FORM = 'k';
-function innen(x, P){ return FORM === 'k' ? P.b * (x + P.c) : P.b * x + P.c; }
+let FORM = 'k', CVZ = 1;
+/** Form als Text für Links und Einstellungen: k, km, o, om (m: mit − c) */
+function formText(){ return FORM + (CVZ < 0 ? 'm' : ''); }
+function formSetzen(t){ t = String(t || 'k'); FORM = t.charAt(0) === 'o' ? 'o' : 'k'; CVZ = t.charAt(1) === 'm' ? -1 : 1; }
+/** Rechenzeichen vor c in der Vorlage */
+function cOp(){ return CVZ < 0 ? '-' : '+'; }
+/** die Vorlage in Buchstaben, z. B. a\cdot f(b\cdot (x + c)) + d */
+function vorlageBuchst(){ return FORM === 'k' ? 'a\\cdot f(b\\cdot (x ' + cOp() + ' c)) + d' : 'a\\cdot f(b\\cdot x ' + cOp() + ' c) + d'; }
+function innen(x, P){ return FORM === 'k' ? P.b * (x + CVZ * P.c) : P.b * x + CVZ * P.c; }
 function gWert(F, P, x){ return P.a * F.f(innen(x, P)) + P.d; }
 /** Wohin wandert der Punkt (u|v) des Graphen von f? */
-function bildX(P, u){ return FORM === 'k' ? u / P.b - P.c : (u - P.c) / P.b; }
+function bildX(P, u){ return FORM === 'k' ? u / P.b - CVZ * P.c : (u - CVZ * P.c) / P.b; }
 function bild(P, u, v){ return [bildX(P, u), P.a * v + P.d]; }
 /** Zahlenwerte aus exakten Werten */
 function pZahl(Z){ return { a: qWert(Z.a), b: qWert(Z.b), c: qWert(Z.c), d: qWert(Z.d) }; }
 const NEUTRAL = { a: Q1, b: Q1, c: Q0, d: Q0 };
 /** Verschiebung in x-Richtung insgesamt (nach rechts positiv) */
-function xVerschiebung(Z){ return FORM === 'k' ? qNeg(Z.c) : qNeg(qDurch(Z.c, Z.b)); }
+function xVerschiebung(Z){ const c = CVZ < 0 ? Z.c : qNeg(Z.c); return FORM === 'k' ? c : qDurch(c, Z.b); }
 
 /* ── Farben der Parameter in Formeln (MathJax braucht feste Farben) ── */
 const PFARBE = { a: ['#c62828', '#ef8e8e'], b: ['#6a3fb5', '#b89cf0'], c: ['#1565c0', '#7fb6ff'], d: ['#c05a00', '#ffb27f'] };
@@ -1067,8 +1086,9 @@ function innenTeX(Z, an, opt){
   let bT = bu ? F('b', 'b') : F(qTeX(Z.b), 'b'), bPunkt = (nat && !bu) ? '' : '\\cdot ';
   if (!bu && nat && qEins(Z.b)){ bT = ''; bPunkt = ''; }
   else if (!bu && nat && Z.b.n === -1 && Z.b.d === 1){ bT = F('-', 'b'); bPunkt = ''; }
-  /* + c bzw. − 3 (das Vorzeichen gehört zu c) */
-  const cT = bu ? farbOp('+', 'c', fb) + F('c', 'c') : farbOp(Z.c.n < 0 ? '-' : '+', 'c', fb) + F(qBetragTeX(Z.c), 'c');
+  /* + c bzw. − 3 (das Vorzeichen gehört zu c); bei der Vorlage mit − c steht
+     für c = 3 „x − 3“ und für c = −3 „x + 3“ da */
+  const cT = bu ? farbOp(cOp(), 'c', fb) + F('c', 'c') : farbOp(Z.c.n * CVZ < 0 ? '-' : '+', 'c', fb) + F(qBetragTeX(Z.c), 'c');
   const mitB = an.b && !(nat && !bu && qEins(Z.b)), mitC = an.c && !(nat && !bu && qNull(Z.c));
   if (FORM === 'k'){
     if (mitB && mitC) return { tex: bT + bPunkt + '{\\left(x' + cT + '\\right)}', stufe: 2 };
@@ -1115,7 +1135,7 @@ function gTeX(F, Z, an, opt){
 }
 /* ── Vereinfachen ───────────────────────────────────────────────────────── */
 /** b·x + b·c bzw. b·x + c als Polynom [konstant, linear] */
-function innenPoly(Z){ return FORM === 'k' ? [qMal(Z.b, Z.c), Z.b] : [Z.c, Z.b]; }
+function innenPoly(Z){ const c = CVZ < 0 ? qNeg(Z.c) : Z.c; return FORM === 'k' ? [qMal(Z.b, c), Z.b] : [c, Z.b]; }
 /** lineares Polynom als TeX (π erlaubt im Absolutglied) */
 function linTeX(L){
   const m = L[1], n = L[0];
@@ -1172,7 +1192,7 @@ function grauTeX(F, Z, an){
   const LL = [an.c ? L[0] : Q0, an.b ? L[1] : Q1];
   const eine = t => ({ vor: '', teile: [t], nach: '' });
   if (an.b && qNull(Z.b)){
-    const w = F.f(an.c ? (FORM === 'k' ? 0 : qWert(Z.c)) : 0);
+    const w = F.f(an.c ? (FORM === 'k' ? 0 : CVZ * qWert(Z.c)) : 0);
     if (!isFinite(w)) return Object.assign(eine(T('\\text{für } b = 0 \\text{ nicht definiert}', '\\text{undefined for } b = 0')), { text: true });
   }
   if (qNull(aq)) return eine(polyTeX([dq]));
@@ -1386,10 +1406,35 @@ function KS(host, opt){
   };
   /* Hilfslinien an: der Stift ist aus (es ist immer nur ein Werkzeug an) */
   hk.addEventListener('click', e => { e.stopPropagation(); ks.hilfAn = !ks.hilfAn; if (ks.hilfAn) ks.modus = 'ansehen'; hilfMalen(); });
-  hw.addEventListener('click', e => { e.stopPropagation(); ks.hilfslinien = []; hilfMalen(); ks.malen(); });
+  hw.addEventListener('click', e => { e.stopPropagation(); ks.hilfslinien = []; hilfMalen(); ks.malen(); if (opt.hilfWeg) opt.hilfWeg(); });
   kn.appendChild(hk);
   kn.appendChild(hw);
   hilfMalen();
+  ks.hilfMalen = hilfMalen;
+  /* Zeichnen: oben links „Strich zurück“ (auch Hilfslinien) und „Alles löschen“ */
+  if (opt.rueck){
+    const li = document.createElement('div');
+    li.className = 'ks-knoepfe ks-links';
+    const zk = document.createElement('button');
+    zk.type = 'button'; zk.className = 'ks-zurueck';
+    zk.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7.2 4.2 3.4 8l3.8 3.8M3.8 8h8.1a4.6 4.6 0 0 1 0 9.2H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const lk = document.createElement('button');
+    lk.type = 'button'; lk.className = 'ks-loeschen';
+    lk.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M3.5 5.5h13M8 5.5V3.6h4v1.9M5.2 5.5l.9 11.2h7.8l.9-11.2M8.4 8.6v5.4M11.6 8.6v5.4"/></g></svg>';
+    const rTitel = () => {
+      zk.title = T('Strich zurück (auch Hilfslinien und Hilfspunkte)', 'Undo the last stroke (also helper lines and points)');
+      lk.title = T('Alles löschen (Striche und Hilfslinien)', 'Clear all (strokes and helper lines)');
+      zk.setAttribute('aria-label', zk.title); lk.setAttribute('aria-label', lk.title);
+    };
+    rTitel();
+    window.addEventListener('tl-sprache', rTitel);
+    zk.addEventListener('click', e => { e.stopPropagation(); opt.rueck.zurueck(); });
+    lk.addEventListener('click', e => { e.stopPropagation(); opt.rueck.loeschen(); });
+    li.addEventListener('pointerdown', e => e.stopPropagation());
+    li.appendChild(zk); li.appendChild(lk);
+    host.appendChild(li);
+  }
   window.addEventListener('tl-sprache', hilfTitel);
   /** Punkt einrasten: Gitterpunkt in der Nähe (7 Bildpunkte) */
   const einrasten = (X, Y) => {
@@ -1671,7 +1716,19 @@ function KS(host, opt){
     clearTimeout(tipp._u);
     tipp._u = setTimeout(() => hinweis.classList.remove('zeigen'), 1600);
   };
+  /* rechte (oder mittlere) Maustaste: Bild verschieben wie mit der Hand - in jedem Werkzeug */
+  host.addEventListener('contextmenu', e => { e.preventDefault(); });
   host.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && (e.button === 2 || e.button === 1)){
+      ks.fokus = true;
+      const [X, Y] = lokal(e);
+      zeiger.set(e.pointerId, [X, Y]);
+      try { host.setPointerCapture(e.pointerId); } catch (x) {}
+      zug = { X, Y, cx: ks.cx, cy: ks.cy };
+      host.classList.add('zieht');
+      e.preventDefault();
+      return;
+    }
     if (e.button != null && e.button !== 0 && e.pointerType === 'mouse') return;
     ks.fokus = true;
     const [X, Y] = lokal(e);
@@ -1734,6 +1791,7 @@ function KS(host, opt){
         if (Math.hypot((l.b[0] - l.a[0]) * ks.sx, (l.b[1] - l.a[1]) * ks.sy) > 8) ks.hilfslinien.push(l);
         else ks.hilfslinien.push({ a: l.a, b: l.a, punkt: true });
         ks._hilfNeu = null; hilfMalen(); ks.malen();
+        if (opt.hilfNeu) opt.hilfNeu();
       }
       if (zug && zug.zeichnen && opt.zeichnen) opt.zeichnen.ende();
       if (zieh && zieh.losgelassen) zieh.losgelassen();
@@ -2388,12 +2446,14 @@ function wirkung(p, Z){
   }
   if (p === 'c'){
     if (w === 0) return T('keine Verschiebung in ' + X + '-Richtung', 'no shift in the ' + X + '-direction');
+    /* links oder rechts: mit der Vorlage − c heißt c > 0 rechts */
     if (FORM === 'k')
-      return T('Verschiebung um ', 'shift by ') + tx(qBetragTeX(v)) + (w > 0 ? T(' nach links (ein Plus in der Klammer bedeutet links)', ' to the left (a plus inside the bracket means left)') : T(' nach rechts', ' to the right'));
+      return T('Verschiebung um ', 'shift by ') + tx(qBetragTeX(v)) + (w * CVZ > 0 ? T(' nach links (ein Plus in der Klammer bedeutet links)', ' to the left (a plus inside the bracket means left)')
+        : CVZ < 0 ? T(' nach rechts (ein Minus in der Klammer bedeutet rechts)', ' to the right (a minus inside the bracket means right)') : T(' nach rechts', ' to the right'));
     if (qNull(Z.b)) return T('bei ' + tx('b = 0') + ' ist keine Verschiebung zu sehen', 'with ' + tx('b = 0') + ' no shift can be seen');
     const s = qDurch(v, Z.b);
     return T('zusammen mit ' + tx('b') + ' eine Verschiebung um ', 'together with ' + tx('b') + ' a shift by ')
-      + tx('\\left|\\frac{c}{b}\\right| = ' + qBetragTeX(s)) + (qWert(s) > 0 ? T(' nach links', ' to the left') : T(' nach rechts', ' to the right'));
+      + tx('\\left|\\frac{c}{b}\\right| = ' + qBetragTeX(s)) + (qWert(s) * CVZ > 0 ? T(' nach links', ' to the left') : T(' nach rechts', ' to the right'));
   }
   if (w === 0) return T('keine Verschiebung in ' + Y + '-Richtung', 'no shift in the ' + Y + '-direction');
   return T('Verschiebung um ', 'shift by ') + tx(qBetragTeX(v)) + (w > 0 ? T(' nach oben', ' upwards') : T(' nach unten', ' downwards'));
@@ -2620,7 +2680,7 @@ function erkSzene(){
     const ziehAnker = (x, y) => {
       if (an.c){
         const br = reglerBereich('c');
-        const c = FORM === 'k' ? u0 / P.b - x : u0 - P.b * x;
+        const c = CVZ * (FORM === 'k' ? u0 / P.b - x : u0 - P.b * x);
         ERK.Z.c = qAusZahl(Math.max(br.min, Math.min(br.max, Math.round(c / br.step) * br.step)), br.pi);
         if (ERK.regler.c) ERK.regler.c.setze(qWert(ERK.Z.c));
       }
@@ -2737,6 +2797,21 @@ const STUFEN = {
   schwer: { anzahl: 'viele', mitNeg: true, mitBruch: true, mitKomma: true, zeigeGrund: false, zeigeF: true,
             regler: { tGlWerte: 2, tGlBedeutung: 2, tGrErkennen: 3, tGrAblesen: 9, stilZeichnen: 9, stilVerst: 4, mitNeg: 6, mitBruch: 5, mitKomma: 4 } }
 };
+/* Welche Aufgabenarten eine Stufe einschaltet, sagen ihre Sterne (data-stufe):
+   Einführung nur ★, Leicht bis ★★, ab Normal alle. Von Hand Gewähltes bleibt
+   (VON_HAND), die Kacheln darüber folgen ihren Unterarten. */
+const STUFE_NR_T = { einf: 1, leicht: 2, normal: 3, schwer: 4 };
+(function(){
+  const blaetter = ['tGlWerte', 'tGlBedeutung', 'tGrErkennen', 'tGrAblesen', 'stilZeichnen', 'stilVerst'];
+  const eltern = { stilGleichung: ['tGlWerte', 'tGlBedeutung'], stilGraph: ['tGrErkennen', 'tGrAblesen'] };
+  Object.keys(STUFEN).forEach(st => {
+    blaetter.forEach(id => {
+      const e = document.getElementById(id), n = e ? parseInt(e.getAttribute('data-stufe') || '1', 10) : 1;
+      STUFEN[st][id] = n <= STUFE_NR_T[st];
+    });
+    Object.keys(eltern).forEach(id => { STUFEN[st][id] = eltern[id].some(b => STUFEN[st][b]); });
+  });
+})();
 /** wie viele Parameter sich bei „beliebig viele“ ändern (je Stufe) */
 const ANZ_LISTE = { einf: [1], leicht: [1, 2, 2, 2], normal: [1, 2, 2, 2, 3, 3], schwer: [2, 3, 3, 4], indiv: [1, 2, 2, 3, 3, 4] };
 (function(){ const p = STUFEN[STD.diff] || {}; Object.keys(p).forEach(k => { if (k !== 'regler') STD[k] = p[k]; }); })();
@@ -2749,6 +2824,8 @@ const BLAETTER = ['tGlWerte', 'tGlBedeutung', 'tGrErkennen', 'tGrAblesen', 'stil
 const BLATT_ELTERN = { tGlWerte: 'stilGleichung', tGlBedeutung: 'stilGleichung', tGrErkennen: 'stilGraph', tGrAblesen: 'stilGraph' };
 const BLATT_STIL = { tGlWerte: 'gleichung', tGlBedeutung: 'bedeutung', tGrErkennen: 'erkennen', tGrAblesen: 'graph', stilZeichnen: 'zeichnen', stilVerst: 'verst' };
 const STIL_ID = { gleichung: 'stilGleichung', bedeutung: 'stilGleichung', erkennen: 'stilGraph', graph: 'stilGraph', zeichnen: 'stilZeichnen', verst: 'stilVerst' };
+/* die Unterart einer Aufgabe (für die Markierung der laufenden Aufgabe) */
+const STIL_BLATT = { gleichung: 'tGlWerte', bedeutung: 'tGlBedeutung', erkennen: 'tGrErkennen', graph: 'tGrAblesen', zeichnen: 'stilZeichnen', verst: 'stilVerst' };
 const PARAMS = ['a', 'b', 'c', 'd'];
 function blattAn(id){ return haken(id) && (!BLATT_ELTERN[id] || haken(BLATT_ELTERN[id])); }
 function anzahlModus(){ return radioWert('anzahl') || 'viele'; }
@@ -2784,7 +2861,7 @@ function einstellungenSetzen(s){
   Object.keys(STD).forEach(k => { if (typeof STD[k] === 'boolean') setzeHaken(k, s[k]); else radioSetzen(k, s[k]); });
   const stufe = STUFEN[s.diff || STD.diff];
   if (stufe && stufe.regler && window.abReglerSetzen) abReglerSetzen(reglerOhneHand(stufe.regler));
-  FORM = s.form === 'o' ? 'o' : 'k';
+  formSetzen(s.form);
   obenAbgleichen();
   kachelnMalen();
 }
@@ -2826,8 +2903,11 @@ function obenAbgleichen(){
 let AUTO_AN = true;
 function urlSchreiben(mitAufgabe){
   const s = einstellungen(), p = new URLSearchParams();
+  /* Was die Stufe ohnehin setzt, muss nicht in den Link. */
+  const basis = STUFEN[s.diff] || {};
   Object.keys(KURZ).forEach(k => {
-    if (String(s[k]) === String(STD[k])) return;
+    const erwartet = (k !== 'regler' && k in basis) ? basis[k] : STD[k];
+    if (String(s[k]) === String(erwartet)) return;
     p.set(KURZ[k], (typeof s[k] === 'boolean') ? (s[k] ? '1' : '0') : s[k]);
   });
   if (FKT_AN.join(',') !== FKT_STD.join(',')) p.set('g', FKT_AN.join(',') || '-');
@@ -2843,6 +2923,9 @@ function urlSchreiben(mitAufgabe){
 function urlLesen(){
   const p = new URLSearchParams(location.search), s = {};
   Object.keys(STD).forEach(k => { s[k] = STD[k]; });
+  /* ohne eigene Angabe gilt, was die Stufe aus dem Link einstellt */
+  const d = p.get(KURZ.diff) || p.get('diff');
+  if (d && STUFEN[d]) Object.keys(STUFEN[d]).forEach(k => { if (k !== 'regler' && k in s) s[k] = STUFEN[d][k]; });
   Object.keys(KURZ).forEach(k => {
     let v = p.get(KURZ[k]);
     if (v === null) v = p.get(k);
@@ -3036,7 +3119,7 @@ function neueAufgabe(){
     if (qWert(Z.a) < 0 && qWert(Z.b) < 0) Z.b = qNeg(Z.b);
     /* bei bx + c: c so, dass sich die Verschiebung c/b gut ablesen lässt */
     if (FORM === 'o' && !ausGleichung && menge.indexOf('c') >= 0 && menge.indexOf('b') >= 0) Z.c = qMal(Z.c, Z.b);
-    const neu = { stil, F: F.id, Z, var: PARAMS.filter(p => menge.indexOf(p) >= 0), akt: aktF.slice(), art, form: FORM };
+    const neu = { stil, F: F.id, Z, var: PARAMS.filter(p => menge.indexOf(p) >= 0), akt: aktF.slice(), art, form: formText() };
     if (A && aufgabeLink(A) === aufgabeLink(neu)) continue;
     A = neu;
     A.zahlstil = art === 'dez' ? 'dez' : 'bruch';
@@ -3061,12 +3144,12 @@ function nichts(text){
 const STIL_KUERZEL = { graph: 'g', zeichnen: 'z', gleichung: 'q', bedeutung: 'b', erkennen: 'e' };
 const KUERZEL_STIL = { g: 'graph', z: 'zeichnen', q: 'gleichung', b: 'bedeutung', e: 'erkennen' };
 function aufgabeLink(X){
-  if (X.stil === 'verst') return ['v', X.vid, X.vp.join(','), X.form || FORM].join('.');
-  return [STIL_KUERZEL[X.stil] || 'q', X.F, PARAMS.map(p => qLink(X.Z[p])).join(','), X.var.join('') || '-', X.akt.join(''), X.art || 'ganz', X.form || FORM].join('.');
+  if (X.stil === 'verst') return ['v', X.vid, X.vp.join(','), X.form || formText()].join('.');
+  return [STIL_KUERZEL[X.stil] || 'q', X.F, PARAMS.map(p => qLink(X.Z[p])).join(','), X.var.join('') || '-', X.akt.join(''), X.art || 'ganz', X.form || formText()].join('.');
 }
 function aufgabeAusLink(t){
   const s = String(t || '').split('.');
-  if (s[0] === 'v' && s.length >= 4){ FORM = s[3] === 'o' ? 'o' : 'k'; return verstBauen(s[1], s[2] ? s[2].split(',') : []); }
+  if (s[0] === 'v' && s.length >= 4){ formSetzen(s[3]); return verstBauen(s[1], s[2] ? s[2].split(',') : []); }
   if (s.length < 7 || !GRUND[s[1]]) return null;
   const w = s[2].split(',').map(qAusLink);
   if (w.length !== 4 || !w.every(q => q)) return null;
@@ -3075,7 +3158,7 @@ function aufgabeAusLink(t){
   const var_ = s[3] === '-' ? [] : PARAMS.filter(p => s[3].indexOf(p) >= 0);
   const akt = PARAMS.filter(p => s[4].indexOf(p) >= 0);
   if (!akt.length) return null;
-  return { stil: KUERZEL_STIL[s[0]] || 'gleichung', F: s[1], Z, var: var_, akt, art: s[5], form: s[6] === 'o' ? 'o' : 'k',
+  return { stil: KUERZEL_STIL[s[0]] || 'gleichung', F: s[1], Z, var: var_, akt, art: s[5], form: /^[ko]m?$/.test(s[6]) ? s[6] : 'k',
            zahlstil: s[5] === 'dez' ? 'dez' : 'bruch' };
 }
 
@@ -3089,7 +3172,7 @@ function fGleichungTeX(F){ return 'f(x) = ' + (F.P && F.id === 'poly' ? polyTeX(
 function zeichne(){
   if (!A) return;
   NICHTS = false;
-  FORM = A.form || FORM;
+  formSetzen(A.form || formText());
   ZAHLSTIL = A.zahlstil || 'bruch';
   const F = GRUND[A.F];
   ['antwortBereich', 'dLoesung'].forEach(id => { const e = $id(id); if (e) e.hidden = false; });
@@ -3105,6 +3188,14 @@ function zeichne(){
     titel.textContent = T('Verständnisfrage', 'Understanding question');
     text.innerHTML = '';
     task.innerHTML = '<div class="vfrage">' + A.frage() + '</div>';
+    /* Frage mit Bild (aus welcher Grundfunktion?): nur der grüne Graph */
+    if (A.bildF && GRUND[A.bildF]){
+      const G = GRUND[A.bildF], host = el('div');
+      ksBox.appendChild(host);
+      AUFGABE_KS = KS(host, { szene: aufgabeSzene, piX: !!G.trig,
+        label: T('Graph der Frage, ziehen zum Verschieben, + und − zum Zoomen', 'Graph of the question, drag to move, + and − to zoom') });
+      AUFGABE_KS.standard(aufgabenAusschnitt(G, pZahl(A.bildZ)), G.gleich !== false);
+    }
   } else if (A.stil === 'gleichung' || A.stil === 'bedeutung'){
     const fT = '\\(' + fGleichungTeX(F) + '\\)' + (F.id === 'poly' ? '' : ' (' + fName(F) + ')');
     if (A.stil === 'gleichung'){
@@ -3143,14 +3234,20 @@ function zeichne(){
       task.innerHTML = '\\[f_t(x) = ' + gTeX(F, A.Z, anMenge(A.var), { farbig: false, alsF: F.eigen, natuerlich: true }) + '\\]';
       task.classList.add('gl-platz');
       A.striche = A.striche || [];
+      A.verlauf = A.verlauf || A.striche.map(() => 'strich');
     }
     const host = el('div');
     ksBox.appendChild(host);
     const zeichnen = A.stil === 'zeichnen' ? zeichenAblauf() : null;
     AUFGABE_KS = KS(host, { szene: aufgabeSzene, piX: !!F.trig, zeichnen,
+      /* beim Zeichnen: oben links „Strich zurück“ (auch Hilfslinien) und „Alles löschen“ */
+      rueck: zeichnen ? { zurueck: zeichnungZurueck, loeschen: zeichnungLoeschen } : null,
+      hilfNeu: () => { if (A && A.verlauf) A.verlauf.push('hilf'); zbKnoepfe(); },
+      hilfWeg: () => { if (A && A.verlauf) A.verlauf = A.verlauf.filter(v => v !== 'hilf'); zbKnoepfe(); },
       label: A.stil === 'zeichnen' ? T('Zeichenfläche, mit einem Finger zeichnen, mit zwei Fingern verschieben', 'Drawing area, draw with one finger, move with two fingers')
                                    : T('Graph der Aufgabe, ziehen zum Verschieben, + und − zum Zoomen', 'Graph of the task, drag to move, + and − to zoom') });
     AUFGABE_KS.standard(aufgabenAusschnitt(F, pZahl(A.Z)), F.gleich !== false);
+    if (A.stil === 'zeichnen') zbKnoepfe();
     A.sicht = null;
   }
   hilfeMalen();
@@ -3158,7 +3255,7 @@ function zeichne(){
   loesungZeichnen();
   const d = $id('dLoesung'); if (d) d.open = false;
   const w = $id('dWeg'); if (w) w.open = false;
-  if (window.abKachelAktuell) abKachelAktuell($id('segStile'), STIL_ID[A.stil]);
+  if (window.abKachelAktuell) abKachelAktuell($id('segStile'), [STIL_ID[A.stil], STIL_BLATT[A.stil]]);
   mj($id('taskBox'));
 }
 /** Ausschnitt der Aufgabe: markanter Punkt, Schritt und etwas Umgebung */
@@ -3184,6 +3281,11 @@ function aufgabenAusschnitt(F, P){
   return [x0, x1, y0, y1];
 }
 function aufgabeSzene(){
+  /* Verständnisfrage mit Bild: nur der grüne Graph, ohne Grundfunktion und Hilfen */
+  if (A && A.stil === 'verst' && A.bildF && GRUND[A.bildF]){
+    const G = GRUND[A.bildF], PG = pZahl(A.bildZ);
+    return { kurven: [{ f: x => gWert(G, PG, x), cls: 'tf-g', krit: kritG(G, PG) }], linien: [], punkte: [], pfeile: [], texte: [], strecken: [], klammern: [], zuege: [] };
+  }
   if (!A || (A.stil !== 'graph' && A.stil !== 'zeichnen' && A.stil !== 'erkennen')) return {};
   const F = GRUND[A.F], P = pZahl(A.Z);
   const sz = { kurven: [], linien: [], punkte: [], pfeile: [], texte: [], strecken: [], klammern: [], zuege: [] };
@@ -3335,13 +3437,16 @@ function hilfeSchritte(X){
 }
 /** c aus der Lage des markanten Punkts */
 function cErklaerung(Z, x, u0){
-  const c = farbe('c', 'c'), w = farbe(qT(Z.c), 'c');
+  const c = farbe('c', 'c'), w = farbe(qT(Z.c), 'c'), op = ' ' + cOp() + ' ';
+  /* nach rechts verschoben: bei der Vorlage mit + c ist c negativ, mit − c positiv */
+  const rechts = qWert(xVerschiebung(Z)) > 0;
   if (FORM === 'k'){
-    if (u0 === 0) return T('In der Klammer muss dort ', 'Inside the bracket you need ') + '\\(x + ' + c + ' = 0\\)' + T(' gelten, ', ', ') + T('bei ', 'at ') + '\\(x = ' + dezTeX(x, 2) + '\\)' + T(' heißt das ', ' this means ') + '\\(' + c + ' = ' + w + '\\)'
-      + (qWert(Z.c) < 0 ? T(' (nach rechts verschoben heißt, \\(c\\) ist negativ)', ' (shifted to the right means \\(c\\) is negative)') : T(' (nach links verschoben heißt, \\(c\\) ist positiv)', ' (shifted to the left means \\(c\\) is positive)')) + '.';
-    return T('Die Verschiebung um ', 'The shift by ') + '\\(' + dezTeX(Math.abs(qWert(Z.c)), 2) + '\\)' + (qWert(Z.c) < 0 ? T(' nach rechts', ' to the right') : T(' nach links', ' to the left')) + T(' ergibt ', ' gives ') + '\\(' + c + ' = ' + w + '\\).';
+    if (u0 === 0) return T('In der Klammer muss dort ', 'Inside the bracket you need ') + '\\(x' + op + c + ' = 0\\)' + T(' gelten, ', ', ') + T('bei ', 'at ') + '\\(x = ' + dezTeX(x, 2) + '\\)' + T(' heißt das ', ' this means ') + '\\(' + c + ' = ' + w + '\\)'
+      + (rechts ? T(' (nach rechts verschoben heißt, \\(c\\) ist ' + (CVZ < 0 ? 'positiv' : 'negativ') + ')', ' (shifted to the right means \\(c\\) is ' + (CVZ < 0 ? 'positive' : 'negative') + ')')
+                : T(' (nach links verschoben heißt, \\(c\\) ist ' + (CVZ < 0 ? 'negativ' : 'positiv') + ')', ' (shifted to the left means \\(c\\) is ' + (CVZ < 0 ? 'negative' : 'positive') + ')')) + '.';
+    return T('Die Verschiebung um ', 'The shift by ') + '\\(' + dezTeX(Math.abs(qWert(Z.c)), 2) + '\\)' + (rechts ? T(' nach rechts', ' to the right') : T(' nach links', ' to the left')) + T(' ergibt ', ' gives ') + '\\(' + c + ' = ' + w + '\\).';
   }
-  return T('Bei ', 'With ') + '\\(b\\cdot x + ' + c + '\\)' + T(' ist die Verschiebung ', ' the shift is ') + '\\(-\\frac{' + c + '}{b}\\)' + ', ' + T('also ', 'so ') + '\\(' + c + ' = ' + w + '\\).';
+  return T('Bei ', 'With ') + '\\(b\\cdot x' + op + c + '\\)' + T(' ist die Verschiebung ', ' the shift is ') + '\\(' + (CVZ < 0 ? '' : '-') + '\\frac{' + c + '}{b}\\)' + ', ' + T('also ', 'so ') + '\\(' + c + ' = ' + w + '\\).';
 }
 /** Sinus und Kosinus: Mittellinie, Amplitude, Periode, Anfang einer Welle */
 function hilfeTrig(X, F, Z, P){
@@ -3383,8 +3488,8 @@ function hilfeTrig(X, F, Z, P){
     const was = F.id === 'sin' ? T('Bei \\(f\\) beginnt eine Welle bei \\(x = 0\\) auf der Mittellinie und steigt.', 'For \\(f\\) a wave starts at \\(x = 0\\) on the midline and rises.')
                                : T('Bei \\(f\\) liegt bei \\(x = 0\\) ein Hochpunkt.', 'For \\(f\\) there is a maximum at \\(x = 0\\).');
     let t = was + ' ' + (A && A.stil === 'zeichnen' ? T('Beim neuen Graphen liegt diese Stelle bei ', 'On the new graph this point is at ') : T('Beim grünen Graphen liegt diese Stelle bei ', 'On the green graph this point is at ')) + '\\(x = ' + farbe(piT(An[0]), 'c') + '\\). ';
-    t += FORM === 'k' ? T('Dort muss ', 'There ') + '\\(x + ' + farbe('c', 'c') + ' = 0\\)' + T(' sein, also ', ' must hold, so ') + '\\(' + farbe('c', 'c') + ' = ' + farbe(qT(Z.c), 'c') + '\\).'
-                      : T('Dort muss ', 'There ') + '\\(b\\cdot x + ' + farbe('c', 'c') + ' = 0\\)' + T(' sein, also ', ' must hold, so ') + '\\(' + farbe('c', 'c') + ' = ' + farbe(qT(Z.c), 'c') + '\\).';
+    t += FORM === 'k' ? T('Dort muss ', 'There ') + '\\(x ' + cOp() + ' ' + farbe('c', 'c') + ' = 0\\)' + T(' sein, also ', ' must hold, so ') + '\\(' + farbe('c', 'c') + ' = ' + farbe(qT(Z.c), 'c') + '\\).'
+                      : T('Dort muss ', 'There ') + '\\(b\\cdot x ' + cOp() + ' ' + farbe('c', 'c') + ' = 0\\)' + T(' sein, also ', ' must hold, so ') + '\\(' + farbe('c', 'c') + ' = ' + farbe(qT(Z.c), 'c') + '\\).';
     t += ' ' + T('(Eine Welle später oder früher passt auch.)', '(A wave later or earlier fits as well.)');
     S.push({ text: t, obj });
   }
@@ -3398,8 +3503,14 @@ function hilfeGleichung(X, F){
   const teile = [];
   if (X.akt.indexOf('a') >= 0) teile.push(T('Was steht vor \\(f\\)? Das ist ', 'What is in front of \\(f\\)? That is ') + '\\(' + farbe('a', 'a') + '\\)' + T(' (steht nichts da, ist ', ' (if nothing is there, ') + '\\(a = 1\\)' + ').');
   if (X.akt.indexOf('b') >= 0) teile.push(T('Was steht in \\(f\\) direkt vor \\(x\\) (oder vor der Klammer)? Das ist ', 'What is directly in front of \\(x\\) (or of the bracket) inside \\(f\\)? That is ') + '\\(' + farbe('b', 'b') + '\\).');
-  if (X.akt.indexOf('c') >= 0) teile.push(FORM === 'k' ? T('Was wird in der Klammer zu \\(x\\) addiert? Das ist ', 'What is added to \\(x\\) inside the bracket? That is ') + '\\(' + farbe('c', 'c') + '\\)' + T('. Vorsicht, ', '. Careful, ') + '\\(x - 3 = x + (-3)\\)' + T(', dann ist ', ', then ') + '\\(c = -3\\).'
-                                              : T('Was wird zu \\(b\\cdot x\\) addiert? Das ist ', 'What is added to \\(b\\cdot x\\)? That is ') + '\\(' + farbe('c', 'c') + '\\).');
+  if (X.akt.indexOf('c') >= 0){
+    /* Vorlage mit − c: c ist, was abgezogen wird (x + 3 = x − (−3), also c = −3) */
+    const wo = FORM === 'k' ? T(' in der Klammer', ' inside the bracket') : '', zu = FORM === 'k' ? 'x' : 'b\\cdot x';
+    const vorsicht = CVZ < 0 ? zu + ' + 3 = ' + zu + ' - (-3)' : zu + ' - 3 = ' + zu + ' + (-3)';
+    teile.push((CVZ < 0 ? T('Was wird' + wo + ' von \\(' + zu + '\\) abgezogen? Das ist ', 'What is subtracted from \\(' + zu + '\\)' + wo + '? That is ')
+                        : T('Was wird' + wo + ' zu \\(' + zu + '\\) addiert? Das ist ', 'What is added to \\(' + zu + '\\)' + wo + '? That is '))
+      + '\\(' + farbe('c', 'c') + '\\)' + T('. Vorsicht, ', '. Careful, ') + '\\(' + vorsicht + '\\)' + T(', dann ist ', ', then ') + '\\(c = -3\\).');
+  }
   if (X.akt.indexOf('d') >= 0) teile.push(T('Was wird am Ende addiert? Das ist ', 'What is added at the end? That is ') + '\\(' + farbe('d', 'd') + '\\)' + T(' (fehlt es, ist ', ' (if it is missing, ') + '\\(d = 0\\)' + ').');
   S.push({ text: teile.join(' ') });
   return S;
@@ -3462,6 +3573,7 @@ function antwortZeichnen(){
   });
   host.appendChild(felder);
   const z = el('div', 'tf-knopfzeile');
+  z.id = 'tfPruefZeile';
   const k = el('button', 'pruef-knopf');
   k.type = 'button';
   k.textContent = '\u2713 ' + T('Prüfen', 'Check');
@@ -3469,6 +3581,7 @@ function antwortZeichnen(){
   z.appendChild(k);
   host.appendChild(z);
   const hinw = el('div', 'pg-fb-sub');
+  hinw.id = 'tfSchreibHinweis';
   hinw.innerHTML = T('Brüche mit /, Kommazahlen mit Komma, π als pi, zum Beispiel 1/2, -1,5 oder pi/2.', 'Fractions with /, decimals with a point, π as pi, for example 1/2, -1.5 or pi/2.');
   host.appendChild(hinw);
   const fb = el('div', 'pg-fb');
@@ -3540,16 +3653,30 @@ function pruefen(){
   if (!A.gezaehlt){ A.gezaehlt = true; zaehle(ok, glNoch); }
   else if (ok && !glNoch && window.abAutoAn && abAutoAn() && window.abAutoBald) abAutoBald();
   mj(fb);
-  if (ok && A.stil === 'graph') glSchrittZeigen();
+  if (ok && A.stil === 'graph'){
+    /* Werte stehen fest: Prüfen und Schreibhinweis weg, damit die Frage nach der
+       Gleichung gleich unter den grünen Werten steht und auffällt */
+    ['tfPruefZeile', 'tfSchreibHinweis'].forEach(id => { const e = $id(id); if (e) e.hidden = true; });
+    felder.forEach(f => { f.readOnly = true; });
+    const neu = !$id('glSchritt');
+    glSchrittZeigen();
+    const box = $id('glSchritt');
+    if (neu && box){ box.classList.add('tf-neu'); setTimeout(() => box.classList.remove('tf-neu'), 1600); }
+  }
 }
 /** typische Fehler erkennen */
 function fehlerHinweis(w, s){
   const da = p => w[p] !== undefined, tx = t => '\\(' + t + '\\)';
   if (da('c') && Math.abs(w.c + s.c) < 1e-9 && Math.abs(s.c) > 1e-9)
     return T('Schau dir das Vorzeichen von ' + tx('c') + ' an. ', 'Look at the sign of ' + tx('c') + '. ')
-      + (FORM === 'k' ? T(tx('(x + c)') + ' verschiebt um ' + tx('c') + ' nach links, nach rechts verschoben heißt also ' + tx('c < 0') + '.',
-                          tx('(x + c)') + ' shifts by ' + tx('c') + ' to the left, so shifted to the right means ' + tx('c < 0') + '.')
-                      : T(tx('b\\cdot x + c') + ' verschiebt um ' + tx('\\frac{c}{b}') + ' nach links.', tx('b\\cdot x + c') + ' shifts by ' + tx('\\frac{c}{b}') + ' to the left.'));
+      + (FORM === 'k' ? (CVZ < 0
+                          ? T(tx('(x - c)') + ' verschiebt um ' + tx('c') + ' nach rechts, nach links verschoben heißt also ' + tx('c < 0') + '.',
+                              tx('(x - c)') + ' shifts by ' + tx('c') + ' to the right, so shifted to the left means ' + tx('c < 0') + '.')
+                          : T(tx('(x + c)') + ' verschiebt um ' + tx('c') + ' nach links, nach rechts verschoben heißt also ' + tx('c < 0') + '.',
+                              tx('(x + c)') + ' shifts by ' + tx('c') + ' to the left, so shifted to the right means ' + tx('c < 0') + '.'))
+                      : (CVZ < 0
+                          ? T(tx('b\\cdot x - c') + ' verschiebt um ' + tx('\\frac{c}{b}') + ' nach rechts.', tx('b\\cdot x - c') + ' shifts by ' + tx('\\frac{c}{b}') + ' to the right.')
+                          : T(tx('b\\cdot x + c') + ' verschiebt um ' + tx('\\frac{c}{b}') + ' nach links.', tx('b\\cdot x + c') + ' shifts by ' + tx('\\frac{c}{b}') + ' to the left.')));
   if (da('d') && Math.abs(w.d + s.d) < 1e-9 && Math.abs(s.d) > 1e-9)
     return T('Schau dir das Vorzeichen von ' + tx('d') + ' an. Bei ' + tx('d > 0') + ' geht es nach oben.', 'Look at the sign of ' + tx('d') + '. With ' + tx('d > 0') + ' it moves upwards.');
   if (da('b') && Math.abs(w.b * s.b - 1) < 1e-9 && Math.abs(s.b) !== 1)
@@ -3617,20 +3744,21 @@ function wegSatz(p, Z, variiert){
   if (!variiert){
     return p === 'a' ? T('vor ' + tx('f') + ' steht nichts, das heißt ' + tx('1'), 'there is nothing in front of ' + tx('f') + ', which means ' + tx('1'))
          : p === 'b' ? T('vor ' + tx('x') + ' steht nichts, das heißt ' + tx('1'), 'there is nothing in front of ' + tx('x') + ', which means ' + tx('1'))
-         : p === 'c' ? T('zu ' + tx('x') + ' wird nichts addiert, das heißt ' + tx('0'), 'nothing is added to ' + tx('x') + ', which means ' + tx('0'))
+         : p === 'c' ? (CVZ < 0 ? T('von ' + tx('x') + ' wird nichts abgezogen, das heißt ' + tx('0'), 'nothing is subtracted from ' + tx('x') + ', which means ' + tx('0'))
+                                : T('zu ' + tx('x') + ' wird nichts addiert, das heißt ' + tx('0'), 'nothing is added to ' + tx('x') + ', which means ' + tx('0')))
          : T('am Ende wird nichts addiert, das heißt ' + tx('0'), 'nothing is added at the end, which means ' + tx('0'));
   }
   const w = qWert(Z[p]);
-  if (p === 'c' && w < 0) return T('dort steht ', 'it says ') + tx('x - ' + qBetragTeX(Z.c) + ' = x + (' + qTeX(Z.c) + ')');
+  if (p === 'c' && w < 0) return T('dort steht ', 'it says ') + tx(CVZ < 0 ? 'x + ' + qBetragTeX(Z.c) + ' = x - (' + qTeX(Z.c) + ')' : 'x - ' + qBetragTeX(Z.c) + ' = x + (' + qTeX(Z.c) + ')');
   if (p === 'd' && w < 0) return T('am Ende steht ', 'at the end it says ') + tx('-\\,' + qBetragTeX(Z.d) + ' = +\\,(' + qTeX(Z.d) + ')');
   return p === 'a' ? T('steht vor ' + tx('f'), 'is in front of ' + tx('f')) : p === 'b' ? T('steht vor ' + tx('x'), 'is in front of ' + tx('x'))
-       : p === 'c' ? T('wird zu ' + tx('x') + ' addiert', 'is added to ' + tx('x')) : T('wird am Ende addiert', 'is added at the end');
+       : p === 'c' ? (CVZ < 0 ? T('wird von ' + tx('x') + ' abgezogen', 'is subtracted from ' + tx('x')) : T('wird zu ' + tx('x') + ' addiert', 'is added to ' + tx('x'))) : T('wird am Ende addiert', 'is added at the end');
 }
 
 
 /* ── 7. Verdrahtung und Start ───────────────────────────────────────────── */
 function formMalen(){
-  const t = '\\(f_t(x) = ' + (FORM === 'k' ? 'a\\cdot f(b\\cdot (x + c)) + d' : 'a\\cdot f(b\\cdot x + c) + d') + '\\)';
+  const t = '\\(f_t(x) = ' + vorlageBuchst() + '\\)';
   const abcd = '\\(a\\), \\(b\\), \\(c\\) ' + T('und', 'and') + ' \\(d\\)';
   const u = $id('tkUnter');
   if (u){ u.innerHTML = T('Wie die Parameter ' + abcd + ' in ' + t + ' den Graphen verändern', 'How the parameters ' + abcd + ' in ' + t + ' change the graph'); mj(u); }
@@ -3708,7 +3836,7 @@ function start(){
   if (window.abVonHandAusLink) abVonHandAusLink(s0, STUFEN[s0.diff], k => { VON_HAND[k] = true; });
   if (window.abReglerAusURL) abReglerAusURL(id => { VON_HAND['w' + id] = true; });
   if (window.abSeedAusURL) abSeedAusURL();
-  FORM = radioWert('form') === 'o' ? 'o' : 'k';
+  formSetzen(radioWert('form'));
   formMalen();
   erkUrlLesen(p);
   if (window.abKacheln) abKacheln($id('segStile'), KACHELN, () => { kachelnMalen(); neueAufgabe(); });
@@ -3718,7 +3846,7 @@ function start(){
   punkteMalen();
   /* Einstellungen */
   document.querySelectorAll('input[name="form"]').forEach(r => r.addEventListener('change', () => {
-    FORM = radioWert('form') === 'o' ? 'o' : 'k';
+    formSetzen(radioWert('form'));
     formMalen();
     if (ERK.an){ erkAufbauen(); erkUrl(); } else neueAufgabe();
   }));
@@ -3780,7 +3908,7 @@ function start(){
     const s = {}; Object.keys(STD).forEach(k => { s[k] = STD[k]; });
     FKT_AN = FKT_STD.slice();
     einstellungenSetzen(s);
-    FORM = 'k'; formMalen();
+    formSetzen('k'); formMalen();
     fktKachelnMalen();
     if (ERK.an){ erkAufbauen(); erkUrl(); } else neueAufgabe();
   });
@@ -3804,7 +3932,7 @@ function start(){
   /* Aufgabe aus dem Link oder eine neue */
   const t = p.get('t');
   const ausLink = t ? aufgabeAusLink(t) : null;
-  if (ausLink){ A = ausLink; FORM = A.form; zeichne(); }
+  if (ausLink){ A = ausLink; formSetzen(A.form); zeichne(); }
   else if (p.get('m') !== 'e') neueAufgabe();
   /* Erkundung | Training (aus aufgaben.js; ohne bleibt die Seite beim Training) */
   if (window.abErk && abErk.modus) abErk.modus({ erk: p.get('m') === 'e', onWechsel: modusWechsel });
@@ -3849,6 +3977,7 @@ function zeichenAblauf(){
     start: (x, y) => {
       if (!A || A.geprueft) return;
       A.striche.push([[x, y]]);
+      (A.verlauf = A.verlauf || []).push('strich');
       if (AUFGABE_KS) AUFGABE_KS.malen();
     },
     weiter: (x, y) => {
@@ -3861,19 +3990,31 @@ function zeichenAblauf(){
     },
     ende: () => { zbKnoepfe(); },
     /* zweiter Finger: der angefangene Strich war keiner */
-    abbruch: () => { if (A && A.striche && A.striche.length){ const z = A.striche[A.striche.length - 1]; if (z.length < 6) A.striche.pop(); } if (AUFGABE_KS) AUFGABE_KS.malen(); zbKnoepfe(); }
+    abbruch: () => {
+      if (A && A.striche && A.striche.length){
+        const z = A.striche[A.striche.length - 1];
+        if (z.length < 6){ A.striche.pop(); const v = A.verlauf || [], i = v.lastIndexOf('strich'); if (i >= 0) v.splice(i, 1); }
+      }
+      if (AUFGABE_KS) AUFGABE_KS.malen(); zbKnoepfe();
+    }
   };
 }
 function zbKnoepfe(){
   if (!A || A.stil !== 'zeichnen') return;
-  const leer = !A.striche || !A.striche.length;
-  $id('zbZurueck').disabled = leer || !!A.geprueft;
-  /* nach dem Prüfen: alles löschen und dieselbe Aufgabe noch einmal versuchen */
-  const lo = $id('zbLoeschen'), de = A.geprueft ? '\u21ba Neu versuchen' : 'Alles löschen', en = A.geprueft ? '\u21ba Try again' : 'Clear all';
-  lo.disabled = leer && !A.geprueft;
-  lo.dataset.de = de; lo.dataset.en = en;
-  lo.textContent = T(de, en);
-  lo.title = A.geprueft ? T('Zeichnung und grünen Graphen ausblenden und noch einmal zeichnen (zählt nicht noch einmal)', 'Remove the drawing and the green graph and draw again (does not count again)') : '';
+  const hilf = AUFGABE_KS && AUFGABE_KS.hilfslinien ? AUFGABE_KS.hilfslinien.length : 0;
+  const leer = (!A.striche || !A.striche.length) && !hilf;
+  /* „Strich zurück“ und „Alles löschen“ stehen oben links im Zeichenfeld */
+  const ks = $id('ksAufgabe'), kz = ks && ks.querySelector('.ks-zurueck'), kl = ks && ks.querySelector('.ks-loeschen');
+  if (kz) kz.disabled = leer || !!A.geprueft;
+  if (kl) kl.disabled = leer || !!A.geprueft;
+  /* unten: nach dem Prüfen „Neu versuchen“ (alles löschen, dieselbe Aufgabe noch einmal) */
+  const zu = $id('zbZurueck'); if (zu) zu.hidden = true;
+  const lo = $id('zbLoeschen');
+  lo.hidden = !A.geprueft;
+  lo.disabled = !A.geprueft;
+  lo.dataset.de = '\u21ba Neu versuchen'; lo.dataset.en = '\u21ba Try again';
+  lo.textContent = T('\u21ba Neu versuchen', '\u21ba Try again');
+  lo.title = T('Zeichnung und grünen Graphen ausblenden und noch einmal zeichnen (zählt nicht noch einmal)', 'Remove the drawing and the green graph and draw again (does not count again)');
   $id('zbPruefen').disabled = !!A.geprueft;
 }
 function abtasten(zug, schritt){
@@ -3964,7 +4105,16 @@ function zeichnungPruefen(){
   zbKnoepfe();
   if (AUFGABE_KS) AUFGABE_KS.malen();
 }
-function zeichnungZurueck(){ if (!A || A.geprueft || !A.striche) return; A.striche.pop(); zbKnoepfe(); if (AUFGABE_KS) AUFGABE_KS.malen(); }
+/** das zuletzt Gezeichnete weg - ein Strich oder eine Hilfslinie (ein Hilfspunkt) */
+function zeichnungZurueck(){
+  if (!A || A.geprueft) return;
+  const v = A.verlauf || [], letzt = v.pop(), ks = AUFGABE_KS;
+  if (letzt === 'hilf' && ks && ks.hilfslinien && ks.hilfslinien.length){ ks.hilfslinien.pop(); if (ks.hilfMalen) ks.hilfMalen(); }
+  else if (A.striche && A.striche.length) A.striche.pop();
+  else if (ks && ks.hilfslinien && ks.hilfslinien.length){ ks.hilfslinien.pop(); if (ks.hilfMalen) ks.hilfMalen(); }
+  zbKnoepfe();
+  if (ks) ks.malen();
+}
 function zeichnungLoeschen(){
   if (!A) return;
   if (A.geprueft){
@@ -3974,6 +4124,8 @@ function zeichnungLoeschen(){
     m.innerHTML = ''; m.className = 'pg-fb';
   }
   A.striche = [];
+  A.verlauf = [];
+  if (AUFGABE_KS && AUFGABE_KS.hilfslinien){ AUFGABE_KS.hilfslinien = []; if (AUFGABE_KS.hilfMalen) AUFGABE_KS.hilfMalen(); }
   zbKnoepfe();
   if (AUFGABE_KS) AUFGABE_KS.malen();
 }
@@ -4172,7 +4324,8 @@ const VFRAGEN = {
   p: { stufe: 2, braucht: ['c', 'd'], wuerfeln(){ return [pick(['x2', 'abs', 'sqrt', 'x3']), String(pick([2, 3, -2, -3, 1])), String(pick([1, 2, 3, 4])), pick(['+', '-']), pick(['+', '-'])]; },
     bauen(p){
       const F = GRUND[p[0]] || GRUND.x2, a = parseInt(p[1], 10) || 2, c = parseInt(p[2], 10) || 1, vc = p[3] === '-' ? -1 : 1, vd = p[4] === '-' ? -1 : 1, d = c + 1;
-      const Z = { a: Q(a), b: Q1, c: Q(vc * c), d: Q(vd * d) };
+      /* c so, dass in der Klammer „x + c“ bzw. „x − c“ wie gewürfelt steht (auch bei der Vorlage mit − c) */
+      const Z = { a: Q(a), b: Q1, c: Q(CVZ * vc * c), d: Q(vd * d) };
       const glT = gTeX(F, Z, { a: true, b: false, c: true, d: true }, { farbig: false, natuerlich: true });
       const pt = (x, y) => tx('(' + x + '\\,|\\,{' + y + '})');
       const name = TT(F.anker.name).replace(/^(der|die|the) /, '');
@@ -4188,7 +4341,7 @@ const VFRAGEN = {
   s: { stufe: 2, braucht: ['c', 'd'], wuerfeln(){ return [String(pick([2, 3, -2, 1])), String(pick([1, 2, 3])), String(pick([1, 2, 3, 4])), pick(['+', '-']), pick(['+', '-'])]; },
     bauen(p){
       const a = parseInt(p[0], 10) || 2, c = parseInt(p[1], 10) || 1, d = parseInt(p[2], 10) || 2, vc = p[3] === '-' ? -1 : 1, vd = p[4] === '-' ? -1 : 1;
-      const Z = { a: Q(a), b: Q1, c: Q(vc * c), d: Q(vd * d) };
+      const Z = { a: Q(a), b: Q1, c: Q(CVZ * vc * c), d: Q(vd * d) };
       const glT = gTeX(GRUND.xm1, Z, { a: true, b: false, c: true, d: true }, { farbig: false, natuerlich: true });
       const as = (x, y) => tx('x = ' + x + ',\\; y = ' + y);
       return { frage: () => T('Welche Asymptoten hat der Graph von ', 'Which asymptotes does the graph of ') + tx('g(x) = ' + glT) + T('?', ' have?'),
@@ -4213,6 +4366,58 @@ const VFRAGEN = {
           + tx('f(' + b + '(x ' + vz + ' ' + k + '))') + '. ' + T('Andersherum (erst verschieben, dann stauchen) entstünde ', 'The other way round (shift first, then compress) would give ') + tx('f(' + b + 'x ' + vz + ' ' + k + ')') + '.' };
     } }
 };
+/* 9. Aus welcher Grundfunktion ist der grüne Graph entstanden? Er ist
+   verschoben, gestreckt oder gespiegelt, die Form verrät die Grundfunktion.
+   Zur Wahl stehen ähnlich aussehende Grundfunktionen. Sinus und Kosinus
+   stehen nie zusammen zur Wahl, sie gehen durch Verschieben ineinander über. */
+const GF_AEHNLICH = {
+  x2: ['abs', 'cos', 'xm2', 'sqrt'], abs: ['x2', 'sqrt', 'xm2', 'cos'], x3: ['tan', 'sin', 'xm1', 'x2'],
+  sqrt: ['ln', 'abs', 'x2', 'exp'], xm1: ['xm2', 'tan', 'ln', 'exp'], xm2: ['xm1', 'x2', 'exp', 'abs'],
+  exp: ['ln', 'xm1', 'sqrt', 'x2'], ln: ['sqrt', 'exp', 'xm1', 'x3'], sin: ['tan', 'x3', 'abs', 'x2'],
+  cos: ['x2', 'abs', 'tan', 'xm2'], tan: ['x3', 'sin', 'xm1', 'ln']
+};
+const GF_MERKMAL = {
+  x2: ['eine Parabel mit einem Scheitelpunkt, beide Äste werden immer steiler, es gibt keine Asymptoten', 'a parabola with one vertex, both branches get steeper and steeper, there are no asymptotes'],
+  abs: ['ein Knick, die beiden Äste sind gerade', 'a corner, the two branches are straight'],
+  x3: ['ein Sattelpunkt, auf der einen Seite geht es nach oben, auf der anderen nach unten, es gibt keine Asymptoten', 'a saddle point, upwards on one side and downwards on the other, there are no asymptotes'],
+  sqrt: ['der Graph beginnt an einem Punkt und wächst immer langsamer, ohne Asymptote', 'the graph starts at a point and grows more and more slowly, without an asymptote'],
+  xm1: ['zwei Äste in gegenüberliegenden Bereichen, eine senkrechte und eine waagerechte Asymptote', 'two branches in opposite regions, one vertical and one horizontal asymptote'],
+  xm2: ['zwei Äste auf derselben Seite der waagerechten Asymptote, dazu eine senkrechte Asymptote', 'two branches on the same side of the horizontal asymptote, and a vertical asymptote'],
+  exp: ['auf der einen Seite eine waagerechte Asymptote, auf der anderen wächst der Graph immer schneller', 'a horizontal asymptote on one side, on the other side the graph grows faster and faster'],
+  ln: ['eine senkrechte Asymptote, von dort aus wächst der Graph immer langsamer, aber ohne Grenze', 'a vertical asymptote, from there the graph grows more and more slowly, but without a limit'],
+  sin: ['eine Welle, die sich regelmäßig wiederholt und zwischen zwei Höhen schwingt', 'a wave that repeats regularly and swings between two heights'],
+  cos: ['eine Welle, die sich regelmäßig wiederholt und zwischen zwei Höhen schwingt', 'a wave that repeats regularly and swings between two heights'],
+  tan: ['er wiederholt sich regelmäßig, mit senkrechten Asymptoten, dazwischen jeweils ein Ast, der durchgehend steigt oder fällt', 'it repeats regularly, with vertical asymptotes, in between each time a branch that keeps rising or falling']
+};
+VFRAGEN.gf = { stufe: 2, braucht: [], wuerfeln(akt){
+    const ids = FKT_AN.filter(id => GF_AEHNLICH[id]);
+    if (!ids.length) return null;
+    const id = pick(ids), F = GRUND[id];
+    /* ein bis drei der eingeschalteten Werte verändern (ohne Parameter nur verschieben) */
+    const frei = akt.length ? akt.slice() : ['c', 'd'];
+    const menge = mische(frei).slice(0, Math.min(frei.length, pick([1, 2, 2, 3])));
+    const Z = Object.assign({}, NEUTRAL);
+    menge.forEach(p => { Z[p] = wertWuerfeln(p, F, 'graph', 'ganz'); });
+    if (qWert(Z.a) < 0 && qWert(Z.b) < 0) Z.b = qNeg(Z.b);
+    const falsch = mische(GF_AEHNLICH[id].slice()).slice(0, 3);
+    return [id].concat(PARAMS.map(p => qLink(Z[p])), falsch);
+  }, bauen(p){
+    const F = GRUND[p[0]];
+    if (!F || !GF_AEHNLICH[p[0]]) return null;
+    const w = p.slice(1, 5).map(qAusLink);
+    if (w.length !== 4 || !w.every(q => q) || qNull(w[1])) return null;
+    const Z = { a: w[0], b: w[1], c: w[2], d: w[3] };
+    const falsch = p.slice(5, 8).filter(id => GRUND[id] && GF_AEHNLICH[id] && id !== p[0]);
+    if (falsch.length !== 3) return null;
+    const name = G => tx(fGleichungTeX(G));
+    const an = PARAMS.filter(q => !qGleich(Z[q], NEUTRAL[q]));
+    return { frage: () => T('Aus welcher Grundfunktion ist der grüne Graph entstanden? Er kann verschoben, gestreckt oder gespiegelt sein.',
+                            'From which basic function was the green graph made? It may be shifted, stretched or reflected.'),
+      r: name(F), f: falsch.map(id => name(GRUND[id])),
+      erkl: () => T('Typisch für ', 'Typical of ') + name(F) + ': ' + TT(GF_MERKMAL[F.id]) + '. '
+        + T('Der grüne Graph gehört zu ', 'The green graph belongs to ') + tx('f_t(x) = ' + gTeX(F, Z, anMenge(an), { farbig: false, natuerlich: true })) + '.',
+      graph: { F: F.id, Z } };
+  } };
 const VFRAGEN_IDS = Object.keys(VFRAGEN);
 const STUFE_NR = { einf: 1, leicht: 2, normal: 3, schwer: 4, indiv: 4 };
 function verstWuerfeln(akt, stufe){
@@ -4237,8 +4442,10 @@ function verstBauen(id, p){
     const ordnung = (p[p.length - 1] || '0123').split('').map(Number);
     if (ordnung.length !== 4 || ordnung.some(i => !(i >= 0 && i <= 3))) return null;
     const roh = [q.r].concat(q.f);
-    return { stil: 'verst', vid: id, vp: p.slice(), form: FORM, frage: q.frage, erkl: q.erkl, opts: ordnung.map(i => roh[i]), r: ordnung.indexOf(0),
-             F: null, Z: NEUTRAL, var: [], akt: V.braucht.slice() };
+    return { stil: 'verst', vid: id, vp: p.slice(), form: formText(), frage: q.frage, erkl: q.erkl, opts: ordnung.map(i => roh[i]), r: ordnung.indexOf(0),
+             F: null, Z: NEUTRAL, var: [], akt: V.braucht.slice(),
+             /* Frage mit Bild: Grundfunktion und Werte des grünen Graphen */
+             bildF: q.graph ? q.graph.F : null, bildZ: q.graph ? q.graph.Z : null };
   } catch (e) { return null; }
 }
 function verstAntwort(host){
@@ -4456,19 +4663,22 @@ function bedeutungFrage(X, p, z){
   const LI = ['links', 'to the left'], RE = ['rechts', 'to the right'], OB = ['oben', 'upwards'], UN = ['unten', 'downwards'];
   const opts = [];       /* [Text, warum falsch] - der erste ist richtig */
   if (p === 'c'){
+    /* links oder rechts hängt an der Vorlage: mit + c heißt c > 0 links, mit − c rechts */
+    const links = qWert(xVerschiebung(X.Z)) < 0;
     if (FORM === 'k' || qEins(X.Z.b)){
-      const r = w > 0 ? LI : RE, g = w > 0 ? RE : LI;
+      const r = links ? LI : RE, g = links ? RE : LI;
       opts.push([um(B, r), '']);
       opts.push([um(B, g), T('Ein Plus in der Klammer verschiebt nach links, ein Minus nach rechts.', 'A plus inside the bracket shifts to the left, a minus to the right.')]);
       opts.push([um(B, w > 0 ? OB : UN), T(tx('c') + ' steht in der Klammer bei ' + X_ + ' und wirkt deshalb waagerecht.', tx('c') + ' is inside the bracket next to ' + X_ + ', so it acts horizontally.')]);
       opts.push([T('Streckung in ' + X_ + '-Richtung mit dem Faktor ' + tx(B), 'stretch in the ' + X_ + '-direction by the factor ' + tx(B)),
-        T(tx('c') + ' wird addiert, nicht multipliziert. Das ist eine Verschiebung.', tx('c') + ' is added, not multiplied. That is a shift.')]);
+        T(tx('c') + (CVZ < 0 ? ' wird abgezogen' : ' wird addiert') + ', nicht multipliziert. Das ist eine Verschiebung.', tx('c') + (CVZ < 0 ? ' is subtracted' : ' is added') + ', not multiplied. That is a shift.')]);
     } else {
-      const s = qDurch(v, X.Z.b), sB = qBetragTeX(s), r = qWert(s) > 0 ? LI : RE, g = qWert(s) > 0 ? RE : LI;
+      const s = qDurch(v, X.Z.b), sB = qBetragTeX(s), r = links ? LI : RE, g = links ? RE : LI;
+      const bx = tx('b\\cdot x ' + cOp() + ' c'), pos = CVZ < 0 ? ['nach rechts', 'to the right'] : ['nach links', 'to the left'];
       opts.push([um(sB, r), '']);
-      if (qBetragTeX(s) !== B) opts.push([um(B, r), T('Bei ' + tx('b\\cdot x + c') + ' ist die Verschiebung ' + tx('\\frac{c}{b}') + ', nicht ' + tx('c') + '.', 'With ' + tx('b\\cdot x + c') + ' the shift is ' + tx('\\frac{c}{b}') + ', not ' + tx('c') + '.')]);
-      opts.push([um(sB, g), T('Bei ' + tx('b\\cdot x + c') + ' verschiebt ' + tx('\\frac{c}{b} > 0') + ' nach links.', 'With ' + tx('b\\cdot x + c') + ', ' + tx('\\frac{c}{b} > 0') + ' shifts to the left.')]);
-      opts.push([um(B, g), T('Bei ' + tx('b\\cdot x + c') + ' ist die Verschiebung ' + tx('\\frac{c}{b}') + ', und ' + tx('\\frac{c}{b} > 0') + ' verschiebt nach links.', 'With ' + tx('b\\cdot x + c') + ' the shift is ' + tx('\\frac{c}{b}') + ', and ' + tx('\\frac{c}{b} > 0') + ' shifts to the left.')]);
+      if (qBetragTeX(s) !== B) opts.push([um(B, r), T('Bei ' + bx + ' ist die Verschiebung ' + tx('\\frac{c}{b}') + ', nicht ' + tx('c') + '.', 'With ' + bx + ' the shift is ' + tx('\\frac{c}{b}') + ', not ' + tx('c') + '.')]);
+      opts.push([um(sB, g), T('Bei ' + bx + ' verschiebt ' + tx('\\frac{c}{b} > 0') + ' ' + pos[0] + '.', 'With ' + bx + ', ' + tx('\\frac{c}{b} > 0') + ' shifts ' + pos[1] + '.')]);
+      opts.push([um(B, g), T('Bei ' + bx + ' ist die Verschiebung ' + tx('\\frac{c}{b}') + ', und ' + tx('\\frac{c}{b} > 0') + ' verschiebt ' + pos[0] + '.', 'With ' + bx + ' the shift is ' + tx('\\frac{c}{b}') + ', and ' + tx('\\frac{c}{b} > 0') + ' shifts ' + pos[1] + '.')]);
     }
   } else if (p === 'd'){
     const r = w > 0 ? OB : UN, g = w > 0 ? UN : OB;
@@ -4573,31 +4783,88 @@ function bedeutungKlick(i, j){
 
 /* ── Funktionsgleichung nach dem Ablesen am Graphen ─────────────────────── */
 function glTeXVon(F, Z, liste){ return 'f_t(x) = ' + gTeX(F, Z, anMenge(liste), { alsF: F.eigen, natuerlich: true, farbig: false }); }
-/** vier Gleichungen: die richtige und drei mit typischen Fehlern */
+/** Gleichung in einer bestimmten Form (Klammer oder nicht) - FORM gilt sonst seitenweit */
+function mitForm(form, fn){
+  const alt = formText();
+  formSetzen(form);
+  try { return fn(); } finally { formSetzen(alt); }
+}
+/* Acht Gleichungen: die richtige und sieben mit typischen Fehlern.
+   Ist nur ein Wert verändert, steht sein Betrag einmal an jeder Stelle
+   (vor f, vor x, in der Klammer, am Ende), jeweils mit + und mit −. Bei
+   mehreren Werten kommen die häufigsten Fehler zuerst: Vorzeichen von c,
+   Klammer vergessen (bzw. zu viel), Vorzeichen von d, 1/b statt b, Werte an
+   der falschen Stelle (a und b, c und d), Vorzeichen von a und b, dann
+   Kombinationen. Gleiche Gleichungen und gleiche Graphen kommen nur einmal vor. */
+const GL_ANZAHL = 8;
 function glOptionen(X){
   const F = GRUND[X.F], Z = X.Z, v = X.var, hat = p => v.indexOf(p) >= 0;
-  const mit = aend => Object.assign({}, Z, aend);
+  const form = X.form || formText(), andere = (form.charAt(0) === 'o' ? 'k' : 'o') + form.slice(1);
+  const K = (aend, f) => ({ Z: Object.assign({}, Z, aend), form: f || form });
+  const betrag = q => Q(Math.abs(q.n), q.d, q.pi);
+  const kehr = q => qDurch(Q1, q), eins = q => Math.abs(qWert(q)) === 1;
   const kand = [];
-  if (hat('c')) kand.push(mit({ c: qNeg(Z.c) }));
-  if (hat('d')) kand.push(mit({ d: qNeg(Z.d) }));
-  if (hat('b') && !qEins(Z.b) && Math.abs(qWert(Z.b)) !== 1) kand.push(mit({ b: qDurch(Q1, Z.b) }));
-  if (hat('a') && hat('b')) kand.push(mit({ a: Z.b, b: Z.a }));
-  if (hat('c') && hat('d')) kand.push(mit({ c: Z.d, d: Z.c }));
-  if (hat('a')) kand.push(mit({ a: qNeg(Z.a) }));
-  if (hat('a') && Math.abs(qWert(Z.a)) !== 1) kand.push(mit({ a: qDurch(Q1, Z.a) }));
-  if (hat('c')) kand.push(mit({ c: qPlus(Z.c, Z.c.pi ? Q(1, 2, 1) : Q1) }));
-  if (hat('d')) kand.push(mit({ d: qPlus(Z.d, Q1) }));
-  kand.push(mit({ d: qPlus(Z.d, Q(-1)) }));
-  const echt = pZahl(Z), raus = [{ Z, tex: glTeXVon(F, Z, v) }];
-  kand.forEach(Z2 => {
-    if (raus.length >= 4) return;
-    if (qNull(Z2.b)) return;
-    const vv = PARAMS.filter(p => v.indexOf(p) >= 0 || !qGleich(Z2[p], NEUTRAL[p]));
-    const t = glTeXVon(F, Z2, vv);
-    if (raus.some(o => o.tex === t)) return;
-    const P2 = pZahl(Z2);
-    if (gleicherGraph(F, echt, P2) || raus.some(o => gleicherGraph(F, pZahl(o.Z), P2))) return;
-    raus.push({ Z: Z2, tex: t });
+  if (v.length === 1){
+    /* der Betrag an jeder Stelle, mit + und mit − */
+    const B = betrag(Z[v[0]]);
+    ['c', 'd', 'a', 'b'].forEach(p => [B, qNeg(B)].forEach(w => {
+      const Z2 = Object.assign({}, NEUTRAL); Z2[p] = w;
+      kand.push({ Z: Z2, form, nur: [p] });
+    }));
+  }
+  if (hat('c')) kand.push(K({ c: qNeg(Z.c) }));
+  if (hat('b') && hat('c')) kand.push(K({}, andere));
+  if (hat('d')) kand.push(K({ d: qNeg(Z.d) }));
+  if (hat('b') && !eins(Z.b)) kand.push(K({ b: kehr(Z.b) }));
+  if (hat('a') && hat('b')) kand.push(K({ a: Z.b, b: Z.a }));
+  else if (hat('a')) kand.push(K({ a: Q1, b: Z.a }));
+  else if (hat('b')) kand.push(K({ a: Z.b, b: Q1 }));
+  if (hat('c') && hat('d')) kand.push(K({ c: Z.d, d: Z.c }));
+  else if (hat('c') && !Z.c.pi) kand.push(K({ c: Q0, d: Z.c }));
+  else if (hat('d')) kand.push(K({ c: Z.d, d: Q0 }));
+  if (hat('a')) kand.push(K({ a: qNeg(Z.a) }));
+  if (hat('b')) kand.push(K({ b: qNeg(Z.b) }));
+  if (hat('b') && hat('c')) kand.push(K({ c: qNeg(Z.c) }, andere));
+  if (hat('c') && hat('d')) kand.push(K({ c: qNeg(Z.c), d: qNeg(Z.d) }));
+  if (hat('a') && !eins(Z.a)) kand.push(K({ a: kehr(Z.a) }));
+  if (hat('b') && hat('c') && !eins(Z.b)) kand.push(K({ b: kehr(Z.b), c: qNeg(Z.c) }));
+  if (hat('a') && hat('d')) kand.push(K({ a: qNeg(Z.a), d: qNeg(Z.d) }));
+  if (hat('a') && hat('c')) kand.push(K({ a: qNeg(Z.a), c: qNeg(Z.c) }));
+  /* falls es noch nicht acht sind: knapp daneben */
+  const pi2 = Q(1, 2, 1);
+  if (hat('c')) kand.push(K({ c: qPlus(Z.c, Z.c.pi ? pi2 : Q1) }), K({ c: qMinus(Z.c, Z.c.pi ? pi2 : Q1) }));
+  if (hat('d')) kand.push(K({ d: qPlus(Z.d, Q1) }), K({ d: qMinus(Z.d, Q1) }));
+  if (hat('a')) kand.push(K({ a: qMal(Z.a, Q(2)) }));
+  if (hat('b')) kand.push(K({ b: qMal(Z.b, Q(2)) }));
+  kand.push(K({ d: qPlus(Z.d, Q1) }), K({ d: qMinus(Z.d, Q1) }));
+  /* Graphen vergleichen: Werte im Bereich der Aufgabe (je in ihrer Form) */
+  const P0 = pZahl(Z), ber = aufgabenAusschnitt(F, P0), w = ber[1] - ber[0];
+  const xs = [];
+  for (let i = 0; i <= 200; i++) xs.push(ber[0] - w + 3 * w * i / 200 + 1e-4);
+  const werte = o => mitForm(o.form, () => { const P = pZahl(o.Z); return xs.map(x => gWert(F, P, x)); });
+  const gleich = (u, q) => {
+    let n = 0;
+    for (let i = 0; i < u.length; i++){
+      const d1 = isFinite(u[i]), d2 = isFinite(q[i]);
+      if (d1 !== d2) return false;
+      if (!d1 || Math.abs(u[i]) > 1e6) continue;
+      if (Math.abs(u[i] - q[i]) > 1e-6 * (1 + Math.abs(u[i]))) return false;
+      n++;
+    }
+    return n > 20;
+  };
+  const richtig = { Z, form, tex: mitForm(form, () => glTeXVon(F, Z, v)) };
+  richtig.w = werte(richtig);
+  const raus = [richtig];
+  kand.forEach(o => {
+    if (raus.length >= GL_ANZAHL) return;
+    if (qNull(o.Z.b)) return;
+    const vv = o.nur || PARAMS.filter(p => v.indexOf(p) >= 0 || !qGleich(o.Z[p], NEUTRAL[p]));
+    o.tex = mitForm(o.form, () => glTeXVon(F, o.Z, vv));
+    if (raus.some(r => r.tex === o.tex)) return;
+    o.w = werte(o);
+    if (raus.some(r => gleich(r.w, o.w))) return;
+    raus.push(o);
   });
   const z = aufgabenZufall(aufgabeLink(X) + 'gl');
   const ordnung = mischeMit(z, raus.map((o, i) => i));
@@ -4746,11 +5013,12 @@ function zahlTeX(x, trig){
   return dezTeX(x, 2);
 }
 function grossAnfang(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
-/** Antworten: die richtige und bis zu drei falsche (je mit Grund), gemischt */
-function quizBauen(z, richtig, falsche, fazit){
+/** Antworten: die richtige und bis zu fünf falsche (je mit Grund), gemischt */
+const HQ_ANZAHL = 6;
+function quizBauen(z, richtig, falsche, fazit, max){
   const gesehen = {}, liste = [[richtig, '']];
   gesehen[richtig] = true;
-  falsche.forEach(f => { if (f && f[0] && !gesehen[f[0]] && liste.length < 4){ gesehen[f[0]] = true; liste.push(f); } });
+  falsche.forEach(f => { if (f && f[0] && !gesehen[f[0]] && liste.length < (max || HQ_ANZAHL)){ gesehen[f[0]] = true; liste.push(f); } });
   const ordnung = mischeMit(z, liste.map((x, i) => i));
   return { opts: ordnung.map(i => liste[i][0]), warum: ordnung.map(i => liste[i][1]), r: ordnung.indexOf(0), fazit };
 }
@@ -4785,6 +5053,42 @@ function quizPruefen(S){
   return S;
 }
 function hilfeQuizBauen(X, F){ return quizPruefen(hilfeQuizRoh(X, F)); }
+/** Erste Hilfestufe beim Zeichnen: die Werte aus der Gleichung ablesen
+    (Vergleich mit der Vorlage), mit den typischen Vorzeichen- und
+    Stellenfehlern als Antworten */
+function parameterSchritt(X, F, z){
+  const Z = X.Z, v = X.var, hat = p => v.indexOf(p) >= 0;
+  if (!v.length) return null;
+  const liste = Z2 => tx(v.map(p => farbe(p + ' = ' + qTeX(Z2[p]), p)).join(',\\; '));
+  const mit = aend => Object.assign({}, Z, aend);
+  const falsche = [];
+  const vz = CVZ < 0 ? 'x + 3 = x - (-3)' : 'x - 3 = x + (-3)';
+  if (hat('c') && !qNull(Z.c)) falsche.push([liste(mit({ c: qNeg(Z.c) })), T('Vorsicht beim Vorzeichen von ' + tx('c') + ': ' + tx(vz) + ', also ' + tx('c = -3') + '.', 'Careful with the sign of ' + tx('c') + ': ' + tx(vz) + ', so ' + tx('c = -3') + '.')]);
+  if (hat('d') && !qNull(Z.d)) falsche.push([liste(mit({ d: qNeg(Z.d) })), T('Vorsicht beim Vorzeichen am Ende: ' + tx('-\\,2 = +\\,(-2)') + ', also ' + tx('d = -2') + '.', 'Careful with the sign at the end: ' + tx('-\\,2 = +\\,(-2)') + ', so ' + tx('d = -2') + '.')]);
+  if (hat('b') && hat('c') && FORM === 'k') falsche.push([liste(mit({ c: qMal(Z.c, Z.b) })), T('In der Klammer steht ' + tx('c') + ' selbst, nicht ' + tx('b\\cdot c') + '.', 'Inside the bracket there is ' + tx('c') + ' itself, not ' + tx('b\\cdot c') + '.')]);
+  if (hat('b') && hat('c') && FORM === 'o') falsche.push([liste(mit({ c: qDurch(Z.c, Z.b) })), T('Ohne Klammer ist ' + tx('c') + ' die Zahl, die zu ' + tx('b\\cdot x') + ' kommt, nicht ' + tx('\\frac{c}{b}') + '.', 'Without a bracket ' + tx('c') + ' is the number that goes with ' + tx('b\\cdot x') + ', not ' + tx('\\frac{c}{b}') + '.')]);
+  if (hat('a') && hat('b')) falsche.push([liste(mit({ a: Z.b, b: Z.a })), T(tx('a') + ' steht vor ' + tx('f') + ', ' + tx('b') + ' direkt vor ' + tx('x') + '.', tx('a') + ' is in front of ' + tx('f') + ', ' + tx('b') + ' directly in front of ' + tx('x') + '.')]);
+  if (hat('c') && hat('d')) falsche.push([liste(mit({ c: Z.d, d: Z.c })), T(tx('c') + ' steht innen bei ' + tx('x') + ', ' + tx('d') + ' am Ende.', tx('c') + ' is inside next to ' + tx('x') + ', ' + tx('d') + ' at the end.')]);
+  if (hat('a') && !qNull(Z.a)) falsche.push([liste(mit({ a: qNeg(Z.a) })), T('Achte auf das Vorzeichen vor ' + tx('f') + '.', 'Watch the sign in front of ' + tx('f') + '.')]);
+  if (hat('b')) falsche.push([liste(mit({ b: qNeg(Z.b) })), T('Achte auf das Vorzeichen vor ' + tx('x') + '.', 'Watch the sign in front of ' + tx('x') + '.')]);
+  if (hat('c') && hat('d') && !qNull(Z.c) && !qNull(Z.d)) falsche.push([liste(mit({ c: qNeg(Z.c), d: qNeg(Z.d) })), T('Achte auf beide Vorzeichen.', 'Watch both signs.')]);
+  if (hat('b') && Math.abs(qWert(Z.b)) !== 1) falsche.push([liste(mit({ b: qDurch(Q1, Z.b) })), T(tx('b') + ' ist die Zahl vor ' + tx('x') + ', nicht ihr Kehrwert.', tx('b') + ' is the number in front of ' + tx('x') + ', not its reciprocal.')]);
+  if (hat('a') && Math.abs(qWert(Z.a)) !== 1) falsche.push([liste(mit({ a: qDurch(Q1, Z.a) })), T(tx('a') + ' ist die Zahl vor ' + tx('f') + ', nicht ihr Kehrwert.', tx('a') + ' is the number in front of ' + tx('f') + ', not its reciprocal.')]);
+  return { text: T('Vergleiche die Gleichung zuerst Stelle für Stelle mit der allgemeinen Form ', 'First compare the equation position by position with the general form ') + tx(vorlageTeX(F, X.akt)) + '.',
+    frage: v.length > 1 ? T('Welche Werte haben die Parameter?', 'What values do the parameters have?') : T('Welchen Wert hat der Parameter?', 'What value does the parameter have?'),
+    quiz: quizBauen(z, liste(Z), falsche, T('Genau. Mit diesen Werten geht es weiter.', 'Exactly. These values are used from here on.')) };
+}
+/** falsche Punkte: nur, wenn sie wirklich woanders liegen; gleiche nur einmal */
+function falschePunkte(richtig, liste, ptT){
+  const raus = [], schon = [richtig];
+  liste.forEach(([x, y, warum]) => {
+    if (!isFinite(x) || !isFinite(y)) return;
+    if (schon.some(q => Math.abs(q[0] - x) < 1e-6 && Math.abs(q[1] - y) < 1e-6)) return;
+    schon.push([x, y]);
+    raus.push([ptT(x, y), warum]);
+  });
+  return raus;
+}
 function hilfeQuizRoh(X, F){
   const Z = X.Z, P = pZahl(Z), z = aufgabenZufall(aufgabeLink(X) + 'hilfe');
   const trig = F.trig && F.id !== 'tan';
@@ -4817,6 +5121,12 @@ function hilfeQuizRoh(X, F){
   if (zeichnen){
     const ptT = (x, y) => tx('(' + zahlTeX(x, F.trig) + '\\,|\\,{' + zahlTeX(y, false) + '})');
     const falschPkt = (x, y, warum) => [ptT(x, y), warum];
+    const hat = p => X.var.indexOf(p) >= 0;
+    /* erste Stufe: die Werte aus der Gleichung */
+    const par = parameterSchritt(X, F, z);
+    if (par) S.push(par);
+    /* derselbe Punkt mit einem anderen Wert (für falsche Antworten) */
+    const bildMit = (aend, u, w) => bild(pZahl(Object.assign({}, Z, aend)), u, w);
     if (trig){
       S.push({ text: T('Die Mittellinie liegt bei ' + tx('y = d') + ', die Welle schwingt um ' + tx('|a|') + ' darüber und darunter.', 'The midline is at ' + tx('y = d') + ', the wave swings by ' + tx('|a|') + ' above and below it.'),
         quiz: quizBauen(z, T('zwischen ', 'between ') + tx(zahlTeX(tief, false)) + T(' und ', ' and ') + tx(zahlTeX(hoch, false)), [
@@ -4829,11 +5139,16 @@ function hilfeQuizRoh(X, F){
       S.push({ text: (F.id === 'sin' ? T('Bei ' + tx('\\sin') + ' beginnt eine Welle bei ' + tx('x = 0') + ' auf der Mittellinie und steigt.', 'For ' + tx('\\sin') + ' a wave starts at ' + tx('x = 0') + ' on the midline and rises.')
                                      : T('Bei ' + tx('\\cos') + ' liegt bei ' + tx('x = 0') + ' ein Hochpunkt.', 'For ' + tx('\\cos') + ' there is a maximum at ' + tx('x = 0') + '.'))
           + ' ' + T('Wo liegt dieser Punkt beim neuen Graphen?', 'Where is this point on the new graph?'),
-        quiz: quizBauen(z, ptT(An[0], An[1]), [
-          falschPkt(-An[0], An[1], T('Ein Plus in der Klammer verschiebt nach links.', 'A plus inside the bracket shifts to the left.')),
-          falschPkt(An[0], -An[1], T('Achte auf das Vorzeichen von ' + tx('d') + ' und ' + tx('a') + '.', 'Watch the signs of ' + tx('d') + ' and ' + tx('a') + '.')),
-          falschPkt(An[0] + per / 2, An[1], T('Eine halbe Periode weiter beginnt eine Welle, die fällt.', 'Half a period further a falling wave starts.'))
-        ], T('Genau, der Punkt ist eingezeichnet.', 'Exactly, the point is drawn in.')),
+        quiz: quizBauen(z, ptT(An[0], An[1]), falschePunkte(An, [
+          [-An[0], An[1], T('Ein Plus in der Klammer verschiebt nach links, ein Minus nach rechts.', 'A plus inside the bracket shifts to the left, a minus to the right.')],
+          [An[0], -An[1], T('Achte auf das Vorzeichen von ' + tx('d') + ' und ' + tx('a') + '.', 'Watch the signs of ' + tx('d') + ' and ' + tx('a') + '.')],
+          [An[0] + per / 2, An[1], T('Eine halbe Periode weiter beginnt eine Welle, die fällt.', 'Half a period further a falling wave starts.')],
+          hat('b') && hat('c') ? [FORM === 'o' ? bildMit({ b: Q1 }, F.anker.p[0], F.anker.p[1])[0] : bildMit({ c: qMal(Z.c, Z.b) }, F.anker.p[0], F.anker.p[1])[0], An[1],
+            FORM === 'o' ? T('Bei ' + tx('b\\cdot x ' + cOp() + ' c') + ' verschiebt ' + tx('c') + ' nur um ' + tx('\\frac{c}{b}') + '.', 'With ' + tx('b\\cdot x ' + cOp() + ' c') + ', ' + tx('c') + ' only shifts by ' + tx('\\frac{c}{b}') + '.')
+                         : T('In der Klammer wird ' + tx('c') + ' nicht mit ' + tx('b') + ' malgenommen.', 'Inside the bracket ' + tx('c') + ' is not multiplied by ' + tx('b') + '.')] : [NaN, NaN, ''],
+          hat('c') ? [-An[0], -An[1], T('Achte auf alle Vorzeichen.', 'Watch all the signs.')] : [NaN, NaN, ''],
+          [An[1], An[0], T('Erst kommt die ' + tx('x') + '-Koordinate, dann die ' + tx('y') + '-Koordinate.', 'First the ' + tx('x') + '-coordinate, then the ' + tx('y') + '-coordinate.')]
+        ], ptT), T('Genau, der Punkt ist eingezeichnet.', 'Exactly, the point is drawn in.')),
         frage: T('Wo liegt der Punkt?', 'Where is the point?'), objNach: { punkte: [pkt(An[0], An[1])] } });
       S.push({ text: T('Eine ganze Welle ist bei ' + tx('f') + ' genau ' + tx('2\\pi') + ' lang.', 'For ' + tx('f') + ' one whole wave is exactly ' + tx('2\\pi') + ' long.'),
         quiz: quizBauen(z, tx(zahlTeX(per, true)), [
@@ -4848,22 +5163,31 @@ function hilfeQuizRoh(X, F){
     /* sonst: markanter Punkt, dann der Schritt zum nächsten Punkt */
     S.push({ text: T(Ank + ' von ' + tx('f') + ' liegt bei ' + ptT(u0, v0) + '. Die Verschiebungen ' + tx('c') + ' und ' + tx('d') + ' bestimmen, wohin er wandert' + (Math.abs(v0) > 1e-9 ? ', seine Höhe ändert auch ' + tx('a') : '') + '.',
                      Ank + ' of ' + tx('f') + ' is at ' + ptT(u0, v0) + '. The shifts ' + tx('c') + ' and ' + tx('d') + ' decide where it moves' + (Math.abs(v0) > 1e-9 ? ', its height is also changed by ' + tx('a') : '') + '.'),
-      quiz: quizBauen(z, ptT(An[0], An[1]), [
-        falschPkt(2 * u0 - An[0], An[1], T('Ein Plus in der Klammer verschiebt nach links, ein Minus nach rechts.', 'A plus inside the bracket shifts to the left, a minus to the right.')),
-        falschPkt(An[0], 2 * v0 - An[1], T('Ein positives ' + tx('d') + ' verschiebt nach oben.', 'A positive ' + tx('d') + ' shifts upwards.')),
-        falschPkt(An[1], An[0], T('Erst kommt die ' + tx('x') + '-Koordinate, dann die ' + tx('y') + '-Koordinate.', 'First the ' + tx('x') + '-coordinate, then the ' + tx('y') + '-coordinate.'))
-      ], T('Genau, der Punkt ist eingezeichnet.', 'Exactly, the point is drawn in.')),
+      quiz: quizBauen(z, ptT(An[0], An[1]), falschePunkte(An, [
+        hat('c') ? [bildMit({ c: qNeg(Z.c) }, u0, v0)[0], An[1], T('Ein Plus in der Klammer verschiebt nach links, ein Minus nach rechts.', 'A plus inside the bracket shifts to the left, a minus to the right.')] : [NaN, NaN, ''],
+        hat('d') ? [An[0], P.a * v0 - P.d, T('Ein positives ' + tx('d') + ' verschiebt nach oben, ein negatives nach unten.', 'A positive ' + tx('d') + ' shifts upwards, a negative one downwards.')] : [NaN, NaN, ''],
+        hat('c') && hat('d') ? [bildMit({ c: qNeg(Z.c) }, u0, v0)[0], P.a * v0 - P.d, T('Achte auf beide Vorzeichen.', 'Watch both signs.')] : [NaN, NaN, ''],
+        [An[1], An[0], T('Erst kommt die ' + tx('x') + '-Koordinate, dann die ' + tx('y') + '-Koordinate.', 'First the ' + tx('x') + '-coordinate, then the ' + tx('y') + '-coordinate.')],
+        hat('b') && hat('c') ? (FORM === 'o'
+          ? [bildMit({ b: Q1 }, u0, v0)[0], An[1], T('Bei ' + tx('b\\cdot x ' + cOp() + ' c') + ' verschiebt ' + tx('c') + ' nur um ' + tx('\\frac{c}{b}') + '.', 'With ' + tx('b\\cdot x ' + cOp() + ' c') + ', ' + tx('c') + ' only shifts by ' + tx('\\frac{c}{b}') + '.')]
+          : [bildMit({ c: qMal(Z.c, Z.b) }, u0, v0)[0], An[1], T('In der Klammer wird ' + tx('c') + ' nicht mit ' + tx('b') + ' malgenommen, verschoben wird um ' + tx('c') + '.', 'Inside the bracket ' + tx('c') + ' is not multiplied by ' + tx('b') + ', the shift is ' + tx('c') + '.')]) : [NaN, NaN, ''],
+        hat('a') && Math.abs(v0) > 1e-9 ? [An[0], v0 + P.d, T('Die Höhe des Punkts wird zuerst mit ' + tx('a') + ' malgenommen.', 'The height of the point is multiplied by ' + tx('a') + ' first.')] : [NaN, NaN, ''],
+        hat('a') && hat('d') && Math.abs(v0) > 1e-9 ? [An[0], P.a * (v0 + P.d), T('Erst mit ' + tx('a') + ' malnehmen, dann ' + tx('d') + ' addieren.', 'Multiply by ' + tx('a') + ' first, then add ' + tx('d') + '.')] : [NaN, NaN, '']
+      ], ptT), T('Genau, der Punkt ist eingezeichnet.', 'Exactly, the point is drawn in.')),
       frage: T('Wo liegt er beim neuen Graphen?', 'Where is it on the new graph?'),
       objNach: { punkte: [pkt(An[0], An[1])], linien: (F.asym || []).map(a => a.x != null ? { x: bildX(P, a.x), cls: 'tf-asym pc' } : { y: P.a * a.y + P.d, cls: 'tf-asym pd' }) } });
     S.push({ text: T('Bei ' + tx('f') + ' geht es vom markanten Punkt aus ' + tx(zahlTeX(Math.abs(su), false)) + ' ' + richtung(su, true) + ' und ' + tx(zahlTeX(Math.abs(sv), false)) + ' ' + richtung(sv, false) + ' zum nächsten markanten Punkt. '
                      + tx('b') + ' ändert die Breite dieses Schritts (mit dem Faktor ' + tx('\\frac{1}{b}') + '), ' + tx('a') + ' die Höhe (mit dem Faktor ' + tx('a') + ').',
                      'For ' + tx('f') + ' you go ' + tx(zahlTeX(Math.abs(su), false)) + ' ' + richtung(su, true) + ' and ' + tx(zahlTeX(Math.abs(sv), false)) + ' ' + richtung(sv, false) + ' from the key point to the next one. '
                      + tx('b') + ' changes the width of this step (by the factor ' + tx('\\frac{1}{b}') + '), ' + tx('a') + ' the height (by the factor ' + tx('a') + ').'),
-      quiz: quizBauen(z, ptT(Sp[0], Sp[1]), [
-        falschPkt(An[0] + su, An[1] + sv, T('So wäre es ohne Streckung, ' + tx('a') + ' und ' + tx('b') + ' fehlen.', 'That would be without stretching, ' + tx('a') + ' and ' + tx('b') + ' are missing.')),
-        falschPkt(An[0] + su * P.b, Sp[1], T('In ' + tx('x') + '-Richtung wirkt ' + tx('b') + ' umgekehrt, der Faktor ist ' + tx('\\frac{1}{b}') + '.', 'In the ' + tx('x') + '-direction ' + tx('b') + ' works the other way round, the factor is ' + tx('\\frac{1}{b}') + '.')),
-        falschPkt(Sp[0], An[1] - P.a * sv, T('Achte auf das Vorzeichen von ' + tx('a') + '.', 'Watch the sign of ' + tx('a') + '.'))
-      ], T('Genau. Jetzt den Graphen in der Form von ' + tx('f') + ' glatt durch die Punkte zeichnen.', 'Exactly. Now draw the graph smoothly through the points in the shape of ' + tx('f') + '.')),
+      quiz: quizBauen(z, ptT(Sp[0], Sp[1]), falschePunkte(Sp, [
+        [An[0] + su, An[1] + sv, T('So wäre es ohne Streckung, ' + tx('a') + ' und ' + tx('b') + ' fehlen.', 'That would be without stretching, ' + tx('a') + ' and ' + tx('b') + ' are missing.')],
+        [An[0] + su * P.b, Sp[1], T('In ' + tx('x') + '-Richtung wirkt ' + tx('b') + ' umgekehrt, der Faktor ist ' + tx('\\frac{1}{b}') + '.', 'In the ' + tx('x') + '-direction ' + tx('b') + ' works the other way round, the factor is ' + tx('\\frac{1}{b}') + '.')],
+        [Sp[0], An[1] - P.a * sv, T('Achte auf das Vorzeichen von ' + tx('a') + '.', 'Watch the sign of ' + tx('a') + '.')],
+        hat('b') ? [2 * An[0] - Sp[0], Sp[1], T('Achte auf das Vorzeichen von ' + tx('b') + ', bei ' + tx('b < 0') + ' geht der Schritt in die andere Richtung.', 'Watch the sign of ' + tx('b') + ', with ' + tx('b < 0') + ' the step goes the other way.')] : [NaN, NaN, ''],
+        hat('a') && Math.abs(P.a) !== 1 ? [Sp[0], An[1] + sv / P.a, T('Die Höhe wird mit ' + tx('a') + ' malgenommen, nicht geteilt.', 'The height is multiplied by ' + tx('a') + ', not divided.')] : [NaN, NaN, ''],
+        [Sp[0], An[1] + sv, T(tx('a') + ' ändert auch die Höhe des Schritts.', tx('a') + ' also changes the height of the step.')]
+      ], ptT), T('Genau. Jetzt den Graphen in der Form von ' + tx('f') + ' glatt durch die Punkte zeichnen.', 'Exactly. Now draw the graph smoothly through the points in the shape of ' + tx('f') + '.')),
       frage: T('Wo liegt der nächste markante Punkt des neuen Graphen?', 'Where is the next key point of the new graph?'),
       objNach: { punkte: [pkt(An[0], An[1]), pkt(Sp[0], Sp[1])], strecken: [{ a: An, b: [Sp[0], An[1]], cls: 'tf-pb' }, { a: [Sp[0], An[1]], b: Sp, cls: 'tf-pa' }] } });
     return S;
@@ -4911,13 +5235,13 @@ function hilfeQuizRoh(X, F){
       text = T(Ank + ' von ' + tx('f') + ' liegt bei ' + tx('x = ' + zahlTeX(u0, false)) + '. Der Pfeil zeigt, wohin er beim grünen Graphen gewandert ist.', Ank + ' of ' + tx('f') + ' is at ' + tx('x = ' + zahlTeX(u0, false)) + '. The arrow shows where it has moved on the green graph.');
     }
     const fazit = FORM === 'k'
-      ? T('Genau. Verschoben um ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + ', in der Klammer steht deshalb ' + tx('x ' + (qWert(Z.c) < 0 ? '-' : '+') + ' ' + qBetragTeX(Z.c)) + '.',
-          'Exactly. Shifted by ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + ', so the bracket says ' + tx('x ' + (qWert(Z.c) < 0 ? '-' : '+') + ' ' + qBetragTeX(Z.c)) + '.')
+      ? T('Genau. Verschoben um ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + ', in der Klammer steht deshalb ' + tx('x ' + (qWert(Z.c) * CVZ < 0 ? '-' : '+') + ' ' + qBetragTeX(Z.c)) + '.',
+          'Exactly. Shifted by ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + ', so the bracket says ' + tx('x ' + (qWert(Z.c) * CVZ < 0 ? '-' : '+') + ' ' + qBetragTeX(Z.c)) + '.')
       : T('Genau. Verschoben um ' + tx('\\frac{c}{b}') + ', also um ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + '.', 'Exactly. Shifted by ' + tx('\\frac{c}{b}') + ', so by ' + tx(qBetragTeX(xs)) + ' ' + richtung(qWert(xs), true) + '.');
     S.push({ text, obj, frage: T('Welcher Wert gehört zu ', 'Which value belongs to ') + tx(farbe('c', 'c')) + '?',
       quiz: quizBauen(z, tx(farbe('c = ' + qTeX(Z.c), 'c')), [
         wertOpt(X, 'c', qNeg(Z.c), T('Ein Plus in der Klammer verschiebt nach links, ein Minus nach rechts.', 'A plus inside the bracket shifts to the left, a minus to the right.')),
-        FORM === 'o' && !qEins(Z.b) ? wertOpt(X, 'c', qNeg(xs), T('Bei ' + tx('b\\cdot x + c') + ' verschiebt ' + tx('c') + ' nur um ' + tx('\\frac{c}{b}') + '.', 'With ' + tx('b\\cdot x + c') + ', ' + tx('c') + ' only shifts by ' + tx('\\frac{c}{b}') + '.')) : null,
+        FORM === 'o' && !qEins(Z.b) ? wertOpt(X, 'c', CVZ < 0 ? xs : qNeg(xs), T('Bei ' + tx('b\\cdot x ' + cOp() + ' c') + ' verschiebt ' + tx('c') + ' nur um ' + tx('\\frac{c}{b}') + '.', 'With ' + tx('b\\cdot x ' + cOp() + ' c') + ', ' + tx('c') + ' only shifts by ' + tx('\\frac{c}{b}') + '.')) : null,
         hat('d') ? wertOpt(X, 'c', Z.d, T('Das ist die Verschiebung nach oben oder unten.', 'That is the shift up or down.')) : null,
         wertOpt(X, 'c', qPlus(Z.c, Z.c.pi ? Q(1, 2, 1) : Q1), T('Lies die Stelle noch einmal am Gitter ab.', 'Read off the position on the grid once more.')),
         wertOpt(X, 'c', qPlus(Z.c, Z.c.pi ? Q(-1, 2, 1) : Q(-1)), T('Lies die Stelle noch einmal am Gitter ab.', 'Read off the position on the grid once more.'))

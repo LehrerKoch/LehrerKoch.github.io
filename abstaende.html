@@ -2737,8 +2737,12 @@ function solutionArea(z){
   w.appendChild(genUnten());
   d.appendChild(w);
   /* Die Links hängen am gewählten Lösungsweg: hat eine Variante eigene Objekte,
-     zeigt die Zeichenseite genau diesen Weg. */
-  const v0 = TASK.variants[varIdx] || null;   /* Links zum gezeigten Lösungsweg (mit seinen Hilfsobjekten) */
+     zeigt die Zeichenseite genau diesen Weg. Ist der Lösungsweg zu und noch
+     kein Weg gewählt, nimmt sie den anschaulichsten (TASK.visStd, z. B. bei
+     windschiefen Geraden die Lotfußpunkte: das gemeinsame Lot erreicht beide
+     Geraden, der Vektor zur Hilfsebene dagegen nicht). */
+  const visIdx = () => (!w.open && !WEGWAHL.klick && TASK.visStd != null && TASK.variants[TASK.visStd]) ? TASK.visStd : varIdx;
+  const v0 = TASK.variants[visIdx()] || null;   /* Links zum gezeigten Lösungsweg (mit seinen Hilfsobjekten) */
   /* Seiten mit Funktionsgraphen zeichnen hier eine Skizze; die Seiten der
      analytischen Geometrie kennen zeichnungBlock() nicht und verlinken wie
      bisher ins 3D-Koordinatensystem. */
@@ -2750,10 +2754,12 @@ function solutionArea(z){
   let links = bau(v0);
   d.appendChild(links);
   zeigeLinks = () => {
-    const neu = bau(TASK.variants[varIdx]);
+    const neu = bau(TASK.variants[visIdx()]);
     links.replaceWith(neu);
     links = neu;
   };
+  /* Lösungsweg auf oder zu: die Zeichnung folgt dem gezeigten Weg */
+  if (TASK.visStd != null) w.addEventListener('toggle', () => zeigeLinks());
 
   /* Formeln werden erst gesetzt, wenn der Bereich wirklich sichtbar ist –
      in einem zugeklappten <details> misst MathJax sonst falsche Breiten und
@@ -5074,6 +5080,8 @@ function genGgWind(m){
     })(),
     note: T('Windschiefe Geraden haben genau ein gemeinsames Lot, seine Länge ist der Abstand.',
             'Skew lines have exactly one common perpendicular, its length is the distance.'),
+    /* Zeichnung ohne gewählten Weg: über die Lotfußpunkte (3. Weg) */
+    visStd: 2,
     vis: visZweiGeradenKurz(p, u, q, v)
   };
 }

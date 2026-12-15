@@ -106,6 +106,15 @@
     }
 
     #taskCard.flipped { transform: translate(-50%, -50%) rotateY(180deg); }
+    /* In Ruhe (und beim Wischen) liegt die Karte flach: Im 3D-Modus rechnet
+       der Browser sie als Bild um, Schrift wird dann (besonders bei 125 %/150 %
+       Zoom) unscharf. 3D gibt es nur, solange sie sich dreht - wie bei
+       „Potenzen" und „Graph erkennen". */
+    #taskWrap.ruht { perspective: none; }
+    #taskWrap.ruht #taskCard { transform-style: flat; }
+    #taskWrap.ruht #taskCard.flipped { transform: translate(-50%, -50%); }
+    #taskWrap.ruht #taskCard:not(.flipped) #faceBack, #taskWrap.ruht #taskCard.flipped #faceFront { visibility: hidden; }
+    #taskWrap.ruht #taskCard.flipped #faceBack { transform: none; }
     /* Schmale Bildschirme: schmalere Knöpfe, die Karte behält genug Breite */
     @media (max-width: 560px) {
       #wrongBtn, #correctBtn { width: 66px; padding: 0 4px; font-size: .74em; }
@@ -549,7 +558,7 @@ html.dark{ --tint-richtig:30,70,32; --tint-falsch:74,32,32; }
     <button id="undoBtn" title="Rückgängig (Strg+Z)" data-de-title="Rückgängig (Strg+Z)" data-en-title="Undo (Ctrl+Z)" disabled style="background:none;border:1px solid #ccc;border-radius:6px;font-size:0.9em;padding:2px 6px;color:#999;cursor:default;opacity:0.35;transition:opacity 0.2s,color 0.2s,border-color 0.2s;">↶</button>
   </p>
 
-  <div id="taskWrap">
+  <div id="taskWrap" class="ruht">
     <button id="wrongBtn" data-de="Noch unsicher" data-en="Not sure yet">Noch unsicher</button>
     <div id="taskCard">
         <div class="card-face" id="faceFront">
@@ -992,6 +1001,21 @@ function rueckseiteSpaeter(gen) {
   }, 600);
 }
 
+/** neue Karte (oder Rückgängig): wieder die Vorderseite - eine aufgedeckte
+    Karte dreht sich dafür in 3D zurück, danach liegt sie wieder flach */
+function karteZurueck(ohneAnimation) {
+  const gedreht = card.classList.contains('flipped');
+  if (ohneAnimation) {
+    card.removeAttribute('style');
+    card.classList.remove('flipped');
+    karteRuht(true);
+    return;
+  }
+  if (gedreht) karte3D();
+  card.removeAttribute('style');
+  card.classList.remove('flipped');
+  if (gedreht) karteRuhtSpaeter(); else karteRuht();
+}
 function generateTask() {
   pendingTaskTimer = null;
   if (taskPool.length === 0) {
@@ -1015,13 +1039,7 @@ function generateTask() {
   generateChoices();
 
   const card = document.getElementById('taskCard');
-  if (document.getElementById('skipAnimations').checked) {
-    card.style.transition = 'none';
-    card.style.transform = 'translate(-50%, -50%) rotateY(0deg)';
-  } else {
-    card.removeAttribute('style');
-  }
-  card.classList.remove('flipped');
+  karteZurueck(document.getElementById('skipAnimations').checked);
   rueckseiteVorbereiten(selected, mode);
   rueckseiteSpaeter(() => gen);
 
@@ -1157,10 +1175,16 @@ function flipToSolution() {
     const skipAnim = document.getElementById('skipAnimations').checked;
     const doFlip = () => {
       if (skipAnim) {
-        card.style.transition = 'none';
-        card.style.transform = 'translate(-50%, -50%) rotateY(180deg)';
+        /* ohne Animation: die Karte bleibt flach, nur die Seite wechselt */
+        card.removeAttribute('style');
+        karteRuht(true);
+        card.classList.add('flipped');
+        return;
       }
+      /* nur wenn sie sich wirklich dreht: dafür kurz 3D */
+      karte3D();
       card.classList.add('flipped');
+      karteRuhtSpaeter();
     };
 
     if (skipAnim) {
@@ -1248,6 +1272,52 @@ function markAnswer(correct) {
 const card = document.getElementById('taskCard');
 const faces = document.querySelectorAll('.card-face');
 
+/* ── Karte: flach (scharf), nur zum Umdrehen 3D ──────────────────────────
+   karte3D() schaltet ohne sichtbaren Unterschied auf 3D um (gleiche Lage,
+   ohne Übergang), karteRuht() nach dem Drehen zurück - nur, wenn nichts
+   mehr läuft und niemand zieht. Flach zeigt die Klasse ruht die richtige
+   Seite ungedreht; Wischen verschiebt die Karte nur. Ohne Animationen
+   bleibt die Karte immer flach: Umdrehen tauscht dann nur die Seiten.
+   (wie auf „Potenzen") */
+let RUHE_UHR = null;
+function karte3D() {
+  const w = document.getElementById('taskWrap');
+  if (RUHE_UHR) { clearTimeout(RUHE_UHR); RUHE_UHR = null; }
+  if (!w || !w.classList.contains('ruht')) return;
+  const alt = card.style.transition;
+  card.style.transition = 'none';
+  /* eine Lage vom Wischen bekommt die passende Drehung dazu */
+  if (card.style.transform) card.style.transform = card.style.transform.replace(/\s*rotateY\([^)]*\)/g, '') + ' rotateY(' + (card.classList.contains('flipped') ? 180 : 0) + 'deg)';
+  w.classList.remove('ruht');
+  void card.offsetWidth;                       /* die 3D-Lage übernehmen, ohne Übergang */
+  card.style.transition = alt;
+}
+function karteRuht(sofort) {
+  const w = document.getElementById('taskWrap');
+  if (!w || w.classList.contains('ruht')) return;
+  if (!sofort) {
+    if (document.documentElement.classList.contains('karte-zieht')) return;
+    if (card.getAnimations && card.getAnimations().some(a => a.playState === 'running')) { karteRuhtSpaeter(); return; }
+  }
+  if (RUHE_UHR) { clearTimeout(RUHE_UHR); RUHE_UHR = null; }
+  card.style.transition = 'none';
+  card.style.transform = '';
+  w.classList.add('ruht');
+  void card.offsetWidth;                       /* flach übernehmen, ohne Übergang */
+  card.style.transition = '';
+}
+/** die Drehung für eine Lage beim Wischen: flach keine, in 3D die der Seite */
+function karteDrehung() {
+  const w = document.getElementById('taskWrap');
+  return (w && w.classList.contains('ruht')) ? '' : ' rotateY(' + (card.classList.contains('flipped') ? 180 : 0) + 'deg)';
+}
+function karteRuhtSpaeter(ms) {
+  if (RUHE_UHR) clearTimeout(RUHE_UHR);
+  RUHE_UHR = setTimeout(() => { RUHE_UHR = null; karteRuht(); }, ms == null ? 680 : ms);
+}
+/* nach jeder Drehung: wieder flach */
+card.addEventListener('transitionend', e => { if (e.target === card && e.propertyName === 'transform') karteRuhtSpaeter(30); });
+
 card.onmousedown = (e) => { if(document.getElementById('helpDetails').open) return; startTime = Date.now(); handleStart(e); };
 card.onmouseup = (e) => {
   if (document.getElementById('helpDetails').open) return;
@@ -1255,6 +1325,7 @@ card.onmouseup = (e) => {
   const duration = Date.now() - startTime;
   if (duration < 250 && Math.abs(currentX) < 20) {
     startX = null; currentX = 0;
+    document.documentElement.classList.remove('karte-zieht');   /* Antippen ist kein Ziehen */
     if (card.classList.contains('flipped')) return; // already showing solution, ignore
     if (document.getElementById('skipAnimations').checked) {
       showSolution();
@@ -1275,6 +1346,7 @@ card.ontouchend = (e) => {
   const duration = Date.now() - startTime;
   if (duration < 250 && Math.abs(currentX) < 20) {
     startX = null; currentX = 0;
+    document.documentElement.classList.remove('karte-zieht');   /* Antippen ist kein Ziehen */
     if (card.classList.contains('flipped')) return; // already showing solution, ignore
     if (document.getElementById('skipAnimations').checked) {
       showSolution();
@@ -1308,14 +1380,7 @@ function undoLastAction() {
   const saved = currentTask;
   currentTask = null;
   // Directly re-display the saved task
-  const card = document.getElementById('taskCard');
-  if (document.getElementById('skipAnimations').checked) {
-    card.style.transition = 'none';
-    card.style.transform = 'translate(-50%, -50%) rotateY(0deg)';
-  } else {
-    card.removeAttribute('style');
-  }
-  card.classList.remove('flipped');
+  karteZurueck(document.getElementById('skipAnimations').checked);
   currentTask = saved;
   const mode = saved.mode, selected = saved.data;
   const help = document.getElementById('helpDetails');
@@ -1367,8 +1432,7 @@ const handleMove = (e) => {
   if (startX === null || document.getElementById('helpDetails').open) return;
   if (e.cancelable) e.preventDefault(); // iOS: verhindert "scroll-recovery"-Zustand nach Swipe
   currentX = (e.clientX || (e.touches && e.touches[0].clientX)) - startX;
-  const rot = card.classList.contains('flipped') ? 180 : 0;
-  card.style.transform = `translate(calc(-50% + ${currentX}px), -50%) rotateY(${rot}deg)`;
+  card.style.transform = `translate(calc(-50% + ${currentX}px), -50%)` + karteDrehung();
   const intensity = Math.min(Math.abs(currentX)/(card.parentElement.offsetWidth * 0.25), 0.8);
   /* Dieselben Toene wie auf der Seite "Ableitungen" - im Dunkelmodus
      schalten die Variablen auf gedeckte Werte um. */
@@ -1392,11 +1456,11 @@ const handleEnd = () => {
   if (triggered) {
     markAnswer(wasCorrect);
     requestAnimationFrame(() => {
-        card.style.transform = `translate(-50%, -50%) rotateY(${card.classList.contains('flipped') ? 180 : 0}deg)`;
+        card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
         setTimeout(() => { card.removeAttribute('style'); }, skipAnim ? 0 : 600);
     });
   } else {
-    card.style.transform = `translate(-50%, -50%) rotateY(${card.classList.contains('flipped') ? 180 : 0}deg)`;
+    card.style.transform = 'translate(-50%, -50%)' + karteDrehung();
     setTimeout(() => { if(startX === null) card.removeAttribute('style'); }, skipAnim ? 0 : 600);
   }
 

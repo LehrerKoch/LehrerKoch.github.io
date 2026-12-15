@@ -7,7 +7,7 @@ const categoriesData = [
     "iconType": "text",
     "tooltip": "Zahlbereiche, Graphen und die Ansätze rund um Funktionen",
     "tooltip_en": "Number sets, graphs and the standard approaches around functions",
-    "cards": ["zahlbereiche", "graphen", "funktionen-ansaetze"]
+    "cards": ["zahlbereiche", "graphen", "transformationen", "funktionen-ansaetze"]
   },
   {
     "id": "raumUndForm",

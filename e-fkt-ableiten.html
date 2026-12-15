@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="shortcut icon" type="image/x-icon" href="aleph_zero_logo.ico">
+<script>try{var t=localStorage.getItem('matheToolsTheme');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}</script>
+<title data-de="e-Funktion ableiten und zusammenfassen" data-en="Differentiating and Simplifying Exponential Functions">e-Funktion ableiten und zusammenfassen</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="aufgaben.css">
+<script src="aufgaben.js" defer></script>
+<!-- polynome.js bringt das Quiz (pgQuiz) mit. Ohne die Datei fehlt nur das Quiz. -->
+<script src="polynome.js" defer></script>
+<link rel="stylesheet" href="scale.css">
+<script src="scale.js" defer></script>
+<script src="theme-language.js" defer></script>
+<script>
+MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    packages: {'[+]': ['color']}
+  },
+  loader: {load: ['[tex]/color']}
+};
+</script>
+    <!-- Besuchszaehlung (Google Analytics). Geladen wird sie erst, wenn der
+         Besucher zustimmt - siehe einwilligung.js. -->
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  window.TK_GA_ID = 'G-5K8WYYXDL2';   /* Google Analytics laedt erst nach Einwilligung, siehe einwilligung.js */
+</script>
+<script src="einwilligung.js" defer></script>
+<!-- Nur TeX-Eingabe (tex-chtml): Mit der MathML-Eingabe (tex-mml-chtml) wurde beim Neusetzen
+     der ganzen Seite das unsichtbare Vorlese-MathML jeder Formel noch einmal gesetzt - die Seite
+     wuchs mit jeder Aufgabe und wurde immer langsamer. -->
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+
+<style>
+#task { font-size: 1.8em; }
+/* Die Lösung: rot und mittig wie bisher */
+#solution { color:red; font-size:1.3em; text-align:center; }
+html.dark #solution { color:#ef5350; }
+.task-hinweis { margin:2px 0 6px; }
+input[type="range"] { width: 200px; margin: 10px 0; }
+.disabled-text { color: #999 !important; transition: color 0.2s ease; }
+html.dark .disabled-text { color: #7d868e !important; }
+input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+/* Lösungsweg: Schritte mit Überschrift, die Formeln darunter (am Handy lesbar) */
+#solutionPathContent .step .sx { margin:2px 0 4px; }
+/* Weiterleitung zum Ableitungsrechner: wie bei der Integral-Übung, dicht unter dem Lösungsweg */
+.extlink { margin:8px 0 4px; }
+.extlink button { margin:0; }
+</style>
+<script>
+/* MathJax ist nicht immer da (offline oder blockiert) - dann bleibt die Seite
+   trotzdem bedienbar. */
+function mjSetzen(ziele){
+  if (window.MathJax && MathJax.typesetPromise) return MathJax.typesetPromise(ziele);
+  return Promise.resolve();
+}
+function mjStart(fn){
+  if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(fn);
+  else fn();
+}
+</script>
+</head>
+
+<body class="tk-seite">
+
+<header class="tool-kopf">
+  <div class="tk-text">
+    <h1 data-de="$e$-Funktion ableiten und zusammenfassen" data-en="Differentiating and Simplifying the $e$-Function">$e$-Funktion ableiten und zusammenfassen</h1>
+    <p class="tk-unter" data-de="Ableiten der e-Funktion und Terme zusammenfassen" data-en="Differentiate exponential functions and simplify the resulting terms">Ableiten der e-Funktion und Terme zusammenfassen</p>
+  </div>
+</header>
+
+<details class="einst" id="settingsDetails">
+<summary><span data-de="Einstellungen" data-en="Settings">Einstellungen</span><button type="button" class="einst-share" tabindex="-1" title="Diese Einstellungen als Link kopieren" data-de-title="Diese Einstellungen als Link kopieren" data-en-title="Copy these settings as a link" aria-label="Einstellungen als Link kopieren"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button></summary>
+<div class="settings-grid">
+
+<div class="form-block">
+  <b data-de="Reihenfolge der Faktoren" data-en="Order of the factors">Reihenfolge der Faktoren</b><br>
+  <label class="opt"><input type="radio" name="order" value="eFirst" checked>$e^x \cdot P(x)$</label>
+  <label class="opt"><input type="radio" name="order" value="both" ><span data-de="beide Formen" data-en="both forms">beide Formen</span></label>
+  <label class="opt"><input type="radio" name="order" value="pFirst">$P(x) \cdot e^x$</label>
+</div>
+
+<div class="form-block">
+  <b><span data-de="Maximaler Grad des Polynoms:" data-en="Maximum degree of the polynomial:">Maximaler Grad des Polynoms:</span> <span id="degOut">2</span></b><br>
+  <input type="range" id="polyDeg" min="1" max="3" value="2" step="1" list="tickmarks">
+</div>
+
+<div class="form-block">
+  <label class="opt">
+    <input type="checkbox" id="allowInner" checked><span data-de="Innere Funktion verwenden?" data-en="Use an inner function?">Innere Funktion verwenden?</span>
+  </label>
+</div>
+
+<div class="form-block">
+  <span id="innerDegLabel"><b><span data-de="Grad der inneren Funktion:" data-en="Degree of the inner function:">Grad der inneren Funktion:</span> <span id="degIn">1</span></b></span><br>
+  <input type="range" id="innerDeg" min="1" max="3" value="1" step="1" list="tickmarks">
+</div>
+
+<datalist id="tickmarks">
+  <option value="1" label="1"></option>
+  <option value="2" label="2"></option>
+  <option value="3" label="3"></option>
+</datalist>
+
+</div>
+</details>
+
+<!-- ═══ Schalter über der Aufgabe ═══════════════════════════════════════
+     Dieselben Werte wie in den Einstellungen, nur schneller erreichbar. -->
+<div id="topControls">
+  <div class="tc-row">
+    <div class="tc-item">
+      <span class="tc-label" data-de="Exponent" data-en="Exponent">Exponent</span>
+      <div class="seg klein" id="segExp">
+        <label><input type="radio" name="expTop" value="0"><span>$e^{x}$</span></label>
+        <label><input type="radio" name="expTop" value="1"><span data-de="linear" data-en="linear">linear</span></label>
+        <label><input type="radio" name="expTop" value="2"><span data-de="bis Grad 2" data-en="up to degree 2">bis Grad 2</span></label>
+        <label><input type="radio" name="expTop" value="3"><span data-de="bis Grad 3" data-en="up to degree 3">bis Grad 3</span></label>
+      </div>
+    </div>
+    <div class="tc-item">
+      <span class="tc-label" data-de="Polynom" data-en="Polynomial">Polynom</span>
+      <div class="seg klein" id="segPoly">
+        <label><input type="radio" name="polyTop" value="1"><span data-de="Grad 1" data-en="degree 1">Grad 1</span></label>
+        <label><input type="radio" name="polyTop" value="2"><span data-de="bis Grad 2" data-en="up to degree 2">bis Grad 2</span></label>
+        <label><input type="radio" name="polyTop" value="3"><span data-de="bis Grad 3" data-en="up to degree 3">bis Grad 3</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="tc-row">
+    <div class="tc-item tc-diff tc-mitte">
+      <span class="tc-label" data-de="Schwierigkeit" data-en="Difficulty">Schwierigkeit</span>
+      <div class="seg-switch diff-switch" id="segDiff">
+        <input type="radio" name="diff" id="diffEinf" value="einf"><label for="diffEinf" data-de="Einführung" data-en="Introduction">Einführung</label>
+        <input type="radio" name="diff" id="diffLeicht" value="leicht"><label for="diffLeicht" data-de="Leicht" data-en="Easy">Leicht</label>
+        <input type="radio" name="diff" id="diffNormal" value="normal" checked><label for="diffNormal" data-de="Normal" data-en="Normal">Normal</label>
+        <input type="radio" name="diff" id="diffSchwer" value="schwer"><label for="diffSchwer" data-de="Herausfordernd" data-en="Challenging">Herausfordernd</label>
+        <input type="radio" name="diff" id="diffIndiv" value="indiv"><label for="diffIndiv" data-de="Individuell" data-en="Custom" data-de-title="öffnet die Einstellungen" data-en-title="opens the settings" title="öffnet die Einstellungen">Individuell</label>
+        <span class="seg-glider"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="genRow"><button id="genBtn" type="button" data-de="&#x27F3;&nbsp;Neue Aufgabe generieren" data-en="&#x27F3;&nbsp;Generate a new task">&#x27F3;&nbsp;Neue Aufgabe generieren</button></div>
+
+<div class="task" id="taskBox">
+<div class="task-head"><h2 data-de="Aufgabe" data-en="Task">Aufgabe</h2>
+  <button class="share-btn" id="btnTeilen" type="button" title="Diese Aufgabe teilen (Link kopieren)" data-de-title="Diese Aufgabe teilen (Link kopieren)" data-en-title="Share this task (copy link)" data-de='🔗<span class="sh-text">&nbsp;Teilen</span>' data-en='🔗<span class="sh-text">&nbsp;Share</span>'>🔗<span class="sh-text">&nbsp;Teilen</span></button></div>
+<p class="task-hinweis" id="taskText"></p>
+<div class="scale-wrapper">
+  <div id="task" class="scale-el"></div>
+</div>
+</div>
+
+<details class="quizklapp" id="quizDetails">
+  <summary><span class="linie" aria-hidden="true"></span><span class="reiter" data-de="Quiz als Hilfestellung" data-en="Quiz as a hint">Quiz als Hilfestellung</span><span class="linie" aria-hidden="true"></span></summary>
+  <div id="quizArea"></div>
+</details>
+
+<details class="loesung" id="solutionDetailsContainer">
+<summary><span class="wenn-zu" data-de="Lösung einblenden" data-en="Show solution">Lösung einblenden</span><span class="wenn-auf" data-de="Lösung ausblenden" data-en="Hide solution">Lösung ausblenden</span></summary>
+<div class="res">
+  <div class="scale-wrapper">
+    <div id="solution" class="scale-el"></div>
+  </div>
+</div>
+<details class="weg" id="solutionPath">
+  <summary data-de="Lösungsweg" data-en="Solution path">Lösungsweg</summary>
+  <div id="solutionPathContent"></div>
+</details>
+<div class="extlink">
+  <button id="stepBtn" class="btn-solution" type="button" data-de="Auf ableitungsrechner.de öffnen" data-en="Open on derivative-calculator.net">Auf ableitungsrechner.de öffnen</button>
+</div>
+</details>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════════════════
+   e-Funktion ableiten und zusammenfassen
+   ───────────────────────────────────────────────────────────────────────────
+   Aufgaben der Form f(x) = e^(g(x)) · P(x) (oder P(x) · e^(g(x))) mit einem
+   Polynom P und einer inneren Funktion g (oder einfach e^x). Abgeleitet wird
+   mit der Produktregel (und der Kettenregel für e^(g(x))), dann wird e^(g(x))
+   ausgeklammert, ausmultipliziert und zusammengefasst.
+     1. Polynome (als Felder der Koeffizienten) und ihre Schreibweise
+     2. Einstellungen, Schwierigkeit, Adresszeile
+     3. Aufgabe würfeln und zeichnen, Lösung und Lösungsweg
+     4. Quiz (pgQuiz aus polynome.js)
+     5. Verdrahtung
+   Ohne aufgaben.js fehlen nur die Gleiter der Schalter, ohne polynome.js
+   nur das Quiz.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+// Übersetzungshilfe: nutzt theme-language.js, fällt ohne sie auf Deutsch zurück
+function T(de, en) { return (typeof tlText === 'function') ? tlText(de, en) : de; }
+function istDunkel() { return typeof tlDunkel === 'function' && tlDunkel(); }
+function $id(id) { return document.getElementById(id); }
+
+// Termfarben nach Potenz. Hell = bisherige Farben, Dunkel = aufgehellt.
+// MathJax akzeptiert in \color{...} keine #-Hexwerte, daher rgb(...)
+function termFarben() {
+  return istDunkel()
+    ? ['rgb(130,177,255)', 'rgb(179,179,255)', 'rgb(129,199,132)', 'rgb(206,147,216)', 'rgb(255,183,77)', 'rgb(200,162,122)']
+    : ['blue', 'rgb(150, 150, 255)', 'green', 'purple', 'orange', 'brown'];
+}
+
+/* ── 1. Polynome: P[k] ist der Koeffizient von x^k ──────────────────────── */
+const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+function pKurz(A){ A = A.slice(); while (A.length > 1 && A[A.length - 1] === 0) A.pop(); return A.length ? A : [0]; }
+function pPlus(A, B){ const R = []; for (let i = 0; i < Math.max(A.length, B.length); i++) R.push((A[i] || 0) + (B[i] || 0)); return pKurz(R); }
+function pMal(A, B){ const R = new Array(A.length + B.length - 1).fill(0); A.forEach((a, i) => B.forEach((b, j) => { R[i + j] += a * b; })); return pKurz(R); }
+function pSkal(A, k){ return pKurz(A.map(a => a * k)); }
+function pAbl(A){ const R = []; for (let i = 1; i < A.length; i++) R.push(i * A[i]); return pKurz(R); }
+function pGleich(A, B){ A = pKurz(A); B = pKurz(B); return A.length === B.length && A.every((a, i) => a === B[i]); }
+function pEins(A){ return pGleich(A, [1]); }
+/** ein Summand c·x^k als TeX (ohne Vorzeichen-Logik) */
+function monom(c, k){
+  if (k === 0) return String(c);
+  const x = k === 1 ? 'x' : 'x^{' + k + '}';
+  return (c === 1 ? '' : c === -1 ? '-' : String(c)) + x;
+}
+/** Summanden (absteigend) als Liste [{c, k}] */
+function pSummanden(A){ const o = []; for (let k = A.length - 1; k >= 0; k--) if (A[k] !== 0) o.push({ c: A[k], k }); return o; }
+/** Summanden als TeX, aneinandergereiht; farbig: nach Potenz gefärbt;
+    weiter: auch der erste Summand mit Vorzeichen (Fortsetzung einer Zeile) */
+function summenTeX(liste, farbig, weiter){
+  if (!liste.length) return '0';
+  const F = termFarben();
+  return liste.map((s, i) => {
+    let t = monom(s.c, s.k);
+    if (i > 0 || weiter) t = (s.c < 0 ? '- ' + monom(-s.c, s.k) : '+ ' + t);
+    if (!farbig) return t;
+    return '{\\color{' + F[Math.min(s.k, F.length - 1)] + '}{' + t + '}}';
+  }).join(farbig ? '\\,' : ' ');
+}
+function pTeX(A, farbig){ return summenTeX(pSummanden(pKurz(A)), farbig); }
+/** in Klammern, wenn mehr als ein Summand oder ein Minus vorn steht */
+function klammer(A){ const t = pTeX(A); return (pSummanden(pKurz(A)).length > 1 || t.charAt(0) === '-') ? '\\left(' + t + '\\right)' : t; }
+/** g' · P ausmultipliziert, aber noch nicht zusammengefasst: jede Kombination ein Summand */
+function produktSummanden(A, B){
+  const o = [];
+  pSummanden(A).forEach(a => pSummanden(B).forEach(b => { o.push({ c: a.c * b.c, k: a.k + b.k }); }));
+  return o;
+}
+
+/* ── 2. Einstellungen, Schwierigkeit, Adresszeile ───────────────────────── */
+/* Was jede Stufe einstellt: innere Funktion (0 = nur e^x, sonst ihr höchster
+   Grad), höchster Grad des Polynoms, Reihenfolge der Faktoren. */
+const STUFEN = {
+  einf:   { inner: 0, pDeg: 1, order: 'eFirst' },
+  leicht: { inner: 0, pDeg: 2, order: 'eFirst' },
+  normal: { inner: 1, pDeg: 2, order: 'eFirst' },
+  schwer: { inner: 2, pDeg: 3, order: 'both' }
+};
+function radioWert(name){ const e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : null; }
+function radioSetzen(name, wert){ const e = document.querySelector('input[name="' + name + '"][value="' + wert + '"]'); if (e) e.checked = true; return !!e; }
+function einstellungen(){
+  return { inner: $id('allowInner').checked ? +$id('innerDeg').value : 0, pDeg: +$id('polyDeg').value, order: radioWert('order') || 'eFirst' };
+}
+function einstellungenSetzen(s){
+  $id('allowInner').checked = s.inner > 0;
+  if (s.inner > 0) $id('innerDeg').value = s.inner;
+  $id('polyDeg').value = s.pDeg;
+  radioSetzen('order', s.order);
+  anzeigeAbgleichen();
+}
+/** Regler-Beschriftung, Grau für die innere Funktion, Schalter oben */
+function anzeigeAbgleichen(){
+  const an = $id('allowInner').checked;
+  $id('innerDeg').disabled = !an;
+  $id('innerDegLabel').classList.toggle('disabled-text', !an);
+  $id('degOut').textContent = $id('polyDeg').value;
+  $id('degIn').textContent = $id('innerDeg').value;
+  const s = einstellungen();
+  radioSetzen('expTop', String(s.inner));
+  radioSetzen('polyTop', String(s.pDeg));
+  if (window.abGliderAlle) abGliderAlle();
+}
+function stufeAnwenden(stufe){ const p = STUFEN[stufe]; if (p) einstellungenSetzen(p); }
+/** von Hand geändert: dann gilt „Individuell“ */
+function aufIndividuell(){
+  const d = radioWert('diff'), p = STUFEN[d], s = einstellungen();
+  if (p && (p.inner !== s.inner || p.pDeg !== s.pDeg || p.order !== s.order)) radioSetzen('diff', 'indiv');
+  if (window.abGliderAlle) abGliderAlle();
+}
+/** Adresszeile: Stufe und Einstellungen, auf Wunsch die Aufgabe dazu */
+function urlSchreiben(mitAufgabe){
+  const s = einstellungen(), p = new URLSearchParams();
+  const d = radioWert('diff') || 'normal';
+  if (d !== 'normal') p.set('diff', d);
+  /* wie bisher: pDeg, iDeg, allow, order (alte Links bleiben gültig) */
+  p.set('pDeg', String(s.pDeg));
+  p.set('iDeg', $id('innerDeg').value);
+  p.set('allow', String(s.inner > 0));
+  p.set('order', s.order);
+  if (mitAufgabe && A) p.set('t', aufgabeLink(A));
+  return location.origin + location.pathname + '?' + p.toString();
+}
+function adresseMerken(){ try { history.replaceState({}, '', urlSchreiben(false)); } catch (e) {} }
+/* Für das Teilen-Zeichen im Summary der Einstellungen (aufgaben.js) */
+window.einstellungsLink = function(){ return urlSchreiben(false); };
+function urlLesen(){
+  const q = new URLSearchParams(location.search);
+  const d = (STUFEN[q.get('diff')] || q.get('diff') === 'indiv') ? q.get('diff') : 'normal';
+  radioSetzen('diff', d);
+  const s = Object.assign({}, STUFEN[d] || STUFEN.normal);
+  if (q.has('pDeg')) s.pDeg = Math.max(1, Math.min(3, parseInt(q.get('pDeg'), 10) || s.pDeg));
+  if (q.has('allow')) s.inner = q.get('allow') === 'true' ? Math.max(1, Math.min(3, parseInt(q.get('iDeg'), 10) || 1)) : 0;
+  else if (q.has('iDeg') && s.inner > 0) s.inner = Math.max(1, Math.min(3, parseInt(q.get('iDeg'), 10) || s.inner));
+  if (q.has('iDeg')) $id('innerDeg').value = Math.max(1, Math.min(3, parseInt(q.get('iDeg'), 10) || 1));
+  if (q.has('order') && ['eFirst', 'both', 'pFirst'].indexOf(q.get('order')) >= 0) s.order = q.get('order');
+  einstellungenSetzen(s);
+  /* ohne Stufe im Link (alte Links): die Stufe, zu der die Werte passen */
+  if (!q.has('diff')){
+    const passt = ['normal', 'einf', 'leicht', 'schwer'].filter(k => STUFEN[k].inner === s.inner && STUFEN[k].pDeg === s.pDeg && STUFEN[k].order === s.order)[0];
+    radioSetzen('diff', passt || 'indiv');
+    if (window.abGliderAlle) abGliderAlle();
+  } else aufIndividuell();      /* passt der Link zu keiner Stufe, ist er „Individuell“ */
+  return q;
+}
+
+/* ── 3. Aufgabe würfeln und zeichnen ────────────────────────────────────── */
+/* A = { P: Polynom, G: innere Funktion (null: nur x), swap: P vorn } */
+let A = null;
+/** Polynom vom Grad 1 bis maxGrad, Koeffizienten −5 … 5, der höchste nicht 0 */
+function zufallsPoly(maxGrad){
+  const g = rand(1, maxGrad), P = [];
+  for (let k = 0; k <= g; k++){
+    let c = rand(-5, 5);
+    if (k === g) while (c === 0) c = rand(-5, 5);
+    P.push(c);
+  }
+  return P;
+}
+function newTask(){
+  /* Nur Lösung, Lösungsweg und Quiz klappen zu - der Einstellungsbereich bleibt offen. */
+  document.querySelectorAll('details.loesung, details.weg, details.quizklapp').forEach(d => d.removeAttribute('open'));
+  const s = einstellungen();
+  let swap = s.order === 'pFirst' || (s.order === 'both' && Math.random() > 0.5);
+  let G = null;
+  if (s.inner > 0){
+    /* eine innere Funktion, die nicht einfach x ist */
+    do { G = zufallsPoly(s.inner); } while (pGleich(G, [0, 1]));
+  }
+  A = { P: zufallsPoly(s.pDeg), G, swap };
+  adresseMerken();
+  renderTask();
+}
+/** kurze Form für den Link: P;G;swap (Koeffizienten aufsteigend, G = - für e^x) */
+function aufgabeLink(X){ return X.P.join(',') + ';' + (X.G ? X.G.join(',') : '-') + ';' + (X.swap ? 1 : 0); }
+function aufgabeAusLink(t){
+  const s = String(t || '').split(';');
+  if (s.length !== 3) return null;
+  const zahlen = x => x.split(',').map(v => parseInt(v, 10));
+  const P = zahlen(s[0]), G = s[1] === '-' ? null : zahlen(s[1]);
+  if (!P.length || P.some(v => !isFinite(v)) || P.length < 2 || P[P.length - 1] === 0) return null;
+  if (G && (!G.length || G.some(v => !isFinite(v)) || G.length < 2 || G[G.length - 1] === 0)) return null;
+  return { P, G, swap: s[2] === '1' };
+}
+
+/** alle Teile einer Aufgabe als TeX */
+function teile(X){
+  const g = X.G ? pTeX(X.G) : 'x', dg = X.G ? pAbl(X.G) : [1];
+  const e = 'e^{' + g + '}', P = X.P, dP = pAbl(P), Q = pPlus(pMal(dg, P), dP);
+  const de = pEins(dg) ? e : e + '\\cdot ' + klammer(dg);
+  /* u ist der erste Faktor, v der zweite */
+  const eVorn = !X.swap;
+  return { g, dg, e, de, P, dP, Q, eVorn, G: X.G,
+    PT: '\\left(' + pTeX(P) + '\\right)', dPT: klammer(dP),
+    f: eVorn ? e + '\\cdot\\left(' + pTeX(P) + '\\right)' : '\\left(' + pTeX(P) + '\\right)\\cdot ' + e,
+    u: eVorn ? e : pTeX(P), du: eVorn ? de : pTeX(dP), v: eVorn ? pTeX(P) : e, dv: eVorn ? pTeX(dP) : de,
+    erg: e + '\\cdot\\left(' + pTeX(Q) + '\\right)' };
+}
+/** f'(x) = u'·v + u·v' eingesetzt; als Feld [u'·v, u·v'] für den Weg mit Umbruch */
+function einsetzenTeile(t){
+  return t.eVorn ? [t.de + '\\cdot ' + t.PT, t.e + '\\cdot ' + t.dPT]
+                 : [t.dPT + '\\cdot ' + t.e, t.PT + '\\cdot ' + (pEins(t.dg) ? t.e : '\\left(' + t.de + '\\right)')];
+}
+function einsetzenTeX(t){ const e = einsetzenTeile(t); return e[0] + ' + ' + e[1]; }
+/** e^{g} ausgeklammert: e^{g}·(g'·(P) + P') */
+function ausgeklammertTeX(t){
+  return t.e + '\\cdot\\left(' + (pEins(t.dg) ? t.PT : klammer(t.dg) + '\\cdot ' + t.PT) + ' + ' + t.dPT + '\\right)';
+}
+function formel(tex){ return '<div class="scale-wrapper"><div class="scale-el">\\[' + tex + '\\]</div></div>'; }
+function schritt(nr, titel, text, tex){
+  return '<div class="step"><div class="sh">' + nr + '. ' + titel + '</div>' + (text ? '<div class="sx">' + text + '</div>' : '') + (tex ? formel(tex) : '') + '</div>';
+}
+/** Lösungsweg: Schritte mit Überschrift, die Rechnung darunter (keine Hinweise hinter einer Zeile) */
+function wegHTML(t){
+  const h = [];
+  let nr = 1;
+  const eName = t.eVorn ? 'u' : 'v';      /* der Faktor mit der e-Funktion */
+  /* 1. Produktregel: die beiden Faktoren und ihre Ableitungen */
+  let text = T('\\(f\\) ist ein Produkt. Mit den Faktoren \\(u(x)\\) und \\(v(x)\\) gilt die Produktregel \\(f\'(x) = u\'(x)\\cdot v(x) + u(x)\\cdot v\'(x)\\).',
+               '\\(f\\) is a product. With the factors \\(u(x)\\) and \\(v(x)\\) the product rule \\(f\'(x) = u\'(x)\\cdot v(x) + u(x)\\cdot v\'(x)\\) holds.');
+  if (t.G) text += ' ' + T('Für \\(' + eName + '\'\\) braucht es die Kettenregel: äußere Ableitung \\(' + t.e + '\\) mal innere Ableitung \\(' + pTeX(t.dg) + '\\).',
+                                    'For \\(' + eName + '\'\\) you need the chain rule: outer derivative \\(' + t.e + '\\) times inner derivative \\(' + pTeX(t.dg) + '\\).');
+  else text += ' ' + T('Die e-Funktion ist ihre eigene Ableitung.', 'The exponential function is its own derivative.');
+  h.push(schritt(nr++, T('Produktregel', 'Product rule'), text,
+    '\\begin{aligned} u(x) &= ' + t.u + ' \\\\ u\'(x) &= ' + t.du + ' \\\\ v(x) &= ' + t.v + ' \\\\ v\'(x) &= ' + t.dv + '\\end{aligned}'));
+  /* 2. Einsetzen - die beiden Summanden untereinander (fester Umbruch, auch am Handy lesbar) */
+  const ein = einsetzenTeile(t);
+  h.push(schritt(nr++, T('Einsetzen', 'Substitute'), '', '\\begin{aligned} f\'(x) &= ' + ein[0] + ' \\\\ &\\quad {}+ ' + ein[1] + '\\end{aligned}'));
+  /* 3. e-Funktion ausklammern - mit innerer Ableitung in zwei Zeilen */
+  h.push(schritt(nr++, T('\\(' + t.e + '\\) ausklammern', 'Factor out \\(' + t.e + '\\)'),
+    T('Beide Summanden enthalten \\(' + t.e + '\\).', 'Both terms contain \\(' + t.e + '\\).'),
+    pEins(t.dg) ? 'f\'(x) = ' + ausgeklammertTeX(t)
+                : '\\begin{aligned} f\'(x) &= ' + t.e + '\\cdot\\bigl(' + klammer(t.dg) + '\\cdot ' + t.PT + ' \\\\ &\\qquad {}+ ' + t.dPT + '\\bigr)\\end{aligned}'));
+  /* 4. Ausmultiplizieren (nur nötig, wenn die innere Ableitung nicht 1 ist) */
+  const roh = produktSummanden(t.dg, t.P).concat(pSummanden(t.dP));
+  /* feste Zeilen mit höchstens vier Summanden - auch am Handy lesbar */
+  if (!pEins(t.dg)){
+    const alle = produktSummanden(t.dg, t.P).concat(pSummanden(t.dP)), zeilen = [];
+    for (let i = 0; i < alle.length; i += 4) zeilen.push(summenTeX(alle.slice(i, i + 4), true, i > 0));
+    h.push(schritt(nr++, T('Ausmultiplizieren', 'Multiply out'),
+      T('Gleiche Potenzen von \\(x\\) haben dieselbe Farbe.', 'Equal powers of \\(x\\) have the same colour.'),
+      '\\begin{aligned} f\'(x) &= ' + t.e + '\\cdot\\bigl(' + zeilen.join(' \\\\ &\\qquad {}') + '\\bigr)\\end{aligned}'));
+  }
+  /* 5. Zusammenfassen - ohne innere Ableitung erst die Klammer ohne Klammern, dann zusammengefasst */
+  const ende = t.e + '\\cdot\\left(' + pTeX(t.Q, true) + '\\right)';
+  h.push(schritt(nr++, T('Zusammenfassen', 'Combine like terms'),
+    T('In der Klammer gleiche Potenzen von \\(x\\) zusammenfassen (gleiche Farbe).', 'Combine equal powers of \\(x\\) in the bracket (same colour).'),
+    pEins(t.dg) ? '\\begin{aligned} f\'(x) &= ' + t.e + '\\cdot\\left(' + summenTeX(roh, true) + '\\right) \\\\ &= ' + ende + '\\end{aligned}' : 'f\'(x) = ' + ende));
+  return '<div class="wegbox">' + h.join('') + '</div>';
+}
+function aufgabeTeX(){ return A ? 'f(x) = ' + teile(A).f : ''; }
+/** Zeichnet die Aufgabe (Farben und Sprache aktuell) */
+function renderTask(){
+  if (!A) return;
+  const t = teile(A);
+  $id('taskText').innerHTML = T('Leite \\(f\\) ab und fasse zusammen zu \\(f\'(x) = ' + t.e + '\\cdot(\\ldots)\\).',
+    'Differentiate \\(f\\) and simplify to \\(f\'(x) = ' + t.e + '\\cdot(\\ldots)\\).');
+  $id('task').innerHTML = '$$f(x) = ' + t.f + '$$';
+  $id('solution').innerHTML = '$$f\'(x) = ' + t.erg + '$$';
+  $id('solutionPathContent').innerHTML = wegHTML(t);
+  quizBauen();
+  mjSetzen().then(() => { if (typeof scaleAllElements === 'function') scaleAllElements(); });
+}
+/* externer Lösungsrechner: die Funktion in seiner Schreibweise */
+function rechnerText(X){
+  const P = '(' + pSummanden(X.P).map((s, i) => (i && s.c > 0 ? '+' : '') + (s.k === 0 ? s.c : (s.c === 1 ? '' : s.c === -1 ? '-' : s.c + '*') + 'x' + (s.k > 1 ? '^' + s.k : ''))).join('') + ')';
+  const g = X.G ? pSummanden(X.G).map((s, i) => (i && s.c > 0 ? '+' : '') + (s.k === 0 ? s.c : (s.c === 1 ? '' : s.c === -1 ? '-' : s.c + '*') + 'x' + (s.k > 1 ? '^' + s.k : ''))).join('') : 'x';
+  const e = 'e^(' + g + ')';
+  return X.swap ? P + '*' + e : e + '*' + P;
+}
+function openSteps(){
+  if (!A) return;
+  // Englische Zwillingsseite von ableitungsrechner.net (gleiche URL-Parameter)
+  const basis = (typeof tlSprache === 'function' && tlSprache() === 'en')
+    ? 'https://www.derivative-calculator.net/'
+    : 'https://www.ableitungsrechner.net/';
+  window.open(basis + '#expr=' + encodeURIComponent(rechnerText(A)) + '&showsteps=1', '_blank');
+}
+
+/* ── 4. Quiz: Schritt für Schritt durch die Aufgabe ─────────────────────── */
+/** Antworten: die richtige und falsche, ohne doppelte, höchstens n */
+function auswahl(richtig, falsche, n){
+  const o = [richtig];
+  falsche.forEach(f => { if (f && o.indexOf(f) < 0 && o.length < (n || 4)) o.push(f); });
+  return o;
+}
+const M = tex => '\\(' + tex + '\\)';
+function quizBauen(){
+  const host = $id('quizArea'), box = $id('quizDetails');
+  if (!host) return;
+  if (!window.pgQuiz){ if (box) box.hidden = true; return; }
+  if (!A) return;
+  const t = teile(A), mitKette = !pEins(t.dg), hatInnen = !!A.G;
+  const uName = t.eVorn ? 'u' : 'v', pName = t.eVorn ? 'v' : 'u';     /* uName: der Faktor mit der e-Funktion */
+  const schritte = [];
+  /* 1. welche Regel? */
+  const regeln = [T('Produktregel', 'product rule'), T('Kettenregel', 'chain rule'), T('Quotientenregel', 'quotient rule'), T('Faktorregel', 'constant factor rule')];
+  schritte.push({ titel: T('Regel', 'Rule'), art: 'wahl', fest: true, frage: T('Welche Regel brauchst du zuerst?', 'Which rule do you need first?'),
+    optionen: regeln, richtig: 0, kurz: regeln[0],
+    falschText: T('Schau, wie \\(f\\) aufgebaut ist: Zwei Funktionen, die beide \\(x\\) enthalten, werden miteinander malgenommen.', 'Look at how \\(f\\) is built: two functions that both contain \\(x\\) are multiplied.'),
+    hilfe: [T('\\(f\\) besteht aus den Faktoren \\(' + t.e + '\\) und \\(' + t.PT + '\\).', '\\(f\\) consists of the factors \\(' + t.e + '\\) and \\(' + t.PT + '\\).')] });
+  /* 2. Ableitung der e-Funktion */
+  const ePlus = (exp) => 'e^{' + exp + '}';
+  /* typische Fehler: innere Ableitung vergessen, sie in den Exponenten geschrieben,
+     wie eine Potenz abgeleitet, mit der inneren Funktion statt ihrer Ableitung malgenommen */
+  const falschE = hatInnen
+    ? [t.e, ePlus(pTeX(t.dg)), klammer(A.G) + '\\cdot ' + ePlus(pTeX(pPlus(A.G, [-1]))), t.e + '\\cdot ' + klammer(A.G)].filter(x => x !== t.de)
+    : ['x\\cdot e^{x-1}', 'e^{x-1}', '1'];
+  const opsE = auswahl(M(uName + '\'(x) = ' + t.de), falschE.map(x => M(uName + '\'(x) = ' + x)));
+  const schrittE = { titel: T('Ableitung von \\(' + uName + '\\)', 'Derivative of \\(' + uName + '\\)'), art: 'wahl',
+    frage: T('Leite \\(' + uName + '(x) = ' + t.e + '\\) ab.', 'Differentiate \\(' + uName + '(x) = ' + t.e + '\\).'),
+    optionen: opsE, richtig: 0, kurz: M(uName + '\'(x) = ' + t.de),
+    falschText: hatInnen ? T('Denk an die Kettenregel: äußere Ableitung mal innere Ableitung.', 'Remember the chain rule: outer derivative times inner derivative.')
+                         : T('\\(e^{x}\\) hat eine besondere Ableitung, die Potenzregel gilt hier nicht.', '\\(e^{x}\\) has a special derivative, the power rule does not apply here.'),
+    hilfe: [hatInnen ? T('Kettenregel: Die äußere Funktion \\(e^{z}\\) hat die Ableitung \\(e^{z}\\), die innere Funktion \\(' + t.g + '\\) hat die Ableitung \\(' + pTeX(t.dg) + '\\).',
+                         'Chain rule: the outer function \\(e^{z}\\) has the derivative \\(e^{z}\\), the inner function \\(' + t.g + '\\) has the derivative \\(' + pTeX(t.dg) + '\\).')
+                     : T('Die e-Funktion ist ihre eigene Ableitung: \\((e^{x})\' = e^{x}\\).', 'The exponential function is its own derivative: \\((e^{x})\' = e^{x}\\).')] };
+  /* 3. Ableitung des Polynoms - mit typischen Fehlern */
+  const P = A.P, dP = t.dP;
+  const ohneMinus = []; for (let k = 1; k < P.length; k++) ohneMinus[k] = k * P[k];          /* Hochzahl nicht verkleinert */
+  ohneMinus[0] = 0;
+  const ohneMal = []; for (let k = 1; k < P.length; k++) ohneMal[k - 1] = P[k];               /* Hochzahl nicht vorgezogen */
+  const mitZahl = pPlus(dP, [P[0]]);                                                          /* Zahl allein abgeleitet behalten */
+  const vorzeichen = dP.slice(); vorzeichen[vorzeichen.length - 1] *= -1;
+  const opsP = auswahl(M(pName + '\'(x) = ' + pTeX(dP)),
+    [pKurz(ohneMinus), pKurz(ohneMal), P[0] !== 0 ? mitZahl : null, vorzeichen].filter(Boolean).filter(R => !pGleich(R, dP)).map(R => M(pName + '\'(x) = ' + pTeX(R))));
+  const schrittP = { titel: T('Ableitung von \\(' + pName + '\\)', 'Derivative of \\(' + pName + '\\)'), art: 'wahl',
+    frage: T('Leite \\(' + pName + '(x) = ' + pTeX(P) + '\\) ab.', 'Differentiate \\(' + pName + '(x) = ' + pTeX(P) + '\\).'),
+    optionen: opsP, richtig: 0, kurz: M(pName + '\'(x) = ' + pTeX(dP)),
+    falschText: T('Leite Summand für Summand ab.', 'Differentiate term by term.'),
+    hilfe: [T('Potenzregel \\((x^{n})\' = n\\,x^{n-1}\\), eine Zahl allein hat die Ableitung \\(0\\).', 'Power rule \\((x^{n})\' = n\\,x^{n-1}\\), a number on its own has the derivative \\(0\\).')] };
+  /* erst u, dann v - wie in der Produktregel */
+  if (t.eVorn) schritte.push(schrittE, schrittP); else schritte.push(schrittP, schrittE);
+  /* 4. Einsetzen in die Produktregel */
+  const ein = einsetzenTeX(t);
+  const f1 = t.eVorn ? t.de + '\\cdot ' + t.dPT : t.dPT + '\\cdot ' + (mitKette ? '\\left(' + t.de + '\\right)' : t.de);                  /* u'·v' */
+  const f2 = t.eVorn ? t.de + '\\cdot ' + t.PT + ' - ' + t.e + '\\cdot ' + t.dPT : t.dPT + '\\cdot ' + t.e + ' - ' + t.PT + '\\cdot ' + (mitKette ? '\\left(' + t.de + '\\right)' : t.de);
+  const f3 = t.eVorn ? t.e + '\\cdot ' + t.PT + ' + ' + t.de + '\\cdot ' + t.dPT : t.PT + '\\cdot ' + t.e + ' + ' + t.dPT + '\\cdot ' + (mitKette ? '\\left(' + t.de + '\\right)' : t.de);
+  schritte.push({ titel: T('Einsetzen', 'Substitute'), art: 'wahl',
+    frage: T('Setze in die Produktregel \\(f\'(x) = u\'(x)\\cdot v(x) + u(x)\\cdot v\'(x)\\) ein.', 'Substitute into the product rule \\(f\'(x) = u\'(x)\\cdot v(x) + u(x)\\cdot v\'(x)\\).'),
+    optionen: auswahl(M('f\'(x) = ' + ein), [f1, f2, f3].map(x => M('f\'(x) = ' + x))), richtig: 0, kurz: M('f\'(x) = ' + ein),
+    falschText: T('Vergleiche Stück für Stück mit \\(u\'\\cdot v + u\\cdot v\'\\).', 'Compare piece by piece with \\(u\'\\cdot v + u\\cdot v\'\\).'),
+    hilfe: [T('\\(u\'(x)\\) mal \\(v(x)\\), dazu \\(u(x)\\) mal \\(v\'(x)\\). Die Ableitungen hast du gerade bestimmt.', '\\(u\'(x)\\) times \\(v(x)\\), plus \\(u(x)\\) times \\(v\'(x)\\). You have just found the derivatives.')] });
+  /* 5. e-Funktion ausklammern */
+  const kl = (inn) => t.e + '\\cdot\\left(' + inn + '\\right)';
+  const gP = mitKette ? klammer(t.dg) + '\\cdot ' + t.PT : t.PT;
+  const opsK = auswahl(M('f\'(x) = ' + ausgeklammertTeX(t)), [
+    kl(gP + '\\cdot ' + t.dPT), mitKette ? kl(t.PT + ' + ' + t.dPT) : kl(t.dPT), kl(gP + ' - ' + t.dPT), mitKette ? kl(gP + ' + ' + klammer(t.dg) + '\\cdot ' + t.dPT) : null
+  ].filter(Boolean).map(x => M('f\'(x) = ' + x)));
+  schritte.push({ titel: T('\\(' + t.e + '\\) ausklammern', 'Factor out \\(' + t.e + '\\)'), art: 'wahl',
+    frage: T('Beide Summanden enthalten \\(' + t.e + '\\). Klammere es aus.', 'Both terms contain \\(' + t.e + '\\). Factor it out.'),
+    optionen: opsK, richtig: 0, kurz: M('f\'(x) = ' + ausgeklammertTeX(t)),
+    falschText: T('Was bleibt von jedem Summanden übrig, wenn \\(' + t.e + '\\) herausgezogen wird?', 'What is left of each term when \\(' + t.e + '\\) is taken out?'),
+    hilfe: [T('Aus \\(a\\cdot c + b\\cdot c\\) wird \\(c\\cdot(a + b)\\).', '\\(a\\cdot c + b\\cdot c\\) becomes \\(c\\cdot(a + b)\\).')] });
+  /* 6. ausmultiplizieren und zusammenfassen */
+  const Q = t.Q, gPpoly = pMal(t.dg, P);
+  const opsZ = auswahl(M('f\'(x) = ' + t.e + '\\cdot\\left(' + pTeX(Q) + '\\right)'),
+    [pPlus(gPpoly, pSkal(dP, -1)), gPpoly, mitKette ? pPlus(P, dP) : null, pPlus(gPpoly, P), (() => { const R = Q.slice(); R[0] = -R[0]; return R; })()]
+      .filter(Boolean).filter(R => !pGleich(R, Q)).map(R => M('f\'(x) = ' + t.e + '\\cdot\\left(' + pTeX(R) + '\\right)')));
+  schritte.push({ titel: T('Zusammenfassen', 'Combine like terms'), art: 'wahl',
+    frage: T('Multipliziere in der Klammer aus und fasse gleiche Potenzen von \\(x\\) zusammen.', 'Multiply out inside the bracket and combine equal powers of \\(x\\).'),
+    optionen: opsZ, richtig: 0, kurz: M('f\'(x) = ' + t.erg),
+    falschText: T('Rechne Summand für Summand nach, achte auf die Vorzeichen.', 'Check term by term, watch the signs.'),
+    hilfe: [T('Ausmultipliziert: \\(' + summenTeX(produktSummanden(t.dg, P).concat(pSummanden(dP)), false) + '\\)', 'Multiplied out: \\(' + summenTeX(produktSummanden(t.dg, P).concat(pSummanden(dP)), false) + '\\)')] });
+  pgQuiz(host, schritte, {
+    gleichung: aufgabeTeX(),
+    onFertig: function(){
+      const f = host.querySelector('.pg-quiz-fertig');
+      if (f){ f.innerHTML = T('🎉 Geschafft, du hast \\(f\\) abgeleitet und zusammengefasst.', '🎉 Done, you have differentiated \\(f\\) and simplified the result.'); mjSetzen([f]); }
+    }
+  });
+}
+
+/* ── 5. Verdrahtung ─────────────────────────────────────────────────────── */
+// Theme-/Sprachwechsel: dieselbe Aufgabe mit neuen Farben bzw. Texten zeichnen
+window.addEventListener('tl-theme',   () => renderTask());
+window.addEventListener('tl-sprache', () => renderTask());
+$id('solutionPath').addEventListener('toggle', () => {
+  mjSetzen().then(() => { if (typeof scaleAllElements === 'function') scaleAllElements(); });
+});
+$id('quizDetails').addEventListener('toggle', () => { mjSetzen([$id('quizArea')]); });
+$id('genBtn').addEventListener('click', () => newTask());
+$id('stepBtn').addEventListener('click', openSteps);
+$id('btnTeilen').addEventListener('click', function(){
+  const url = urlSchreiben(true);
+  if (window.abKopiere){ abKopiere(url, this, T('\u2713 Link kopiert', '\u2713 Link copied')); return; }
+  try { if (navigator.clipboard) navigator.clipboard.writeText(url); } catch (e) {}
+});
+/* Einstellungen von Hand: dann gilt „Individuell“, und es kommt eine neue Aufgabe */
+function vonHand(){ anzeigeAbgleichen(); aufIndividuell(); newTask(); }
+$id('polyDeg').addEventListener('input', () => { $id('degOut').textContent = $id('polyDeg').value; });
+$id('innerDeg').addEventListener('input', () => { $id('degIn').textContent = $id('innerDeg').value; });
+['polyDeg', 'innerDeg', 'allowInner'].forEach(id => $id(id).addEventListener('change', vonHand));
+document.querySelectorAll('input[name="order"]').forEach(r => r.addEventListener('change', vonHand));
+/* Schalter oben: setzen dieselben Einstellungen */
+document.querySelectorAll('input[name="expTop"]').forEach(r => r.addEventListener('change', () => {
+  const v = +r.value;
+  $id('allowInner').checked = v > 0;
+  if (v > 0) $id('innerDeg').value = v;
+  vonHand();
+}));
+document.querySelectorAll('input[name="polyTop"]').forEach(r => r.addEventListener('change', () => { $id('polyDeg').value = r.value; vonHand(); }));
+document.querySelectorAll('input[name="diff"]').forEach(e => e.addEventListener('change', () => {
+  if (e.value !== 'indiv') stufeAnwenden(e.value);
+  newTask();
+  if (e.value === 'indiv' && window.abEinstellungenOeffnen) abEinstellungenOeffnen('#settingsDetails');
+}));
+
+window.addEventListener('load', () => {
+  const q = urlLesen();
+  const ausLink = q.get('t') ? aufgabeAusLink(q.get('t')) : null;
+  mjStart(() => {
+    if (ausLink){ A = ausLink; adresseMerken(); renderTask(); }
+    else newTask();
+  });
+});
+</script>
+<div id="lobby-spacer"></div>
+<footer class="site-footer">
+  <div class="footer-content">
+      M.&nbsp;Koch
+      <span class="footer-topic"><a href="./index.html">Mathe-Tools</a></span>
+      <span class="footer-update"><span class="fu-wort" data-de="Zuletzt aktualisiert:" data-en="Last updated:">Zuletzt aktualisiert:</span><span id="last-update">...</span></span>
+  </div>
+</footer>
+<script src="last-update.js" defer>
+</script>
+<script>
+/* Beim Klick auf "Fehler melden" wird die gerade angezeigte Aufgabe
+   mitgeschickt - direkt aus dem DOM, also immer der aktuelle Stand. */
+window.fehlerKontext = function () {
+  const el = document.getElementById('task');
+  if (!el) return '';
+  return ((typeof tlFormelText === 'function') ? tlFormelText(el) : el.innerText) + (A ? ' · t=' + aufgabeLink(A) : '');
+};
+</script>
+</body>
+</html>

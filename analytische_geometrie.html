@@ -1451,6 +1451,8 @@ function splitTop(str, sep){
 }
 const LET  = "A-Za-zÄÖÜäöüßΑ-Ωα-ωáéíóúàèìòùâêîôûçñ";
 const IDENT = new RegExp('^['+LET+"]["+LET+"0-9_']*$");
+/* Bezug auf ein Objekt oder einen Teil davon: g, g.RV, E.NV, E.Sx */
+const REF_RE = new RegExp('^['+LET+"]["+LET+"0-9_']*(\\.[A-Za-z0-9_]+)?$");
 const NAMED = new RegExp('^(['+LET+"]["+LET+"0-9_']*)\\s*=\\s*([\\s\\S]+)$");
 
 /* --- Optionen {farbe:rot; breite:2} --- */
@@ -1486,6 +1488,17 @@ const SUBK = {
   v:       {t:'spannvektor2',    l:'Spannvektor v',    art:'v', te:'spanvector2',     e:'Span vector v'},
   n:       {t:'normalenvektor',  l:'Normalenvektor',   art:'v', te:'normalvector',    e:'Normal vector'},
   spur:    {t:'spur',            l:'Spurpunkte',       art:'p', te:'traces',          e:'Trace points'},
+  /* einzeln: Spurpunkte einer Ebene (Achsen), einer Geraden (Koordinatenebenen)
+     und die Spurgeraden einer Ebene - mit eigenem Namen (S_x, S_xy, s_xy) */
+  spx:     {t:'spurpunktx',      l:'Spurpunkt',        art:'p', te:'tracepointx',     e:'Trace point', sp:[0]},
+  spy:     {t:'spurpunkty',      l:'Spurpunkt',        art:'p', te:'tracepointy',     e:'Trace point', sp:[1]},
+  spz:     {t:'spurpunktz',      l:'Spurpunkt',        art:'p', te:'tracepointz',     e:'Trace point', sp:[2]},
+  spxy:    {t:'spurpunktxy',     l:'Spurpunkt',        art:'p', te:'tracepointxy',    e:'Trace point', sp:[0,1]},
+  spxz:    {t:'spurpunktxz',     l:'Spurpunkt',        art:'p', te:'tracepointxz',    e:'Trace point', sp:[0,2]},
+  spyz:    {t:'spurpunktyz',     l:'Spurpunkt',        art:'p', te:'tracepointyz',    e:'Trace point', sp:[1,2]},
+  sgxy:    {t:'spurgeradexy',    l:'Spurgerade',       art:'l', te:'tracelinexy',     e:'Trace line',  sp:[0,1]},
+  sgxz:    {t:'spurgeradexz',    l:'Spurgerade',       art:'l', te:'tracelinexz',     e:'Trace line',  sp:[0,2]},
+  sgyz:    {t:'spurgeradeyz',    l:'Spurgerade',       art:'l', te:'tracelineyz',     e:'Trace line',  sp:[1,2]},
   mitte:   {t:'mittelpunkt',     l:'Mittelpunkt',      art:'p', te:'centre',          e:'Centre'},
   radius:  {t:'radius',          l:'Radius',           art:'v', te:'radius',          e:'Radius'},
   achse:   {t:'achse',           l:'Achse',            art:'v', te:'axis',            e:'Axis'},
@@ -1653,10 +1666,10 @@ function parseArg(raw, kind){
   }
   if(kind === 'ko') return parseKo(s);
   if(kind === 'o'){
-    return IDENT.test(s) ? {k:'ref', n:s} : null;
+    return REF_RE.test(s) ? {k:'ref', n:s} : null;
   }
   if(kind === 'n'){
-    if(IDENT.test(s) && !/^t$/i.test(s)) return {k:'ref', n:s};
+    if(REF_RE.test(s) && !/^t$/i.test(s)) return {k:'ref', n:s};
     return {k:'num', e:s};
   }
   if(s.indexOf('|') >= 0){
@@ -1664,7 +1677,7 @@ function parseArg(raw, kind){
     if(parts.length !== 3) return null;
     return {k:'lit', e:parts};
   }
-  if(IDENT.test(s)) return {k:'ref', n:s};
+  if(REF_RE.test(s)) return {k:'ref', n:s};
   return null;
 }
 /* a·x + b·y + c·z = d  (auch mit x₁,x₂,x₃ oder eigenen Achsennamen) */
@@ -1819,8 +1832,80 @@ function argVal(a, ctx){
   if(a.k === 'num'){ const v = exprEval(a.e, ctx.t); return isFinite(v) ? v : null; }
   if(a.k === 'str') return a.s;
   if(a.k === 'ko'){ const v = a.e.map(e=>exprEval(e, ctx.t)); return v.every(isFinite) ? v : null; }
-  if(a.k === 'ref') return ctx.names[a.n] || null;
+  if(a.k === 'ref'){ const r = refGeom(a.n, ctx.names); return (r && r.kind !== 'ERR') ? r : null; }
   return null;
+}
+/* ── Teile von Geraden und Ebenen ──────────────────────────────────────────
+   g.SV (Stützpunkt), g.RV (Richtungsvektor), E.SV, E.RV1, E.RV2 (Spann-
+   vektoren), E.NV (Normalenvektor) - jeweils die gegebenen Vektoren, nicht
+   skaliert. Was eine Form nicht vorgibt, wird wie in der Schule berechnet
+   (Normalenvektor aus den Spannvektoren, Spannvektoren aus dem
+   Normalenvektor, ein Stützpunkt mit einfachen Koordinaten). Dazu die
+   Spurpunkte und Spurgeraden: E.Sx, g.Sxy, E.sxy (siehe spurTeile). */
+const TEIL_NAMEN = {
+  G: { SV:['sv','sp','p','stuetzvektor','stuetzpunkt','pv','bp','positionvector','basepoint'],
+       RV:['rv','r','u','dv','richtungsvektor','directionvector'] },
+  E: { SV:['sv','sp','p','stuetzvektor','stuetzpunkt','pv','bp','positionvector','basepoint'],
+       RV1:['rv1','u','dv1','spannvektor1','spanvector1','richtungsvektor1','directionvector1'],
+       RV2:['rv2','v','dv2','spannvektor2','spanvector2','richtungsvektor2','directionvector2'],
+       NV:['nv','n','normalenvektor','normalvector'] }
+};
+/** zwei Spannvektoren aus dem Normalenvektor (a|b|c): (b|−a|0) und (c|0|−a),
+    ungekürzt; ist a = 0, dann (1|0|0) und (0|c|−b) */
+function spannAusN(n){
+  const nz = x => Math.abs(x) > 1e-12, o = x => x === 0 ? 0 : x;   /* kein −0 */
+  if(nz(n[0])) return [[o(n[1]), o(-n[0]), 0], [o(n[2]), 0, o(-n[0])]];
+  if(nz(n[1])) return [[1, 0, 0], [0, o(n[2]), o(-n[1])]];
+  return [[1, 0, 0], [0, 1, 0]];
+}
+/** ein Punkt mit einfachen Koordinaten auf a·x + b·y + c·z = d */
+function einfacherPunkt(n, d){
+  if(Math.abs(d) < 1e-12) return [0, 0, 0];
+  const ganz = x => Math.abs(x - Math.round(x)) < 1e-9;
+  for(let i = 0; i < 3; i++) if(Math.abs(n[i]) > 1e-12 && ganz(d / n[i])) return unitP(i, Math.round(d / n[i]));
+  let best = null;
+  for(let x = -3; x <= 3; x++) for(let y = -3; y <= 3; y++){
+    for(let i = 0; i < 3; i++){
+      if(Math.abs(n[i]) < 1e-12) continue;
+      const j = (i + 1) % 3, k = (i + 2) % 3, q = [0, 0, 0];
+      q[j] = x; q[k] = y; q[i] = (d - n[j] * x - n[k] * y) / n[i];
+      if(ganz(q[i]) && (!best || Math.abs(x) + Math.abs(y) + Math.abs(q[i]) < Math.abs(best[0]) + Math.abs(best[1]) + Math.abs(best[2]))) best = q.map(Math.round);
+    }
+  }
+  if(best) return best;
+  for(let i = 0; i < 3; i++) if(Math.abs(n[i]) > 1e-12) return unitP(i, d / n[i]);
+  return [0, 0, 0];
+}
+/** Bezug auflösen: ein Name oder ein Teil (g.RV). null: unbekannt, {kind:'ERR'}: Teil passt nicht */
+function refGeom(n, names){
+  if(names[n]) return names[n];
+  const m = /^(.+)\.([A-Za-z0-9_]+)$/.exec(String(n));
+  if(!m || !names[m[1]]) return null;
+  return teilVon(names[m[1]], m[2], m[1]);
+}
+function teilVon(g, teil, basis){
+  const t = normKey(teil).replace(/_/g, '');
+  if(g.kind !== 'G' && g.kind !== 'E')
+    return {kind:'ERR', msg:TL('„'+basis+'“ ist keine Gerade und keine Ebene, Teile wie .SV oder .RV gibt es nur dort.', '“'+basis+'” is neither a line nor a plane, parts like .SV or .RV only exist there.')};
+  const tt = g.teile || (g.kind === 'G' ? {SV:g.p, RV:g.u} : {SV:g.p, RV1:g.u, RV2:g.v, NV:g.n});
+  const liste = TEIL_NAMEN[g.kind];
+  for(const k in liste) if(liste[k].indexOf(t) >= 0){
+    if(k === 'SV') return {kind:'P', p:tt.SV.slice()};
+    return {kind:'V', a:tt.SV.slice(), v:tt[k].slice()};
+  }
+  /* Spurpunkte (S) und Spurgeraden (s, nur Ebenen) */
+  if(t.charAt(0) === 's'){
+    const rest = t.slice(1), e = spurTeile(g).filter(x => normKey(x.sub) === rest)[0];
+    if(e) return e.art === 'p' ? {kind:'P', p:e.p.slice()} : {kind:'G', p:e.gl.p.slice(), u:e.gl.u.slice()};
+    const passt = Object.keys(SUBK).filter(k => SUBK[k].sp && normKey(spurIndex(SUBK[k].sp)) === rest && (g.kind === 'G' ? SUBK[k].sp.length === 2 && SUBK[k].art === 'p' : true));
+    if(passt.length)
+      return {kind:'ERR', msg: g.kind === 'G'
+        ? TL('Die Gerade „'+basis+'“ ist parallel zu dieser Koordinatenebene, dort hat sie keinen Spurpunkt.', 'The line “'+basis+'” is parallel to this coordinate plane, it has no trace point there.')
+        : TL('Die Ebene „'+basis+'“ hat diesen Spurpunkt (bzw. diese Spurgerade) nicht.', 'The plane “'+basis+'” does not have this trace point (or trace line).')};
+  }
+  return {kind:'ERR', msg: g.kind === 'G'
+    ? TL('Unbekannter Teil „.'+teil+'“. Bei Geraden gibt es .SV (Stützpunkt), .RV (Richtungsvektor) und Spurpunkte wie .Sxy.', 'Unknown part “.'+teil+'”. Lines have .SV (base point), .RV (direction vector) and trace points like .Sxy.')
+    : TL('Unbekannter Teil „.'+teil+'“. Bei Ebenen gibt es .SV (Stützpunkt), .RV1 und .RV2 (Spannvektoren), .NV (Normalenvektor) und Spurpunkte wie .Sx.', 'Unknown part “.'+teil+'”. Planes have .SV (base point), .RV1 and .RV2 (span vectors), .NV (normal vector) and trace points like .Sx.')};
 }
 function asPoint(a, ctx){
   const v = argVal(a, ctx);
@@ -1913,20 +1998,21 @@ function geomOf(o, ctx){
       else u = Vc(1);
       if(!u) return bad();
       if(vLen(u) < 1e-9) return bad(TL('Der Richtungsvektor darf nicht der Nullvektor sein.', 'The direction vector must not be the zero vector.'));
-      return {kind:'G', p:p, u:u};
+      return {kind:'G', p:p, u:u, teile:{SV:p, RV:u}};
     }
     case 'ebene': {
       if(o.form === 'par'){
         const p = A(0), u = Vc(1), v = Vc(2);
         if(!p||!u||!v) return bad();
         if(vLen(vCross(u,v)) < 1e-9) return bad(TL('Die beiden Spannvektoren sind parallel.', 'The two span vectors are parallel.'));
-        return planeFrom(p,u,v);
+        return Object.assign(planeFrom(p,u,v), {teile:{SV:p, RV1:u, RV2:v, NV:vCross(u,v)}});
       }
       if(o.form === 'nor'){
         const p = A(0), n = Vc(1);
         if(!p||!n) return bad();
         if(vLen(n) < 1e-9) return bad(TL('Der Normalenvektor darf nicht der Nullvektor sein.', 'The normal vector must not be the zero vector.'));
-        return planeFromN(p,n);
+        const sp = spannAusN(n);
+        return Object.assign(planeFromN(p,n), {teile:{SV:p, RV1:sp[0], RV2:sp[1], NV:n}});
       }
       if(o.form === 'koo'){
         const e = argVal(o.args[0], ctx);
@@ -1934,13 +2020,14 @@ function geomOf(o, ctx){
         const n = [e[0],e[1],e[2]];
         if(vLen(n) < 1e-9) return bad(TL('Die Gleichung beschreibt keine Ebene.', 'The equation does not describe a plane.'));
         const p = vMul(n, e[3]/vDot(n,n));
-        return planeFromN(p,n);
+        const sp = spannAusN(n);
+        return Object.assign(planeFromN(p,n), {teile:{SV:einfacherPunkt(n, e[3]), RV1:sp[0], RV2:sp[1], NV:n}});
       }
       const a = A(0), b = A(1), c = A(2);
       if(!a||!b||!c) return bad();
       const u = vSub(b,a), v = vSub(c,a);
       if(vLen(vCross(u,v)) < 1e-9) return bad(TL('Die drei Punkte liegen auf einer Geraden.', 'The three points lie on a line.'));
-      return planeFrom(a,u,v);
+      return Object.assign(planeFrom(a,u,v), {teile:{SV:a, RV1:u, RV2:v, NV:vCross(u,v)}});
     }
     case 'dreieck': { const P = pts(0,2); return P ? {kind:'FL', pts:P} : bad(); }
     case 'viereck': { const P = pts(0,3); return P ? {kind:'FL', pts:P} : bad(); }
@@ -2635,13 +2722,13 @@ function subStyle(o, key, O, defs){
   const s = (o.opt && o.opt.sub && o.opt.sub[key]) || {};
   const d = defs || {};
   return {
-    off : !!s.off,
+    off : s.off != null ? !!s.off : !!d.off,
     col : s.col || d.col || O.col,
     w   : s.w != null ? s.w : (d.w != null ? d.w : O.w),
     dash: s.dash != null ? s.dash : (d.dash || null),
-    lbl : s.lbl || O.lbl || null,
+    lbl : s.lbl || d.lbl || O.lbl || null,
     pst : s.pst || d.pst || O.pst,
-    psz : s.psz != null ? s.psz : O.psz
+    psz : s.psz != null ? s.psz : (d.psz != null ? d.psz : O.psz)
   };
 }
 /* Welche Hilfsobjekte zeichnet dieses Objekt gerade? */
@@ -2653,7 +2740,7 @@ function subKeysOf(o){
       if(O.hv === 'alle') out.push('stuetz');
       out.push('richt');
     }
-    if(O.spur !== 'aus') out.push('spur');
+    if(O.spur !== 'aus') spurKeysOf(o).forEach(k=>out.push(k));
   } else if(o.type === 'ebene'){
     if(O.hv !== 'aus'){
       out.push('punkt');
@@ -2662,7 +2749,9 @@ function subKeysOf(o){
       if(o.form === 'nor' || o.form === 'koo') out.push('n');
       else { out.push('u'); out.push('v'); }
     }
-    if(O.spur !== 'aus') out.push('spur');
+    if(O.spur !== 'aus') spurKeysOf(o).forEach(k=>out.push(k));
+  } else if(o.type === 'schnitt'){
+    if(O.spur !== 'aus') spurKeysOf(o).forEach(k=>out.push(k));
   } else if(o.type === 'winkel'){
     if(O.hv !== 'aus') out.push('schenkel');
   } else if(o.type === 'kreis' || o.type === 'kugel'){
@@ -2681,17 +2770,168 @@ function subKeysOf(o){
   return out;
 }
 
-/* Spurpunkte: gleiche Punkte zusammenfassen, Namen aus allen Ebenen bzw. Achsen */
-function spurName(subs){
-  return 'S<tspan font-size="0.72em" dy="0.28em">'+subs.join(',')+'</tspan>';
+/* ── Spurpunkte und Spurgeraden mit Namen ─────────────────────────────────
+   Jeder Spurpunkt ist ein eigenes Hilfsobjekt mit eigenem Namen: S_x, S_y,
+   S_z bei Ebenen (Schnitt mit den Achsen), S_xy, S_xz, S_yz bei Geraden
+   (Schnitt mit den Koordinatenebenen). Spurgeraden einer Ebene (s_xy ...)
+   erscheinen wie bisher nur von selbst, wenn die Spurpunkte die Ebene nicht
+   festlegen. Zeigen mehrere Objekte Spurpunkte, steht der Objektname mit
+   im Namen: S_E_x, angezeigt als S mit Index „E,x“. Ändert sich ein Name,
+   ziehen die Bezüge darauf mit (spurNamenAbgleichen). */
+const XYZ = ['x','y','z'];
+let SPUR_MEHRERE = false;              /* zeigen mindestens zwei Objekte Spurpunkte? */
+let SPUR_ALT = {};                     /* Objekt-ID:Teil -> zuletzt vergebener Spurname */
+let SPUR_SIG = '';                     /* Stand der Hilfsobjekt-Zeilen in der Liste */
+const SPUR_KEYS = {G:['spyz','spxz','spxy'], E:['spx','spy','spz','sgyz','sgxz','sgxy']};
+/* Achsenteil im Namen: x, y, z (bzw. 1, 2, 3 bei x₁, x₂, x₃) */
+function spurAchsen(){
+  if(S.naming === 'x123') return ['1','2','3'];
+  if(S.naming === 'custom'){
+    const c = [0,1,2].map(i=>String(S.cn[i] || '').replace(/[^A-Za-z0-9]/g, ''));
+    if(c.every(x=>x) && c[0] !== c[1] && c[0] !== c[2] && c[1] !== c[2]) return c;
+  }
+  return XYZ;
+}
+function spurIndex(sp){ const t = spurAchsen(); return sp.map(i=>t[i]).join(''); }
+/* Achsenteil in der Beschriftung */
+function spurAnzeige(sp){
+  return S.naming === 'x123' ? sp.map(i=>i+1).join('') : esc(sp.map(axNamePlain).join(''));
+}
+/* Objektname im Index: E_1 wird zu E1 */
+function spurPrefix(o){ return (SPUR_MEHRERE && o && o.name) ? esc(String(o.name).replace(/_/g, ''))+',' : ''; }
+/* Alle Spurpunkte und Spurgeraden, die es gibt, ob gezeichnet oder nicht */
+function spurTeile(g){
+  const out = [];
+  if(g.kind === 'G'){
+    for(let i=0;i<3;i++){
+      if(Math.abs(g.u[i]) < 1e-9) continue;          /* parallel zur Koordinatenebene */
+      const j=(i+1)%3, k=(i+2)%3, sp=[Math.min(j,k), Math.max(j,k)];
+      out.push({key:'sp'+XYZ[sp[0]]+XYZ[sp[1]], art:'p', i:i, sp:sp, sub:spurIndex(sp),
+                p:vAdd(g.p, vMul(g.u, -g.p[i]/g.u[i]))});
+    }
+  } else if(g.kind === 'E'){
+    for(let i=0;i<3;i++){
+      if(Math.abs(g.n[i]) < 1e-9) continue;          /* parallel zur Achse */
+      out.push({key:'sp'+XYZ[i], art:'p', i:i, sp:[i], sub:spurIndex([i]), p:unitP(i, g.d/g.n[i])});
+    }
+    for(let i=0;i<3;i++){
+      const sl = spurLineOf(g, i);
+      if(!sl) continue;
+      const j=(i+1)%3, k=(i+2)%3, sp=[Math.min(j,k), Math.max(j,k)];
+      out.push({key:'sg'+XYZ[sp[0]]+XYZ[sp[1]], art:'l', i:i, sp:sp, sub:spurIndex(sp), gl:sl});
+    }
+  }
+  return out;
+}
+/* Spurgeraden erscheinen, wenn weniger als zwei verschiedene Spurpunkte gezeichnet werden */
+function spurLinienAn(g){
+  const pts = [];
+  for(let i=0;i<3;i++){
+    if(Math.abs(g.n[i]) < 1e-9) continue;
+    const tv = g.d/g.n[i];
+    if(!S.negOn && tv < -1e-9) continue;            /* Achsenteil wird nicht gezeichnet */
+    const p = unitP(i, tv);
+    if(!pts.some(q=>vLen(vSub(q,p)) < 1e-7)) pts.push(p);
+  }
+  return pts.length < 2;
+}
+/* Zeigt dieses Objekt Spurpunkte? (zählt für S_x oder S_E_x) */
+function spurObjekt(o){
+  if(!o || !TYPES[o.type]) return false;
+  const art = o.type === 'gerade' ? 'G' : (o.type === 'ebene' ? 'E' : (o.type === 'schnitt' ? o.reskind : ''));
+  return (art === 'G' || art === 'E') && optOf(o).spur !== 'aus';
+}
+function spurArtVon(o){ return o.type === 'gerade' ? 'G' : (o.type === 'ebene' ? 'E' : o.reskind); }
+/* Name zum Eintippen: S_x, S_xy, s_xy bzw. S_E_x; ohne Objektnamen keiner */
+function spurBezeichner(o, e){
+  if(SPUR_MEHRERE && !o.name) return '';
+  return (e.art === 'l' ? 's' : 'S') + '_' + (SPUR_MEHRERE ? o.name + '_' : '') + e.sub;
+}
+/* Name als HTML für die Liste */
+function spurNameHTML(o, key){
+  const inf = SUBK[key];
+  const sub = spurPrefix(o) + (S.naming === 'x123' ? inf.sp.map(i=>i+1).join('') : esc(inf.sp.map(axNamePlain).join('')));
+  return (inf.art === 'l' ? 's' : 'S')+'<sub>'+sub+'</sub>';
+}
+/* Welche Spur-Hilfsobjekte hat das Objekt gerade (aus dem letzten Zeichnen)? */
+function spurKeysOf(o){ return (o._spur || []).map(e=>e.key); }
+/* gleiche Punkte zusammenfassen, Namen aus allen Ebenen bzw. Achsen */
+function spurName(subs, o, klein){
+  return (klein ? 's' : 'S')+'<tspan font-size="0.72em" dy="0.28em">'+spurPrefix(o)+subs.join(',')+'</tspan>';
 }
 function spurLabel(o, st, p, subs){
   const m = st.lbl || S.ptLabel;
   if(m === 'none') return '';
   const cs = esc('('+coordStr(p, numMode(o), numDig(o))+')');
-  if(m === 'name') return spurName(subs);
+  if(m === 'name') return spurName(subs, o);
   if(m === 'koord') return cs;
-  return spurName(subs)+cs;
+  return spurName(subs, o)+cs;
+}
+/* Vor dem Zeichnen: Spurnamen neu bestimmen. Hat sich ein Name geändert
+   (zweites Objekt mit Spurpunkten, Objekt umbenannt, andere Achsennamen),
+   wandern die Bezüge weiter unten mit - wie beim Umbenennen eines Objekts. */
+function spurNamenAbgleichen(){
+  SPUR_MEHRERE = OBJ.filter(spurObjekt).length >= 2;
+  const eigene = {};
+  OBJ.forEach(q=>{ if(q.name && TYPES[q.type]) eigene[q.name] = true; });
+  const um = [];
+  OBJ.forEach((o, idx)=>{
+    if(!spurObjekt(o)) return;
+    (SPUR_KEYS[spurArtVon(o)] || []).forEach(key=>{
+      const inf = SUBK[key];
+      const nm = spurBezeichner(o, {art:inf.art, sub:spurIndex(inf.sp)});
+      if(!nm) return;                                  /* Name gerade leer: alten behalten */
+      const id = o.id+':'+key, alt = SPUR_ALT[id];
+      SPUR_ALT[id] = nm;
+      if(alt && alt !== nm && !eigene[alt]) um.push({alt:alt, neu:nm, idx:idx, punkt:inf.art === 'p'});
+    });
+  });
+  if(!um.length) return;
+  const geaendert = [];
+  um.forEach(u=>{
+    for(let i = u.idx + 1; i < OBJ.length; i++){
+      const q = OBJ[i];
+      if(q.name === u.alt) break;                     /* ab hier meint der Name ein eigenes Objekt */
+      (q.args || []).forEach((a, ai)=>{
+        if(a.k === 'ref' && a.n === u.alt){ a.n = u.neu; geaendert.push({o:q, ai:ai}); }
+        else if(a.k === 'rech' && a.e != null){
+          const teile = rechNamenTeile(String(a.e), u.alt, i, u.punkt);
+          if(teile){ q.args[ai] = {k:'rech', e:teile.map(t=>t === null ? u.neu : t).join('')}; geaendert.push({o:q, ai:ai, rech:true}); }
+        }
+      });
+    }
+  });
+  if(!geaendert.length) return;
+  pushFromList();
+  try{ serialize(); }catch(e){}
+  /* die Liste nicht neu bauen (vielleicht wird gerade getippt), nur nachziehen */
+  geaendert.forEach(b=>{
+    const i = OBJ.indexOf(b.o);
+    $$('#objList .row[data-i="'+i+'"]').forEach(rw=>{
+      if(b.rech){
+        const f = rw.querySelector('.rechin');
+        if(f && f !== document.activeElement) f.value = b.o.args[b.ai].e;
+      } else chipRefresh(rw, b.ai, b.o);
+    });
+  });
+}
+/* Nach dem Zeichnen: haben sich die Spur-Hilfsobjekte geändert, die Liste
+   neu aufbauen - sofort, oder wenn gerade in der Liste getippt wird, danach. */
+let SPUR_LISTE_ALT = false;
+function spurListePruefen(){
+  const sig = S.subList ? OBJ.filter(o=>o._spur && o._spur.length).map(o=>
+    o.id+':'+o._spur.map(e=>e.key+'='+e.name).join(',')).join(';') : '';
+  if(sig === SPUR_SIG) return;
+  SPUR_SIG = sig;
+  spurListeNeu();
+}
+function spurListeNeu(){
+  const box = $('#objList');
+  if(!box) return;
+  const a = document.activeElement;
+  if(a && box.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){ SPUR_LISTE_ALT = true; return; }
+  SPUR_LISTE_ALT = false;
+  setTimeout(()=>{ try{ paintList(); }catch(e){ if(window.console) console.error(e); } }, 0);
 }
 /* Ein Punkt der Schnittgeraden von E mit der Koordinatenebene x_i = 0 */
 function spurLineOf(E, i){
@@ -2713,18 +2953,13 @@ function visiblePoints(o, g){
   if(g.kind === 'MULTI'){ g.parts.forEach(p=>{ if(p.kind === 'P') out.push(p.p); }); return out; }
   if(g.kind === 'G' || g.kind === 'E'){
     if(O.hv !== 'aus' && !subOff('punkt')) out.push(g.p);
-    if(O.spur !== 'aus' && !subOff('spur')){
+    if(O.spur !== 'aus'){
       const PL = ['yz','xz','xy'];
-      for(let i=0;i<3;i++){
-        if(g.kind === 'G'){
-          if(O.spur === 'gatter' && S.gpl.indexOf(PL[i]) < 0) continue;
-          if(Math.abs(g.u[i]) < 1e-9) continue;
-          out.push(vAdd(g.p, vMul(g.u, -g.p[i]/g.u[i])));
-        } else {
-          if(Math.abs(g.n[i]) < 1e-9) continue;
-          out.push(unitP(i, g.d/g.n[i]));
-        }
-      }
+      spurTeile(g).forEach(e=>{
+        if(e.art !== 'p' || subStyle(o, e.key, O, subDefaults(o, e.key, O)).off) return;
+        if(g.kind === 'G' && O.spur === 'gatter' && S.gpl.indexOf(PL[e.i]) < 0) return;
+        out.push(e.p);
+      });
     }
   }
   return out;
@@ -3010,32 +3245,29 @@ function drawGeom(out, g, o, base, ghost, fitPts){
         ARs(g.p, vAdd(g.p,g.u), SB('richt'));
       }
       if(O.spur !== 'aus' && !gh){
-        const sst = SB('spur');
-        if(!sst.off){
-          const PL = ['yz','xz','xy'], list = [];
-          for(let i=0;i<3;i++){
-            if(O.spur === 'gatter' && S.gpl.indexOf(PL[i]) < 0) continue;
-            const j=(i+1)%3, k=(i+2)%3, lo=Math.min(j,k), hi=Math.max(j,k);
-            const sub = S.naming === 'x123' ? (lo+1)+''+(hi+1) : esc(axNamePlain(lo)+axNamePlain(hi));
-            if(Math.abs(g.u[i]) < 1e-9) continue;      /* parallel zur Ebene oder darin */
-            const q = vAdd(g.p, vMul(g.u, -g.p[i]/g.u[i]));
-            const j2=(i+1)%3, k2=(i+2)%3;
-            if(!S.negOn && (q[j2] < -1e-9 || q[k2] < -1e-9)) continue;
-            if(O.spur === 'gatter'){                    /* nur im gezeichneten Raster */
-              const reg = gridRegion(PL[i]);
-              if(!reg) continue;
-              let drin = true;
-              for(const ax of reg.pl) if(q[ax] < reg.E[ax][0]-1e-9 || q[ax] > reg.E[ax][1]+1e-9) drin = false;
-              if(!drin) continue;
-            }
-            const ex = list.filter(e=>vLen(vSub(e.p,q)) < 1e-7)[0];
-            if(ex) ex.subs.push(sub); else list.push({p:q, subs:[sub]});
+        /* jeder Spurpunkt mit eigenem Aussehen; gleiche Punkte werden zusammengefasst */
+        const PL = ['yz','xz','xy'], list = [];
+        spurTeile(g).forEach(e=>{
+          const st = SB(e.key);
+          if(st.off) return;
+          const i = e.i, q = e.p;
+          if(O.spur === 'gatter' && S.gpl.indexOf(PL[i]) < 0) return;
+          const j2=(i+1)%3, k2=(i+2)%3;
+          if(!S.negOn && (q[j2] < -1e-9 || q[k2] < -1e-9)) return;
+          if(O.spur === 'gatter'){                      /* nur im gezeichneten Raster */
+            const reg = gridRegion(PL[i]);
+            if(!reg) return;
+            let drin = true;
+            for(const ax of reg.pl) if(q[ax] < reg.E[ax][0]-1e-9 || q[ax] > reg.E[ax][1]+1e-9) drin = false;
+            if(!drin) return;
           }
-          list.forEach(e=>{
-            PTs(e.p, sst);
-            txtItem(out, e.p, spurLabel(o, sst, e.p, e.subs), sst.col, lay, [8,-8], fsz(14), pr);
-          });
-        }
+          const ex = list.filter(x=>vLen(vSub(x.p,q)) < 1e-7)[0];
+          if(ex) ex.subs.push(spurAnzeige(e.sp)); else list.push({p:q, subs:[spurAnzeige(e.sp)], st:st});
+        });
+        list.forEach(x=>{
+          PTs(x.p, x.st);
+          txtItem(out, x.p, spurLabel(o, x.st, x.p, x.subs), x.st.col, lay, [8,-8], fsz(14), pr);
+        });
       }
       break;
     }
@@ -3129,40 +3361,35 @@ function drawGeom(out, g, o, base, ghost, fitPts){
         }
       }
       if(O.spur !== 'aus' && !gh){
-        const sst = SB('spur');
-        const list = [];
-        for(let i=0;i<3;i++){
-          if(sst.off) break;
-          if(Math.abs(g.n[i]) < 1e-9) continue;
-          const tv = g.d/g.n[i];
-          if(!S.negOn && tv < -1e-9) continue;           /* Achsenteil wird nicht gezeichnet */
-          const p = unitP(i, tv);
-          const sub = S.naming === 'x123' ? String(i+1) : esc(axNamePlain(i));
-          const ex = list.filter(e=>vLen(vSub(e.p,p)) < 1e-7)[0];
-          if(ex) ex.subs.push(sub); else list.push({p:p, subs:[sub]});
-        }
+        const list = [], teile = spurTeile(g);
+        teile.forEach(e=>{
+          if(e.art !== 'p') return;
+          const st = SB(e.key);
+          if(st.off) return;
+          if(!S.negOn && e.p[e.i] < -1e-9) return;      /* Achsenteil wird nicht gezeichnet */
+          const ex = list.filter(x=>vLen(vSub(x.p,e.p)) < 1e-7)[0];
+          if(ex) ex.subs.push(spurAnzeige(e.sp)); else list.push({p:e.p, subs:[spurAnzeige(e.sp)], st:st});
+        });
         /* Legen die Punkte die Spurfigur nicht fest (z. B. Ebene durch den
            Ursprung), werden die Spurgeraden gezeichnet. */
-        if(list.length < 2 && !sst.off){
-          const m = sst.lbl || S.ptLabel;
-          for(let i=0;i<3;i++){
-            const sl = spurLineOf(g, i);
-            if(!sl) continue;
-            const R = lineRange(sl.p, sl.u);
-            if(!R) continue;
+        if(spurLinienAn(g)){
+          teile.forEach(e=>{
+            if(e.art !== 'l') return;
+            const st = SB(e.key);
+            if(st.off) return;
+            const sl = e.gl, R = lineRange(sl.p, sl.u);
+            if(!R) return;
             const a = vAdd(sl.p, vMul(sl.u, R[0])), b = vAdd(sl.p, vMul(sl.u, R[1]));
-            L(a, b, sst.col, Math.max(1.3, sst.w-0.6), '9 5', lay+0.003);
-            if(m !== 'none'){
-              const j=(i+1)%3, k=(i+2)%3, lo=Math.min(j,k), hi=Math.max(j,k);
-              const sub = S.naming === 'x123' ? (lo+1)+''+(hi+1) : esc(axNamePlain(lo)+axNamePlain(hi));
+            out.push({k:'l', a:a, b:b, c:st.col, w:st.w, d:st.dash, op:op, ly:lay+0.003});
+            if((st.lbl || S.ptLabel) !== 'none'){
               const q = vAdd(sl.p, vMul(sl.u, R[1] - (R[1]-R[0])*0.12));
-              txtItem(out, q, 's<tspan font-size="0.72em" dy="0.28em">'+sub+'</tspan>', sst.col, lay, [8,-8], fsz(13.5), pr);
+              txtItem(out, q, spurName([spurAnzeige(e.sp)], o, true), st.col, lay, [8,-8], fsz(13.5), pr);
             }
-          }
+          });
         }
-        list.forEach(e=>{
-          PTs(e.p, sst);
-          txtItem(out, e.p, spurLabel(o, sst, e.p, e.subs), sst.col, lay, [8,-8], fsz(14), pr);
+        list.forEach(x=>{
+          PTs(x.p, x.st);
+          txtItem(out, x.p, spurLabel(o, x.st, x.p, x.subs), x.st.col, lay, [8,-8], fsz(14), pr);
         });
       }
       break;
@@ -3464,6 +3691,7 @@ function sceneUsesT(){
   return OBJ.some(o=>o.args && o.args.some(a=>(a.k === 'lit' && a.e.some(hasT)) || (a.k === 'num' && hasT(a.e))));
 }
 function objectItems(out){
+  spurNamenAbgleichen();
   if(S.trace && sceneUsesT()){
     const nObj = OBJ.filter(o=>o.type !== 'leer' && o.type !== 'note' && o.type !== 'fehler').length;
     const maxN = clamp(Math.round(70/Math.max(1,nObj)), 8, 40);
@@ -3477,27 +3705,61 @@ function objectItems(out){
     }
   }
   buildObjects(out, S.tVal, false);
+  spurListePruefen();
 }
 function buildObjects(out, t, ghost){
   const ctx = {names:{}, t:t}, geo = [], byName = {};
   if(!ghost) RNAMEN = {};                          /* Namen für die Rechnung neu sammeln */
+  const EIGENE = {}, spurDa = {};                  /* Namen der Zeilen selbst, Spurnamen */
+  OBJ.forEach(o=>{ if(o.name && TYPES[o.type]) EIGENE[o.name] = true; });
   OBJ.forEach((o,idx)=>{
     geo[idx] = null;
     if(o.type === 'leer' || o.type === 'note') return;
-    if(!ghost){ o.info = ''; o.rerr = ''; }
+    if(!ghost){ o.info = ''; o.rerr = ''; o._spur = null; }
     if(o.type === 'fehler'){ if(!ghost) o.rerr = o.msg; return; }
-    const miss = o.args.filter(a=>a.k === 'ref' && !ctx.names[a.n]).map(a=>a.n);
+    const miss = [], teilFehler = [];
+    o.args.forEach(a=>{
+      if(a.k !== 'ref') return;
+      const r = refGeom(a.n, ctx.names);
+      if(!r) miss.push(a.n); else if(r.kind === 'ERR') teilFehler.push(r.msg);
+    });
     if(miss.length){
+      /* Ein Spurpunkt, der so nicht heißt? Dann die passenden Namen nennen
+         (zeigen mehrere Objekte Spurpunkte, steht der Objektname dabei). */
+      const vorschlag = [];
+      miss.forEach(n=>{
+        const m = /^([Ss])_(?:.+_)?([A-Za-z0-9]+)$/.exec(n);
+        if(m) Object.keys(spurDa).forEach(k=>{
+          if(k !== n && k[0] === m[1] && k.slice(-(m[2].length+1)) === '_'+m[2] && vorschlag.indexOf(k) < 0) vorschlag.push(k);
+        });
+      });
       if(!ghost) o.rerr = TL('Unbekannter Name: '+miss.join(', ')+', der Bezug muss in einer Zeile weiter oben stehen.',
-                             'Unknown name: '+miss.join(', ')+', the reference must be in a line further up.');
+                             'Unknown name: '+miss.join(', ')+', the reference must be in a line further up.')
+                        + (vorschlag.length ? ' '+TL('Gemeint ist vielleicht ', 'Perhaps you mean ')+vorschlag.join(TL(' oder ', ' or '))+'.' : '');
       return;
     }
+    if(teilFehler.length){ if(!ghost) o.rerr = teilFehler[0]; return; }
     const g = geomOf(o, ctx);
     if(g.kind === 'ERR'){ if(!ghost) o.rerr = g.msg; return; }
     geo[idx] = g;
     if(o.name){ ctx.names[o.name] = g; byName[o.name] = idx; }
     if(!ghost && o.name) RNAMEN[o.name] = g;        /* für die Rechnung unten */
     if(!ghost){ o.info = infoOf(g, o); o.reskind = g.kind; }
+    /* Spurpunkte (und Spurgeraden) bekommen eigene Namen, auf die sich die
+       Zeilen darunter beziehen können. Ein eigenes Objekt gleichen Namens geht vor. */
+    if((g.kind === 'G' || g.kind === 'E') && optOf(o).spur !== 'aus'){
+      const linien = g.kind === 'E' && spurLinienAn(g), liste = [];
+      spurTeile(g).forEach(e=>{
+        if(e.art === 'l' && !linien) return;
+        const nm = spurBezeichner(o, e);
+        liste.push({key:e.key, name:nm});
+        if(!nm || EIGENE[nm]) return;
+        const gg = e.art === 'p' ? {kind:'P', p:e.p.slice()} : {kind:'G', p:e.gl.p.slice(), u:e.gl.u.slice()};
+        ctx.names[nm] = gg; spurDa[nm] = true;
+        if(!ghost) RNAMEN[nm] = gg;
+      });
+      if(!ghost) o._spur = liste;
+    } else if(!ghost) o._spur = null;
   });
   /* alle sichtbaren Punkte – bis dorthin darf eine Ebene aufgezogen werden */
   const visP = [];
@@ -4070,6 +4332,21 @@ function passendeNamen(o, ai){
     passt = q=>{ const k = artVon(q); return !!SCHNITT_MIT[k] && (!SCHNITT_MIT[ka] || SCHNITT_MIT[k].indexOf(ka) >= 0); };
   }
   const out = reihe.filter(n=>passt(letzte[n]));
+  /* Teile von Geraden und Ebenen sowie benannte Spurpunkte und Spurgeraden */
+  reihe.forEach(n=>{
+    const q = letzte[n], k = artVon(q);
+    if(k !== 'G' && k !== 'E') return;
+    if(sp.k === 'p') out.push(n+'.SV');
+    else if(sp.k === 'v') (k === 'G' ? ['RV'] : ['RV1','RV2','NV']).forEach(t=>out.push(n+'.'+t));
+  });
+  OBJ.forEach((q, i)=>{
+    if(i >= idx || !q._spur) return;
+    q._spur.forEach(e=>{
+      if(!e.name || out.indexOf(e.name) >= 0 || letzte[e.name]) return;
+      const art = SUBK[e.key] && SUBK[e.key].art;
+      if((sp.k === 'p' && art === 'p') || (sp.k === 'o' && art === 'l' && passt({reskind:'G'}))) out.push(e.name);
+    });
+  });
   const jetzt = (o.args[ai] && o.args[ai].k === 'ref') ? o.args[ai].n : null;
   if(jetzt && out.indexOf(jetzt) < 0) out.push(jetzt);
   return out;
@@ -4090,6 +4367,7 @@ function bezuegeAuf(o){
     const p = OBJ[i];
     (p.args || []).forEach((a, ai)=>{
       if(a.k === 'ref' && a.n === alt) out.push({o:p, ai:ai});
+      else if(a.k === 'ref' && String(a.n).indexOf(alt+'.') === 0) out.push({o:p, ai:ai, teil:String(a.n).slice(alt.length)});
       if(a.k === 'rech' && a.e != null){
         const teile = rechNamenTeile(String(a.e), alt, i, istPunkt);
         if(teile) out.push({o:p, ai:ai, rech:teile});
@@ -4105,11 +4383,13 @@ function rechNamenTeile(text, alt, idx, altIstPunkt){
   OBJ.forEach((q, i)=>{ if(i < idx && q.name) namen[q.name] = q; });
   const punkt = n=>n === 'O' || (n === alt ? altIstPunkt : !!(namen[n] && artVon(namen[n]) === 'P'));
   const teile = [];
-  let pos = 0, treffer = false, m;
+  let pos = 0, treffer = false, m, ende = -1;
   NAME_RE.lastIndex = 0;
   while((m = NAME_RE.exec(text))){
-    const v = m[0], a = m.index;
+    const v = m[0], a = m.index, vorher = ende;
+    ende = a + v.length;
     if(a > 0 && text[a-1] === '\\') continue;      /* \times, \cdot */
+    if(a > 0 && text[a-1] === '.' && vorher === a-1) continue;   /* Teil wie .RV in g.RV */
     if(v === alt){ teile.push(text.slice(pos, a), null); pos = a + v.length; treffer = true; continue; }
     if(namen[v]) continue;                          /* ein eigener Name */
     /* Verbindungsvektor wie AB: dieselbe Aufteilung wie beim Auswerten -
@@ -4133,7 +4413,7 @@ function bezuegeSetzen(liste, neu){
     const a = b.o.args[b.ai];
     if(!a) return;
     if(b.rech){ if(a.k === 'rech') b.o.args[b.ai] = {k:'rech', e:b.rech.map(t=>t === null ? neu : t).join('')}; }
-    else if(a.k === 'ref') a.n = neu;
+    else if(a.k === 'ref') a.n = neu + (b.teil || '');
   });
 }
 /** Die Liste nicht neu bauen (das Namensfeld behält den Schreibfleck), nur
@@ -4240,6 +4520,16 @@ function subDefaults(o, key, O){
   if(key === 'richt' || key === 'u' || key === 'v' || key === 'n') return {w:Math.max(2.5,w+0.8)};
   if(key === 'schenkel') return {w:Math.max(1,w-0.8), dash:'4 4'};
   if(key === 'spur') return {pst:S.spurStyle};
+  if(SUBK[key] && SUBK[key].sp){
+    /* ältere Links stellen alle Spurpunkte gemeinsam ein ({spur:[…]}): das gilt als Vorgabe */
+    const b = (o.opt && o.opt.sub && o.opt.sub.spur) || {};
+    const d = Object.assign({pst:S.spurStyle}, b);
+    if(SUBK[key].art === 'l'){
+      d.w = Math.max(1.3, (b.w != null ? b.w : w) - 0.6);
+      d.dash = b.dash != null ? b.dash : '9 5';
+    }
+    return d;
+  }
   if(key === 'radius') return {w:Math.max(1.4,w-0.4), dash:'6 4'};
   if(key === 'achse') return {w:Math.max(2.5,w+0.8)};
   return {};
@@ -4321,7 +4611,7 @@ function auxRowHTML(o, i, key){
     + '<button class="ibtn'+(st.off?' off':'')+'" data-act="eye" title="'+TL('ein-/ausblenden (lange drücken: Zeichenstufe)','show/hide (long press: drawing layer)')+'">'
     + augeHTML({off:st.off, lay:((o.opt&&o.opt.sub&&o.opt.sub[key]&&o.opt.sub[key].lay)||0)})+'</button>'
     + '<input type="color" class="rcol" data-act="col" value="'+st.col+'" title="'+TL('Farbe','Colour')+'">'
-    + '<span class="sublbl">'+esc(subLbl(inf))+'</span>'
+    + '<span class="sublbl">'+esc(subLbl(inf))+(inf.sp ? ' '+spurNameHTML(o, key) : '')+'</span>'
     + '<button class="ibtn" data-act="menu" title="'+TL('Darstellung','Appearance')+'">'+SYM_MENU+'</button>'
     + '</div></div>';
 }
@@ -4485,7 +4775,7 @@ function subPopHTML(o, key){
   const seg = (name, cur, opts) => '<span class="seg small" data-seg2="'+name+'">'
     + opts.map(x=>'<button data-v="'+x[0]+'" class="'+(cur===x[0]?'on':'')+'"'
         + (x[2]?' title="'+esc(x[2])+'"':'')+'>'+x[1]+'</button>').join('')+'</span>';
-  let h = '<div class="prow"><span class="pl">'+esc(subLbl(inf))+'</span>'
+  let h = '<div class="prow"><span class="pl">'+esc(subLbl(inf))+(inf.sp ? ' '+spurNameHTML(o, key) : '')+'</span>'
         + '<input type="color" data-act="col" value="'+st.col+'">'
         + '<input type="text" data-act="colhex" value="'+st.col+'" style="width:7em" spellcheck="false">'
         + '</div>';
@@ -4656,8 +4946,21 @@ function rowOf(el){
 function optTarget(r){
   if(!r.sub) return r.o.opt;
   r.o.opt.sub = r.o.opt.sub || {};
-  r.o.opt.sub[r.sub] = r.o.opt.sub[r.sub] || {};
-  return r.o.opt.sub[r.sub];
+  const sb = r.o.opt.sub;
+  if(SUBK[r.sub] && SUBK[r.sub].sp && sb.spur){
+    /* Das alte gemeinsame Aussehen aller Spurpunkte geht auf die einzelnen über
+       (auf die, die es gerade gibt - sonst würde der Text unnötig lang). */
+    const alle = (r.o._spur && r.o._spur.length) ? spurKeysOf(r.o) : (SPUR_KEYS[spurArtVon(r.o)] || []);
+    if(alle.indexOf(r.sub) < 0) alle.push(r.sub);
+    alle.forEach(k=>{
+      const d = Object.assign({}, sb.spur);
+      if(SUBK[k].art === 'l'){ delete d.pst; delete d.psz; if(d.w != null) d.w = Math.max(1.3, d.w - 0.6); }
+      sb[k] = Object.assign(d, sb[k] || {});
+    });
+    delete sb.spur;
+  }
+  sb[r.sub] = sb[r.sub] || {};
+  return sb[r.sub];
 }
 function chipRefresh(row, ai, o){
   if(!row) return;
@@ -4707,6 +5010,17 @@ function sameKind(a, b){
 }
 function initList(){
   const box = document;
+  /* Hat sich die Liste der Spurpunkte beim Tippen geändert, danach neu aufbauen */
+  box.addEventListener('focusout', e=>{
+    const lst = $('#objList');
+    if(!SPUR_LISTE_ALT || !lst || !lst.contains(e.target)) return;
+    setTimeout(()=>{
+      const a = document.activeElement;
+      if(!SPUR_LISTE_ALT || (a && lst.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) return;
+      SPUR_LISTE_ALT = false;
+      paintList();
+    }, 60);
+  });
   box.addEventListener('click', e=>{
     const b = e.target.closest('button');
     if(!b) return;
@@ -5440,7 +5754,20 @@ function syntaxHTML_EN(){
      + '<p><code>A = Point(1|2|3)</code>, named points, vectors, lines and planes can then be used '
      + 'anywhere, e.g. <code>Line(A -> B)</code> or <code>Intersection(g; E)</code>. '
      + '<code>A(1|2|3)</code> works as a short form. A reference must always be further up. '
-     + 'German keywords such as <code>Punkt</code>, <code>Gerade</code> or <code>farbe</code> are understood as well.</p>';
+     + 'German keywords such as <code>Punkt</code>, <code>Gerade</code> or <code>farbe</code> are understood as well.</p>'
+     + '<p><b>Parts</b> of lines and planes are written with a dot: <code>g.SV</code> (base point), '
+     + '<code>g.RV</code> (direction vector), for planes <code>E.SV</code>, <code>E.RV1</code> and <code>E.RV2</code> '
+     + '(span vectors) as well as <code>E.NV</code> (normal vector). These are the given vectors, not reduced; '
+     + 'for the coordinate form the coefficients. Whatever a form does not contain is calculated the usual school way: '
+     + 'the normal vector as the cross product of the span vectors, the span vectors from the normal vector '
+     + '(<i>a</i>|<i>b</i>|<i>c</i>) as (<i>b</i>|−<i>a</i>|0) and (<i>c</i>|0|−<i>a</i>), a base point of the '
+     + 'coordinate form with coordinates as simple as possible. Examples: <code>Vector(g.SV; g.RV)</code>, '
+     + '<code>l = Line(P; E.NV)</code>, in a calculation <code>g.SV + 2*g.RV</code>.</p>'
+     + '<p><b>Trace points</b> have their own names: <code>S_x</code>, <code>S_y</code>, <code>S_z</code> for planes, '
+     + '<code>S_xy</code>, <code>S_xz</code>, <code>S_yz</code> for lines, trace lines that appear are called '
+     + '<code>s_xy</code> and so on. If several objects show trace points, the object name is added: <code>S_E_x</code> '
+     + '(shown as S with the index E,x); references follow when names change. Independently of this, '
+     + '<code>E.Sx</code>, <code>g.Sxy</code> or <code>E.sxy</code> always work.</p>';
   h += '<div class="syh">Displaying planes</div>'
      + '<p>In the settings (and for each line in its menu) you can choose which <b>section</b> '
      + 'is drawn, a parallelogram from the span vectors, a square around the base point (at least as '
@@ -5465,6 +5792,7 @@ function syntaxHTML_EN(){
      + 'styled individually there. For circles and spheres this includes the centre and radius, for cylinders '
      + 'and cones the axis, for surfaces and solids the vertices. If named objects have been used as a position or '
      + 'direction vector, they appear there too, changes then affect the original. '
+     + 'Every trace point is listed there on its own with its name, e.g. <code>tracepointx:[color:red]</code>. '
      + 'In the text: <code>{auxvectors:all; directionvector:[color:red; width:3]; positionvector:[off]; '
      + 'centre:[pointstyle:cross]; vertices:[color:grey]}</code>.</p>';
   h += '<div class="syh">Order and drawing layers</div>'
@@ -5522,7 +5850,20 @@ function syntaxHTML_DE(){
   h += '<div class="syh">Namen</div>'
      + '<p><code>A = Punkt(1|2|3)</code>, benannte Punkte, Vektoren, Geraden und Ebenen lassen sich danach '
      + 'überall verwenden, z. B. <code>Gerade(A -> B)</code> oder <code>Schnitt(g; E)</code>. '
-     + 'Kurz geht auch <code>A(1|2|3)</code>. Ein Bezug muss immer weiter oben stehen.</p>';
+     + 'Kurz geht auch <code>A(1|2|3)</code>. Ein Bezug muss immer weiter oben stehen.</p>'
+     + '<p><b>Teile</b> von Geraden und Ebenen gibt es mit Punkt: <code>g.SV</code> (Stützpunkt), '
+     + '<code>g.RV</code> (Richtungsvektor), bei Ebenen <code>E.SV</code>, <code>E.RV1</code> und <code>E.RV2</code> '
+     + '(Spannvektoren) sowie <code>E.NV</code> (Normalenvektor). Es sind die gegebenen Vektoren, nicht gekürzt; '
+     + 'bei der Koordinatenform also die Koeffizienten. Was eine Form nicht enthält, wird wie in der Schule berechnet: '
+     + 'der Normalenvektor als Kreuzprodukt der Spannvektoren, die Spannvektoren aus dem Normalenvektor '
+     + '(<i>a</i>|<i>b</i>|<i>c</i>) als (<i>b</i>|−<i>a</i>|0) und (<i>c</i>|0|−<i>a</i>), ein Stützpunkt der '
+     + 'Koordinatenform mit möglichst einfachen Koordinaten. Beispiele: <code>Vektor(g.SV; g.RV)</code>, '
+     + '<code>l = Gerade(P; E.NV)</code>, in einer Rechnung <code>g.SV + 2*g.RV</code>.</p>'
+     + '<p><b>Spurpunkte</b> haben eigene Namen: <code>S_x</code>, <code>S_y</code>, <code>S_z</code> bei Ebenen, '
+     + '<code>S_xy</code>, <code>S_xz</code>, <code>S_yz</code> bei Geraden, erscheinende Spurgeraden heißen '
+     + '<code>s_xy</code> usw. Zeigen mehrere Objekte Spurpunkte, steht der Objektname dabei: <code>S_E_x</code> '
+     + '(angezeigt als S mit Index E,x); die Bezüge ziehen beim Umbenennen mit. Unabhängig davon geht immer auch '
+     + '<code>E.Sx</code>, <code>g.Sxy</code> oder <code>E.sxy</code>.</p>';
   h += '<div class="syh">Darstellung von Ebenen</div>'
      + '<p>In den Einstellungen (und je Zeile im Zahnradmenü) lässt sich wählen, welcher <b>Ausschnitt</b> '
      + 'gezeichnet wird, Parallelogramm aus den Spannvektoren, Quadrat um den Stützpunkt (mindestens so '
@@ -5547,6 +5888,7 @@ function syntaxHTML_DE(){
      + 'färben, ausblenden und gestalten. Bei Kreisen und Kugeln gehören Mittelpunkt und Radius dazu, bei Zylinder '
      + 'und Kegel die Achse, bei Flächen und Körpern die Eckpunkte. Sind benannte Objekte als Stütz- oder '
      + 'Richtungsvektor benutzt worden, stehen sie ebenfalls dort, Änderungen wirken dann auf das Original. '
+     + 'Jeder Spurpunkt steht dort einzeln mit seinem Namen, z. B. <code>spurpunktx:[farbe:rot]</code>. '
      + 'Im Text: <code>{hilfsvektoren:alle; richtungsvektor:[farbe:rot; breite:3]; stützvektor:[aus]; '
      + 'mittelpunkt:[punktform:Kreuz]; eckpunkte:[farbe:grau]}</code>.</p>';
   h += '<div class="syh">Reihenfolge und Zeichenstufen</div>'
@@ -6038,7 +6380,11 @@ let RNAMEN = {};                       /* Name -> Geometrie, von buildObjects ge
    Mittelpunkt, ohne dass man die Faelle einzeln aufzaehlen muss. */
 function rechName(tok, namen){
   const N = namen || RNAMEN;
-  const g = N[tok];
+  let g = N[tok];
+  if(!g && tok.indexOf('.') > 0){                 /* Teil einer Geraden oder Ebene */
+    g = refGeom(tok, N);
+    if(g && g.kind === 'ERR') return {t:'err', msg:g.msg};
+  }
   if(g){
     if(g.kind === 'V') return {t:'v', v:g.v.slice(), w:0};
     if(g.kind === 'P') return {t:'v', v:g.p.slice(), w:1};
@@ -6077,6 +6423,11 @@ function rechTokens(text){
     if(/[A-Za-zÄÖÜäöüßα-ωΑ-Ω_]/.test(c)){
       let j = i;
       while(j < s.length && /[A-Za-z0-9ÄÖÜäöüßα-ωΑ-Ω_']/.test(s[j])) j++;
+      /* ein Teil wie g.RV oder E.NV gehört zum Namen */
+      if(s[j] === '.' && /[A-Za-z]/.test(s[j+1] || '')){
+        j++;
+        while(j < s.length && /[A-Za-z0-9_]/.test(s[j])) j++;
+      }
       out.push({t:'name', v:s.slice(i, j)}); i = j; continue;
     }
     return {err:TL('Dieses Zeichen gehört nicht in eine Rechnung: ', 'This character does not belong in a calculation: ')+c};

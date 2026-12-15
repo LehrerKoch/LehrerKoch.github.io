@@ -240,7 +240,9 @@
   var ELTERN = {};
   function elternMerken(arten){
     (arten || []).forEach(function(a){
-      if (!a || !a.haupt || !a.subs || !a.subs.length) return;
+      /* sterne:true - der Oberpunkt behält seine eigenen Sterne (z. B. „mit
+         Kettenregel" auf der Produktregel-Seite) */
+      if (!a || !a.haupt || !a.subs || !a.subs.length || a.sterne) return;
       /* nur wenn die Unterpunkte selbst eine Schwierigkeit tragen - sonst
          gehört der Stern weiterhin an den Oberpunkt */
       var mitStufe = a.subs.some(function(s){

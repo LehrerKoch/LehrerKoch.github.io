@@ -566,12 +566,12 @@ const cardsData = [
     "desc_en": "Differentiate exponential functions and simplify the resulting terms",
     "types": ["learn"],
     "mobilefriendly": true,
-    "link": "e-fkt.html",
+    "link": "e-fkt-ableiten.html",
     "fach": "Mathematik",
     "stufe": ["Abi"],
     "wichtig": true,
     "added": "2026-01-22",
-    // "major": "2026-04-14",
+    "major": "2026-12-15",
     "extra": false
   },
   {
@@ -1115,6 +1115,22 @@ const cardsData = [
     "added": "2026-01-15",
     "major": "2026-12-02",
     "extra": false
+  },
+  {
+    "id": "transformationen",
+    "title": "Graphen verschieben und strecken",
+    "title_en": "Shifting and Stretching Graphs",
+    "desc": "Wie a, b, c und d in y = a·f(b·(x + c)) + d den Graphen verändern – erkunden am Schieberegler, Parameter an Gleichung und Graph ablesen",
+    "desc_en": "How a, b, c and d in y = a·f(b·(x + c)) + d change the graph – explore with sliders, read the parameters from equations and graphs",
+    "types": ["uebung", "visuals"],
+    "mobilefriendly": true,
+    "link": "transformationen.html",
+    "fach": "Mathematik",
+    "stufe": [10, "Abi"],
+    "wichtig": false,
+    "added": "2026-12-13",
+    "extra": false,
+    "wip": true
   },
   {
     "id": "binary",
