@@ -25,7 +25,7 @@ const typesData = [
     "linkLabel_en": "Open the practice tool"
   },
   {
-    "id": "learn",
+    "id": "tasks",
     "label": "Aufgabengenerator",
     "label_en": "Task Generator",
     "icon": "📝",
